@@ -890,3 +890,7 @@ body {
   .mdu-sp-mitte { padding-top: 0; }
   .mdu-sp-ort { margin-top: 5px; }
 }
+
+/* Live-Band auf jeder Seite (live-band-global.tsx): Platz am Seitenende, solange es zu sehen ist */
+body { padding-bottom: var(--mdu-liveband-h, 0px); }
+@media (max-width: 1080px) { body { padding-bottom: calc(80px + var(--mdu-liveband-h, 0px)); } }

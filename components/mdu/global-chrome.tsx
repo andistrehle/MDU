@@ -23,6 +23,7 @@ import { AppZurueck } from './app-zurueck';
 import { ScrollMerker } from './scroll-merker';
 import { AppZaehler } from './app-zaehler';
 import { UmfragePopup } from './umfrage-popup';
+import { LiveBandGlobal } from './live-band-global';
 
 export function GlobalChrome() {
   const pathname = usePathname();
@@ -42,6 +43,7 @@ export function GlobalChrome() {
       <ScrollMerker />
       <AppZaehler />
       <UmfragePopup />
+      <LiveBandGlobal />
     </>
   );
 }
