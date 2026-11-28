@@ -269,6 +269,8 @@ function Karte({ s, auf, umschalten }: { s: TickerAnzeige; auf: boolean; umschal
               ))}
             </>
           )}
+          {/* Unten, damit die Ergebnisse zuerst kommen (Betreiber 28.11.2026). */}
+          <Auswechslungen s={s} />
         </div>
       )}
     </div>
@@ -325,7 +327,6 @@ function AufstellungBlock({ s }: { s: TickerAnzeige }) {
         {spalte(a.heim, 'H', false)}
         {spalte(a.gast, 'G', true)}
       </div>
-      <Auswechslungen s={s} />
     </div>
   );
 }
