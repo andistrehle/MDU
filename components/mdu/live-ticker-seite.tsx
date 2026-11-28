@@ -167,19 +167,19 @@ function Auswechslungen({ s }: { s: TickerAnzeige }) {
   ];
   const slot = (liste: { slot: number; name: string }[], n: string) => liste.find(p => p.name === n)?.slot;
   return (
-    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(201,154,22,0.55)', background: 'rgba(232,184,48,0.08)' }}>
-      <div style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 800, fontSize: 14, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#B8860B', marginBottom: 4 }}>Auswechslungen</div>
+    <div style={{ marginTop: 14, padding: '8px 12px 10px', borderRadius: 10, border: '1px solid rgba(201,154,22,0.45)', background: 'rgba(232,184,48,0.06)' }}>
+      <div style={{ ...klein, margin: '0 0 2px', color: '#B8860B' }}>Auswechslungen</div>
       {teams.map(t => {
         const w = (s.wechsel ?? []).filter(x => x.seite === t.seite);
         return (
-          <div key={t.seite} style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: t.farbe }}>{t.name}</div>
+          <div key={t.seite} style={{ marginTop: 10 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: t.farbe }}>{t.name}</div>
             {!w.length ? <div style={{ fontSize: 13, color: 'var(--th-text-muted)' }}>keine</div> : w.map((x, i) => {
               const rs = slot(t.liste, x.raus), es = slot(t.liste, x.rein);
               return (
-                <div key={i} style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--th-text-strong)', padding: '2px 0' }}>
+                <div key={i} style={{ fontSize: 13, color: 'var(--th-text-body)', padding: '2px 0' }}>
                   {rs ? `${t.kz}${rs} ` : ''}{x.raus} <span style={{ color: '#D63447' }}>↓</span> <span style={{ color: '#1E9E5A' }}>↑</span> {es ? `${t.kz}${es} ` : ''}{x.rein}
-                  <span style={{ fontWeight: 500, color: 'var(--th-text-muted)' }}> (ab Spiel {x.nr}{x.rueck ? ', Rückwechsel' : ''})</span>
+                  <span style={{ color: 'var(--th-text-muted)' }}> (ab Spiel {x.nr}{x.rueck ? ', Rückwechsel' : ''})</span>
                 </div>
               );
             })}
