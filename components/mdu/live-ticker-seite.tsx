@@ -157,6 +157,39 @@ function LiveTabelle({ zeilen, eigenes, hinweis = true }: { zeilen: LiveTabellen
   );
 }
 
+/** Kasten „Auswechslungen“ wie im Live-Spielbericht (Betreiber 28.11.2026): je Team „H1 Name ↓ ↑ H5 Name (ab Spiel 10)“, sonst „keine“. */
+function Auswechslungen({ s }: { s: TickerAnzeige }) {
+  const a = s.aufstellung;
+  if (!a) return null;
+  const teams = [
+    { seite: 'heim' as const, name: s.homeName, kz: 'H', liste: a.heim, farbe: '#1E9E5A' },
+    { seite: 'gast' as const, name: s.awayName, kz: 'G', liste: a.gast, farbe: '#3B82F6' },
+  ];
+  const slot = (liste: { slot: number; name: string }[], n: string) => liste.find(p => p.name === n)?.slot;
+  return (
+    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 10, border: '1px solid rgba(201,154,22,0.55)', background: 'rgba(232,184,48,0.08)' }}>
+      <div style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 800, fontSize: 14, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#B8860B', marginBottom: 4 }}>Auswechslungen</div>
+      {teams.map(t => {
+        const w = (s.wechsel ?? []).filter(x => x.seite === t.seite);
+        return (
+          <div key={t.seite} style={{ marginTop: 12 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: t.farbe }}>{t.name}</div>
+            {!w.length ? <div style={{ fontSize: 13, color: 'var(--th-text-muted)' }}>keine</div> : w.map((x, i) => {
+              const rs = slot(t.liste, x.raus), es = slot(t.liste, x.rein);
+              return (
+                <div key={i} style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--th-text-strong)', padding: '2px 0' }}>
+                  {rs ? `${t.kz}${rs} ` : ''}{x.raus} <span style={{ color: '#D63447' }}>↓</span> <span style={{ color: '#1E9E5A' }}>↑</span> {es ? `${t.kz}${es} ` : ''}{x.rein}
+                  <span style={{ fontWeight: 500, color: 'var(--th-text-muted)' }}> (ab Spiel {x.nr}{x.rueck ? ', Rückwechsel' : ''})</span>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Karte({ s, auf, umschalten }: { s: TickerAnzeige; auf: boolean; umschalten: () => void }) {
   const etikett = s.status === 'live'
     ? <span style={{ color: LIVE_ROT, display: 'inline-flex', alignItems: 'center', gap: 5 }}><span className="mdu-live-punkt" aria-hidden /> LIVE · {s.gespielt}/{SPIELE_JE_BEGEGNUNG}</span>
@@ -196,7 +229,7 @@ function Karte({ s, auf, umschalten }: { s: TickerAnzeige; auf: boolean; umschal
             return (
               <div key={g.nr} style={g.doppel
                 // Doppel als Trenner zwischen den Hälften (Betreiber 28.11.2026): leicht hinterlegt, etwas größer.
-                ? { padding: '9px 8px', margin: '8px -8px', fontSize: 14.5, borderRadius: 8, background: 'var(--th-bg-card3, var(--th-line-4))', border: '1px solid var(--th-line-6)' }
+                ? { padding: '10px 8px', margin: '22px -8px', fontSize: 14.5, borderRadius: 8, background: 'var(--th-bg-card3, var(--th-line-4))', border: '1px solid var(--th-line-6)' }
                 : { padding: '6px 0', fontSize: 13, borderBottom: '1px solid var(--th-line-4, var(--th-line-6))' }}>
                 {/* minmax(0,1fr) + Umbruch: lange Namen dürfen nicht über den Rand schieben (Android, große Schrift, 14.11.2026) */}
                 <div style={{ display: 'grid', gridTemplateColumns: '24px minmax(0,1fr) auto minmax(0,1fr)', gap: 8, alignItems: 'center' }}>
@@ -292,6 +325,7 @@ function AufstellungBlock({ s }: { s: TickerAnzeige }) {
         {spalte(a.heim, 'H', false)}
         {spalte(a.gast, 'G', true)}
       </div>
+      <Auswechslungen s={s} />
     </div>
   );
 }
