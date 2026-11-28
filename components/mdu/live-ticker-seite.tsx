@@ -258,18 +258,30 @@ const klein: React.CSSProperties = { fontSize: 11, fontWeight: 700, letterSpacin
 function AufstellungBlock({ s }: { s: TickerAnzeige }) {
   const a = s.aufstellung;
   if (!a || (!a.heim.length && !a.gast.length)) return null;
-  const spalte = (liste: { slot: number; name: string }[], kz: 'H' | 'G', rechts: boolean) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2, textAlign: rechts ? 'right' : 'left' }}>
-      {liste.map(p => (
-        <span key={p.slot} style={{ fontSize: 13, color: p.slot > 4 ? 'var(--th-text-muted)' : 'var(--th-text-body)' }}>
-          {!rechts && <span style={{ color: 'var(--th-text-faint)', fontSize: 11, marginRight: 6 }}>{kz}{p.slot}</span>}
-          {p.name}
-          {rechts && <span style={{ color: 'var(--th-text-faint)', fontSize: 11, marginLeft: 6 }}>{kz}{p.slot}</span>}
-        </span>
-      ))}
-    </div>
-  );
   const w = s.wechsel ?? [];
+  // Wechsel direkt am Spieler wie im Live-Spielbericht (Betreiber 28.11.2026): ↓ raus (rot) · ↑ rein/zurück (grün).
+  const spalte = (liste: { slot: number; name: string }[], kz: 'H' | 'G', rechts: boolean) => {
+    const seite = kz === 'H' ? 'heim' : 'gast';
+    const slotVon = (name: string) => liste.find(p => p.name === name)?.slot;
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2, textAlign: rechts ? 'right' : 'left' }}>
+        {liste.map(p => {
+          const zeilen = w.filter(x => x.seite === seite).flatMap(x => [
+            ...(x.raus === p.name ? [{ farbe: '#D63447', text: `↓ raus ab Spiel ${x.nr}${slotVon(x.rein) ? ` (${kz}${slotVon(x.rein)})` : ''}` }] : []),
+            ...(x.rein === p.name ? [{ farbe: '#1E9E5A', text: x.rueck ? `↑ zurück ab Spiel ${x.nr}` : `↑ für ${slotVon(x.raus) ? `${kz}${slotVon(x.raus)}` : x.raus} ab Spiel ${x.nr}` }] : []),
+          ]);
+          return (
+            <span key={p.slot} style={{ fontSize: 13, color: p.slot > 4 ? 'var(--th-text-muted)' : 'var(--th-text-body)' }}>
+              {!rechts && <span style={{ color: 'var(--th-text-faint)', fontSize: 11, marginRight: 6 }}>{kz}{p.slot}</span>}
+              {p.name}
+              {rechts && <span style={{ color: 'var(--th-text-faint)', fontSize: 11, marginLeft: 6 }}>{kz}{p.slot}</span>}
+              {zeilen.map((z, i) => <span key={i} style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: z.farbe }}>{z.text}</span>)}
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
   return (
     <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--th-line-6)', marginBottom: 4 }}>
       <div style={klein}>Aufstellung <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>(1–4 Stamm · 5–8 Ersatz)</span></div>
@@ -277,17 +289,6 @@ function AufstellungBlock({ s }: { s: TickerAnzeige }) {
         {spalte(a.heim, 'H', false)}
         {spalte(a.gast, 'G', true)}
       </div>
-      {w.length > 0 && (
-        <>
-          <div style={klein}>Wechsel</div>
-          {w.map((x, i) => (
-            <div key={i} style={{ fontSize: 13, color: 'var(--th-text-body)', padding: '2px 0' }}>
-              <span style={{ color: 'var(--th-text-faint)', fontSize: 11, marginRight: 6 }}>ab Spiel {x.nr}</span>
-              {x.seite === 'heim' ? s.homeName : s.awayName}: <strong>{x.rein}</strong> {x.rueck ? 'wieder' : 'kommt'} für {x.raus}
-            </div>
-          ))}
-        </>
-      )}
     </div>
   );
 }

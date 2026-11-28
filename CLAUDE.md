@@ -171,7 +171,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Plätze gegenüber der Tabelle ohne die heutigen Begegnungen, roter Punkt + „Live 5:3 gg. …“, eigenes Team unterlegt. Rechnung rein in
   `lib/live-tabelle.ts` (getestet, nutzt `berechneTabelle`), geliefert in `/api/live` als `tabellen` je heute spielender Liga.
   `LigaTickerLeiste` (eigene Liga ohne eigenes Spiel + Meldung oben; Formular, Live-Modus, zweites Fenster); Seite `/live`.
-  Aufgeklappt zeigt `/live` auch Aufstellung H1–H8/G1–G8 und Wechsel (Betreiber 14.11.2026): Wechsel = Einzel, in dem auf der
+  Aufgeklappt zeigt `/live` auch Aufstellung H1–H8/G1–G8 und Wechsel (Betreiber 14.11.2026; seit 28.11.2026 direkt am Spieler wie im Live-Spielbericht: ↓ raus rot, ↑ für/zurück grün): Wechsel = Einzel, in dem auf der
   Plan-Position (`GAME_SCHEDULE`) ein anderer Slot steht als zuletzt, Rückwechsel = wieder der Stammspieler (`wechselErmitteln`, getestet).
   Formular UND Tablet legen den Entwurf schon an, sobald eine Aufstellung eingetragen ist (Betreiber 21.11.2026 — sonst sah das andere Gerät
   sie nicht); Start-Push weiter erst mit dem ersten Ergebnis. Im Ticker ist ein Spiel „live“ ab Anfangszeit, wenn der Entwurf eine Aufstellung hat
