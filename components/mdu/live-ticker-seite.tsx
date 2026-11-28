@@ -194,10 +194,13 @@ function Karte({ s, auf, umschalten }: { s: TickerAnzeige; auf: boolean; umschal
             const heimSieg = g.legsHeim > g.legsGast;
             const hl = (s.highlights ?? []).filter(h => h.spiel === g.nr);
             return (
-              <div key={g.nr} style={{ padding: '6px 0', fontSize: 13, borderBottom: '1px solid var(--th-line-4, var(--th-line-6))' }}>
+              <div key={g.nr} style={g.doppel
+                // Doppel als Trenner zwischen den Hälften (Betreiber 28.11.2026): leicht hinterlegt, etwas größer.
+                ? { padding: '9px 8px', margin: '8px -8px', fontSize: 14.5, borderRadius: 8, background: 'var(--th-bg-card3, var(--th-line-4))', border: '1px solid var(--th-line-6)' }
+                : { padding: '6px 0', fontSize: 13, borderBottom: '1px solid var(--th-line-4, var(--th-line-6))' }}>
                 {/* minmax(0,1fr) + Umbruch: lange Namen dürfen nicht über den Rand schieben (Android, große Schrift, 14.11.2026) */}
                 <div style={{ display: 'grid', gridTemplateColumns: '24px minmax(0,1fr) auto minmax(0,1fr)', gap: 8, alignItems: 'center' }}>
-                  <span style={{ color: 'var(--th-text-faint)', fontSize: 11 }}>{g.nr}{g.doppel ? ' D' : ''}</span>
+                  <span style={{ color: g.doppel ? 'var(--th-text-muted)' : 'var(--th-text-faint)', fontSize: 11, fontWeight: g.doppel ? 800 : 400 }}>{g.nr}{g.doppel ? ' D' : ''}</span>
                   <span style={{ fontWeight: heimSieg ? 700 : 400, color: 'var(--th-text-body)', overflowWrap: 'anywhere', minWidth: 0 }}>{g.heim.join(' / ') || '–'}</span>
                   <span style={{ fontFamily: 'var(--font-jetbrains-mono)', fontWeight: 700, color: 'var(--th-text-strong)' }}>{g.legsHeim}:{g.legsGast}</span>
                   <span style={{ fontWeight: !heimSieg ? 700 : 400, color: 'var(--th-text-body)', textAlign: 'right', overflowWrap: 'anywhere', minWidth: 0 }}>{g.gast.join(' / ') || '–'}</span>
