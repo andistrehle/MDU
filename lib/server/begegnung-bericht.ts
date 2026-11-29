@@ -127,6 +127,20 @@ async function sperren(key: string, reportId: string): Promise<boolean> {
   return !!data?.length;
 }
 
+/** Seite neu bauen — direkt und zusätzlich über die eigene Route (im Hintergrund nach `after`
+ *  greift revalidatePath nicht zuverlässig, 29.11.2026 beobachtet). */
+async function seiteNeuBauen(pfad: string) {
+  try { revalidatePath(pfad); } catch { /* außerhalb einer Anfrage */ }
+  const geheim = (process.env.PUSH_WEBHOOK_SECRET ?? '').trim();
+  if (!geheim) return;
+  const basis = process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://www.mdudarts.de');
+  try {
+    await fetch(`${basis.replace(/\/$/, '')}/api/begegnung-bericht/neubau`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-push-secret': geheim }, body: JSON.stringify({ pfad }),
+    });
+  } catch (e) { console.error('Einzelbericht: Neubau fehlgeschlagen', e); }
+}
+
 /** Text einer Begegnung schreiben (erzwingen = auch über einen von Hand bearbeiteten). */
 export async function schreiben(key: string, opts: { erzwingen?: boolean } = {}): Promise<'geschrieben' | 'unveraendert' | 'gesperrt' | 'kein_bericht' | 'hand'> {
   const db = supabaseAdmin;
@@ -148,7 +162,7 @@ export async function schreiben(key: string, opts: { erzwingen?: boolean } = {})
     fakten_hash: h, arbeit_at: null, updated_at: new Date().toISOString(),
     ...(opts.erzwingen ? { bearbeitet_von: null } : {}),
   }).eq('match_key', key);
-  try { revalidatePath(berichtPfad(key)); } catch { /* außerhalb einer Anfrage */ }
+  await seiteNeuBauen(berichtPfad(key));
   return 'geschrieben';
 }
 
