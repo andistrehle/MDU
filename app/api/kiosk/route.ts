@@ -15,6 +15,8 @@ import { geraetVon, KIOSK_COOKIE, KIOSK_COOKIE_TAGE, kioskToken, lage, speichern
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Danach schreibt Claude per `after` den Einzelbericht (lib/server/ergebnis-neubau.ts).
+export const maxDuration = 300;
 
 const nichtGekoppelt = () => NextResponse.json({ error: 'Dieses Gerät ist nicht eingerichtet.' }, { status: 401 });
 const kopf = { 'Cache-Control': 'no-store' };

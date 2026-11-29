@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icon';
 import type { NewsArticle } from '@/lib/data/news';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -8,26 +8,9 @@ import { hasMinRole } from '@/lib/auth/roles';
 import { ShareNews } from './share-news';
 import { NewsZahlenKlein, NewsReaktionen, alsGelesenMelden } from './news-reaktionen';
 import { meldeArtikel } from '@/lib/artikel-signal';
+import { renderRich, ueberschrift } from './rich-text';
 
-/**
- * Rendert die wenigen Auszeichnungen im Beitrag: **fett** und Links
- * [Text](/pfad) (nur Pfade auf der eigenen Seite oder https). Zeilenumbrüche
- * im Absatz bleiben stehen (Ergebnislisten im Spieltagsbericht).
- */
-function renderRich(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\([^)\s]+\))/g).map((part, i) => {
-    const fett = /^\*\*([^*]+)\*\*$/.exec(part);
-    if (fett) return <strong key={i} style={{ fontWeight: 800, color: 'var(--th-text-strong)' }}>{fett[1]}</strong>;
-    const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
-    if (link && (link[2].startsWith('/') || link[2].startsWith('https://'))) {
-      return <a key={i} href={link[2]} style={{ color: 'var(--th-accent)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 2 }}>{link[1]}</a>;
-    }
-    return <span key={i}>{part}</span>;
-  });
-}
-
-/** Zwischenüberschrift: ein Absatz „## Titel“. */
-const ueberschrift = (p: string) => /^##\s+(.+)$/.exec(p.trim())?.[1] ?? null;
+// renderRich/ueberschrift: components/mdu/rich-text.tsx (auch für die Einzelberichte)
 
 /**
  * Video im Beitrag: ein Absatz, der nur aus `[video:/pfad.mp4]` besteht

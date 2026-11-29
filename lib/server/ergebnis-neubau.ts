@@ -1,8 +1,12 @@
 // Ergebnis-Seiten (Tabellen, Ergebnisse, Spielplan, Liga-, Team-, Spieler- und
 // Berichtsseiten) zum Neubau markieren. Neu gebaut wird erst beim nächsten
 // Aufruf der jeweiligen Seite — kein Schwall an ISR-Schreibvorgängen.
+// Danach (nach der Antwort, `after`) den Einzelbericht der geänderten Begegnung
+// schreiben lassen (Migration 0076, lib/server/begegnung-bericht.ts).
 import 'server-only';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { nachziehen } from '@/lib/server/begegnung-bericht';
 
 export function ergebnisSeitenMarkieren() {
   revalidatePath('/');
@@ -13,4 +17,9 @@ export function ergebnisSeitenMarkieren() {
   revalidatePath('/teams/[id]', 'page');
   revalidatePath('/spieler/[playerId]', 'page');
   revalidatePath('/spielbericht/[spiel]', 'page');
+  try {
+    after(async () => {
+      try { await nachziehen(1); } catch (e) { console.error('Einzelbericht nachziehen fehlgeschlagen', e); }
+    });
+  } catch { /* außerhalb einer Anfrage: der stündliche Lauf holt es nach */ }
 }

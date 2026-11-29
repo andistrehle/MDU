@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { begegnungFakten, bilanzen, vorlageText } from './begegnung-bericht';
+import type { BegegnungDaten } from './spieltag-bericht';
+import type { Ergebnis27 } from './tabelle-2027';
+
+const e: Ergebnis27 = {
+  key: 'h|g', home: 'h', away: 'g', spieleHome: 2, spieleAway: 1, legsHome: 5, legsAway: 3, ptsHome: 3, ptsAway: 0,
+  abzugHome: 0, abzugAway: 0, bestaetigt: true, wertung: null, datum: '2026-11-28', reportId: 'r',
+};
+const d: BegegnungDaten = {
+  key: 'h|g', liga: 'b1', spieltag: 3, e,
+  spieler: [
+    { side: 'home', slot: 1, name: 'Anton', playerId: null }, { side: 'home', slot: 2, name: 'Berta', playerId: null },
+    { side: 'guest', slot: 1, name: 'Carl', playerId: null }, { side: 'guest', slot: 2, name: 'Dora', playerId: null },
+  ],
+  spiele: [
+    { nr: 2, doppel: false, heim: [2], gast: [2], legsHeim: 1, legsGast: 2 },
+    { nr: 1, doppel: false, heim: [1], gast: [1], legsHeim: 2, legsGast: 0 },
+    { nr: 9, doppel: true, heim: [1, 2], gast: [1, 2], legsHeim: 2, legsGast: 1 },
+    { nr: 10, doppel: false, heim: [1], gast: [2], legsHeim: null, legsGast: null },
+  ],
+  highlights: [
+    { side: 'home', slot: 1, type: '180', value: 2 },
+    { side: 'guest', slot: 2, type: 'short_leg', value: 18 },
+  ],
+};
+
+describe('Einzelbericht: Fakten', () => {
+  it('Bilanz je Spieler: Einzel, Legs, Doppel, Highlights', () => {
+    // Anton: Spiel 1 gewonnen 2:0, Doppel gewonnen · Berta: Spiel 2 verloren 1:2, Doppel gewonnen
+    expect(bilanzen(d, 'home').map(b => [b.name, b.einzelS, b.einzelN, b.legsFor, b.legsAgainst, b.doppelS, b.b180])).toEqual([
+      ['Anton', 1, 0, 2, 0, 1, 2], ['Berta', 0, 1, 1, 2, 1, 0],
+    ]);
+    // Dora: Spiel 2 gewonnen 2:1 → vor Carl (0:1)
+    expect(bilanzen(d, 'guest').map(b => [b.name, b.einzelS, b.doppelN, b.sl])).toEqual([['Dora', 1, 1, [18]], ['Carl', 0, 1, []]]);
+  });
+  it('Verlauf nach Spielnummer, Stand nach dem ersten Doppel, offene Spiele fehlen', () => {
+    const f = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'B1 Liga', datum: e.datum, bestOf: 3 });
+    expect(f.verlauf.zwischenstaende).toBe('1:0 1:1 2:1');
+    expect(f.verlauf.standNachDerErstenHaelfte).toBe('2:1');
+    expect(f.spiele.map(s => [s.nr, s.heim, s.legs, s.standDanach])).toEqual([[1, 'Anton', '2:0', '1:0'], [2, 'Berta', '1:2', '1:1'], [9, 'Anton / Berta', '2:1', '2:1']]);
+    expect(f.ergebnis.sieger).toBe('heim');
+    expect(f.spielerHeim[0]).toMatchObject({ name: 'Anton', einzel: '1:0', doppel: '1:0', '180er': 2 });
+  });
+  it('Tabelle: Platz vorher erst ab einem Spiel', () => {
+    const z = (team: string, pos: number, sp: number, pts: number) => ({ pos, team, sp, s: 0, u: 0, n: 0, spieleFor: 0, spieleAgainst: 0, legsFor: 0, legsAgainst: 0, pts, abzug: 0, offen: 0 });
+    const f = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'B1', datum: null, bestOf: 3,
+      tabelleVorher: [z('g', 1, 1, 3), z('h', 2, 0, 0)], tabelleNachher: [z('h', 1, 1, 3), z('g', 2, 2, 3)] });
+    expect(f.tabelle).toEqual({ heim: { platzVorher: null, platzNachher: 1, punkte: 3, spiele: 1, teams: 2 }, gast: { platzVorher: 1, platzNachher: 2, punkte: 3, spiele: 2, teams: 2 } });
+  });
+  it('Vorlage ohne Claude nennt Sieger und Highlights', () => {
+    const t = vorlageText(begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'B1 Liga', datum: null, bestOf: 3 }));
+    expect(t.titel).toBe('Heim gewinnt 2:1 gegen Gast');
+    expect(t.inhalt).toContain('## Highlights');
+    expect(t.inhalt.join(' ')).toContain('Anton: 2× 180.');
+  });
+});

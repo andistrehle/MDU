@@ -20,6 +20,8 @@ import { authenticateRequest, isAdminUser } from '@/lib/server/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Danach schreibt Claude per `after` den Einzelbericht (lib/server/ergebnis-neubau.ts).
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);

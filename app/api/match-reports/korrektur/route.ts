@@ -29,10 +29,13 @@ import {
 } from '@/lib/spielbericht-korrektur';
 import { team27, begegnungKey } from '@/lib/data/saison-2027';
 import { berichtPfad } from '@/lib/spieltag';
+import { ergebnisSeitenMarkieren } from '@/lib/server/ergebnis-neubau';
 import { tcEmpfaenger } from '@/lib/server/tc-empfaenger';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Danach schreibt Claude per `after` den Einzelbericht (lib/server/ergebnis-neubau.ts).
+export const maxDuration = 300;
 
 const TC_ROLLEN = ['team_captain', 'league_admin', 'super_admin'];
 const SPALTEN = 'id, report_id, requested_by, requested_team_id, confirm_team_id, reason, changes, base, status, decided_by, decided_at, decision_note, created_at';
@@ -108,17 +111,8 @@ async function verlauf(r: Bericht, u: ServerUser, action: string, note: string) 
 }
 
 const berichtSeite = (r: Bericht) => { if (r.home_team_id && r.guest_team_id) revalidatePath(berichtPfad(begegnungKey(r.home_team_id, r.guest_team_id))); };
-function ergebnisSeiten() {
-  // wie /api/match-reports/published
-  revalidatePath('/');
-  revalidatePath('/tabellen');
-  revalidatePath('/ergebnisse');
-  revalidatePath('/spielplan');
-  revalidatePath('/ligen/[code]', 'page');
-  revalidatePath('/teams/[id]', 'page');
-  revalidatePath('/spieler/[playerId]', 'page');
-  revalidatePath('/spielbericht/[spiel]', 'page');
-}
+// wie /api/match-reports/published (inkl. Einzelbericht per after)
+const ergebnisSeiten = ergebnisSeitenMarkieren;
 
 function fuerAufrufer(k: Zeile, u: ServerUser): Korrektur {
   const offen = k.status === 'offen';

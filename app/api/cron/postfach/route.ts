@@ -5,13 +5,14 @@
 // aus private.push_config (PUSH_WEBHOOK_SECRET) — dasselbe wie /api/push/senden.
 // ============================================================
 
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { abholen } from '@/lib/server/postfach';
+import { nachziehen } from '@/lib/server/begegnung-bericht';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const sauber = (s: string | null | undefined) => (s ?? '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
 
@@ -24,6 +25,9 @@ function geheimStimmt(roh: string | null): boolean {
 
 export async function POST(request: Request) {
   if (!geheimStimmt(request.headers.get('x-push-secret'))) return NextResponse.json({ error: 'Kein Zugriff.' }, { status: 401 });
+  // Nebenbei (nach der Antwort): fehlende/veraltete Einzelberichte je Begegnung nachziehen (Migration 0076) —
+  // holt Fehlgeschlagenes und die älteren Begegnungen nach, höchstens 4 je Stunde.
+  after(async () => { try { await nachziehen(4); } catch (e) { console.error('Einzelberichte nachziehen fehlgeschlagen', e); } });
   const r = await abholen();
   // Nur Zahlen und Zustand zurück — nie Inhalte.
   return NextResponse.json({ status: r.status, neu: r.neu }, { status: r.status === 'fehler' ? 500 : 200 });

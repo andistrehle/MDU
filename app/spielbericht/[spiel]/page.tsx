@@ -8,6 +8,8 @@ import { ladeBericht27, type Bericht27 } from '@/lib/server/ergebnisse-2027';
 import { HIGHLIGHT_TYPE_LABELS, type HighlightType } from '@/lib/supabase/match-reports';
 import { pointsForLegs } from '@/lib/legs';
 import { passtSlug } from '@/lib/spieltag';
+import { ladeEinzelBericht } from '@/lib/server/begegnung-bericht';
+import { BerichtReiter } from '@/components/mdu/einzelbericht';
 
 // ============================================================
 // Öffentlicher Spielbericht 2026/27 (Betreiber, 23.10.2026)
@@ -21,6 +23,8 @@ import { passtSlug } from '@/lib/spieltag';
 // Erreichbar über jedes Ergebnis 2026/27 (berichtPfad) und aus dem
 // Spielerprofil (springt per #spiel-<nr> auf die Partie). Gebaut beim ersten
 // Aufruf, danach statisch; /api/match-reports/published markiert neu.
+// Seit 29.11.2026 zwei Reiter: „Bericht“ (Text von Claude, lib/server/begegnung-bericht.ts)
+// vorn, „Spielbogen“ = alles Folgende; ohne Text nur der Bogen.
 // ============================================================
 
 type Params = { params: Promise<{ spiel: string }> };
@@ -42,7 +46,7 @@ const P = (side: Seite) => (side === 'home' ? 'H' : 'G');
 export default async function SpielberichtPage({ params }: Params) {
   const b = finde((await params).spiel);
   if (!b) notFound();
-  const r = await ladeBericht27(b.key);
+  const [r, text] = await Promise.all([ladeBericht27(b.key), ladeEinzelBericht(b.key)]);
   if (!r) notFound();
   const { e } = r;
   const liga = findLiga27(b.liga);
@@ -97,37 +101,40 @@ export default async function SpielberichtPage({ params }: Params) {
           <Link href={`/teams/${e.away}`} className="sb-team sb-rechts"><span className="sb-cap">Gast</span>{teamName(e.away)}</Link>
         </div>
 
-        {/* Aufstellung */}
-        <Titel>Aufstellung <span className="sb-sub">(1–4 Stamm · 5–8 Ersatz · Pkt. = Einzelranglisten-Punkte des Abends)</span></Titel>
-        <div className="sb-zwei">
-          <Aufstellung r={r} side="home" punkte={punkte} />
-          <Aufstellung r={r} side="guest" punkte={punkte} />
-        </div>
+        {/* Reiter „Bericht“ (Einzelbericht, Migration 0076) · „Spielbogen“ (alles wie bisher) */}
+        <BerichtReiter matchKey={b.key} bericht={text ? { titel: text.titel, inhalt: text.inhalt } : null} bogen={<>
+          {/* Aufstellung */}
+          <Titel>Aufstellung <span className="sb-sub">(1–4 Stamm · 5–8 Ersatz · Pkt. = Einzelranglisten-Punkte des Abends)</span></Titel>
+          <div className="sb-zwei">
+            <Aufstellung r={r} side="home" punkte={punkte} />
+            <Aufstellung r={r} side="guest" punkte={punkte} />
+          </div>
 
-        {/* Spielablauf */}
-        <Titel>Spielablauf <span className="sb-sub">({liga?.code === 'la' ? 'Best of 5' : 'Best of 3'} Legs · Doppel Nr. 9 + Nr. 18)</span></Titel>
-        <div className="sb-zwei">
-          <Spieltabelle r={r} spiele={r.spiele.slice(0, halbe)} zwischen={zwischen} />
-          <Spieltabelle r={r} spiele={r.spiele.slice(halbe)} zwischen={zwischen} />
-        </div>
+          {/* Spielablauf */}
+          <Titel>Spielablauf <span className="sb-sub">({liga?.code === 'la' ? 'Best of 5' : 'Best of 3'} Legs · Doppel Nr. 9 + Nr. 18)</span></Titel>
+          <div className="sb-zwei">
+            <Spieltabelle r={r} spiele={r.spiele.slice(0, halbe)} zwischen={zwischen} />
+            <Spieltabelle r={r} spiele={r.spiele.slice(halbe)} zwischen={zwischen} />
+          </div>
 
-        {/* Gesamtergebnis */}
-        <Titel>Gesamtergebnis</Titel>
-        <table className="sb-tab sb-gesamt">
-          <thead><tr><th></th><th>Heim</th><th>Gast</th></tr></thead>
-          <tbody>
-            <tr><td>Spiele</td><td>{e.spieleHome}</td><td>{e.spieleAway}</td></tr>
-            <tr><td>Legs</td><td>{e.legsHome}</td><td>{e.legsAway}</td></tr>
-            <tr><td>Tabellenpunkte</td><td>{e.ptsHome}</td><td>{e.ptsAway}</td></tr>
-          </tbody>
-        </table>
+          {/* Gesamtergebnis */}
+          <Titel>Gesamtergebnis</Titel>
+          <table className="sb-tab sb-gesamt">
+            <thead><tr><th></th><th>Heim</th><th>Gast</th></tr></thead>
+            <tbody>
+              <tr><td>Spiele</td><td>{e.spieleHome}</td><td>{e.spieleAway}</td></tr>
+              <tr><td>Legs</td><td>{e.legsHome}</td><td>{e.legsAway}</td></tr>
+              <tr><td>Tabellenpunkte</td><td>{e.ptsHome}</td><td>{e.ptsAway}</td></tr>
+            </tbody>
+          </table>
 
-        {/* Highlights */}
-        <Titel>Highlights</Titel>
-        <div className="sb-zwei">
-          <Highlights r={r} side="home" />
-          <Highlights r={r} side="guest" />
-        </div>
+          {/* Highlights */}
+          <Titel>Highlights</Titel>
+          <div className="sb-zwei">
+            <Highlights r={r} side="home" />
+            <Highlights r={r} side="guest" />
+          </div>
+        </>} />
 
         <div className="sb-fuss">
           <Link href={`/ligen/${b.liga}`}>Zur Tabelle der {liga?.name ?? 'Liga'} →</Link>

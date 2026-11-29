@@ -86,6 +86,14 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Gesamtergebnis, Highlights — NICHT Passnummern, TCs, Protest/Notizen, Unterschriften, Fotos. Erreichbar über jedes Ergebnis 2026/27 (Spielplan, Ergebnisse, Liga,
   Team, Startseite — `berichtPfad`, nicht bei Wertungen) und aus dem Spielerprofil (letzte 5 Einzel +
   „Alle anzeigen“, Sprung per `#spiel-<nr>`).
+  **Einzelbericht je Begegnung** (Migration 0076, Betreiber 29.11.2026 per Klick-Umfrage): `/spielbericht/<heim>--<gast>` hat zwei Reiter
+  „Bericht“ (vorn, `components/mdu/einzelbericht.tsx`) · „Spielbogen“ (alles Bisherige; `#bogen`/`#spiel-<nr>` öffnen ihn); ohne Text nur der Bogen.
+  Claude schreibt ausführlich (Spielverlauf · Spieler · Highlights · Tabelle) NUR aus `begegnungFakten` (lib/begegnung-bericht.ts, getestet), Server
+  `lib/server/begegnung-bericht.ts` (`schreiben`/`nachziehen`, Tabelle `begegnung_berichte` ohne Policy, Sperre `arbeit_at`, `fakten_hash`). Ausgelöst
+  per `after` in `ergebnisSeitenMarkieren` (Einreichen/Ändern/Korrektur/Kiosk, 1 je Aufruf, Vorprüfung über `match_reports.updated_at`) und stündlich
+  im Postfach-Cron (4 je Lauf — holt Fehlgeschlagenes und die alten Begegnungen nach). Sofort öffentlich, kein Push/keine Glocke. Ligaleitung
+  bearbeitet direkt auf der Seite (✎ / Neu schreiben / Ausblenden, `/api/begegnung-bericht`); von Hand bearbeitet (`quelle 'hand'`) wird nie mehr
+  automatisch überschrieben. Ohne Claude Vorlage (`quelle 'vorlage'`). Der Spieltagsbericht verlinkt über `berichtPfad` ohnehin dorthin.
   **Highlight-Diagramm im Spielerprofil** (Betreiber, 04.11.2026, Karte „Highlights · 2026/27“,
   `components/mdu/highlight-diagramm.tsx`): X = alle bisherigen Spieltage des Teams (auch ohne Einsatz), je Spieltag
   4 Balken HF · 180 · 171 · SL (Anzahl, `hlJeBegegnung` in `EinzelZeile`), Linie = alle Highlights aufsummiert, EINE
