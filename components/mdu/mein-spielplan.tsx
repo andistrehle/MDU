@@ -95,8 +95,8 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
               <TeamSpielplan27 teamId={t.id} ergebnisse={ergebnisse} nur="offen" leer="Keine offenen Spiele mehr in dieser Saison."
                 aktion={hatTcRecht(user, t.id, 'verlegung') ? k => (
                   <button type="button" onClick={() => { setVorwahl({ key: k, n: Date.now() }); waehle('werkzeuge'); }}
-                    style={{ background: 'none', border: '1px solid var(--th-accent-a25)', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12, color: 'var(--th-accent)' }}>
-                    ✎ Termin bearbeiten <span style={{ fontWeight: 500, color: 'var(--th-text-muted)' }}>(verlegen / Heimrecht tauschen)</span>
+                    style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12.5, color: 'var(--th-accent)' }}>
+                    ✎ Termin bearbeiten <span style={{ fontWeight: 500, fontSize: 11.5, color: 'var(--th-text-muted)' }}>(verlegen/Heimrecht)</span>
                   </button>
                 ) : undefined} />
 
