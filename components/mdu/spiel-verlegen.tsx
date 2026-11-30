@@ -29,7 +29,8 @@ const STATUS_TEXT: Record<Verlegung['status'], string> = {
   uebernommen: 'erledigt', abgelehnt: 'abgelehnt', zurueckgezogen: 'zurückgezogen',
 };
 
-export function SpielVerlegen({ teamId }: { teamId: string }) {
+/** `vorwahl`: aus „Termin bearbeiten“ unter einem Spiel (Mein Spielplan) — wählt das Spiel bzw. die Paarung vor und springt zur Karte. */
+export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: { key: string; n: number } | null }) {
   const [liste, setListe] = useState<Verlegung[] | null>(null);
   const [bereit, setBereit] = useState(true);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -65,6 +66,15 @@ export function SpielVerlegen({ teamId }: { teamId: string }) {
       .sort((x, y) => d(x.hin).localeCompare(d(y.hin)));
   }, [teamId]);
   const paar = paare.find(p => p.hin.key === paarKey);
+  useEffect(() => {
+    if (!vorwahl) return;
+    queueMicrotask(() => {
+      setArt('verlegung'); setMsg(null); setKey(vorwahl.key);
+      setPaarKey(paare.find(p => p.hin.key === vorwahl.key || p.rueck.key === vorwahl.key)?.hin.key ?? '');
+    });
+    const t = setTimeout(() => document.getElementById('spiel-verlegen')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [vorwahl, paare]);
   const anMich = (liste ?? []).filter(v => v.status === 'offen' && v.requested_team !== teamId);
   const meine = (liste ?? []).filter(v => (v.status === 'offen' || v.status === 'freigabe') && v.requested_team === teamId)
     .concat((liste ?? []).filter(v => v.status === 'freigabe' && v.requested_team !== teamId));
@@ -107,7 +117,7 @@ export function SpielVerlegen({ teamId }: { teamId: string }) {
   if (!bereit && liste !== null) return null; // Migration 0050 fehlt noch → Karte unsichtbar
 
   return (
-    <div style={karte}>
+    <div id="spiel-verlegen" style={{ ...karte, scrollMarginTop: 90 }}>
       <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', marginBottom: 4 }}>Spiel verlegen / Heimrecht tauschen</div>
       <p style={{ ...klein, margin: '0 0 12px', lineHeight: 1.55 }}>
         Der Teamcaptain des Gegners bestätigt, die Ligaleitung wird informiert.

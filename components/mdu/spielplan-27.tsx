@@ -205,7 +205,8 @@ export function LigaSpielplan27({ liga, ergebnisse, aktuellZuerst }: { liga: Lig
  *  Spiele und getauschtes Heimrecht stehen dort, wo sie wirklich stattfinden). */
 /** `nur`: 'offen' = noch ohne Ergebnis (Spielfrei nur, wenn noch nicht vorbei),
  *  'gespielt' = mit Ergebnis, neueste zuerst. Ohne = ganze Saison. */
-export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max }: { teamId: string; ergebnisse?: ErgebnisMap27; nur?: 'offen' | 'gespielt'; leer?: string; max?: number }) {
+/** `aktion`: optional unter jedem noch nicht gespielten Spiel (Mein Spielplan: „Termin bearbeiten“, Betreiber 30.11.2026). */
+export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max, aktion }: { teamId: string; ergebnisse?: ErgebnisMap27; nur?: 'offen' | 'gespielt'; leer?: string; max?: number; aktion?: (k: string) => React.ReactNode }) {
   const self = team27(teamId);
   if (!self) return null;
   const heute = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
@@ -262,6 +263,7 @@ export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max }: { teamId
                   {s.derby && <Etikett ton="grau">Derby</Etikett>}
                   <MeinSpielLink heim={s.heim ? teamId : s.gegner} gast={s.heim ? s.gegner : teamId} k={s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId)} gespielt={!!e} />
                 </div>
+                {aktion && !e && <div style={{ marginTop: 8, marginLeft: 34 }}>{aktion(s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId))}</div>}
               </div>
             ) : (
               <div style={{ ...faint, paddingTop: 2 }}>Spielfrei · {s.spieltag}. Spieltag</div>

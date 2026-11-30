@@ -32,6 +32,7 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
   const { user, loading } = useAuth();
   const [reiter, setReiter] = useState<Reiter>('spiele');
   const [frueher, setFrueher] = useState(false);
+  const [vorwahl, setVorwahl] = useState<{ key: string; n: number } | null>(null);
   useEffect(() => {
     const pruefe = () => setReiter(window.location.hash === '#werkzeuge' ? 'werkzeuge' : 'spiele');
     pruefe();
@@ -80,7 +81,7 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
                 fontFamily: 'var(--font-saira-condensed)', fontWeight: 800, fontSize: 16, textTransform: 'uppercase', letterSpacing: '0.06em',
                 background: 'none', border: 0, borderBottom: `3px solid ${reiter === r ? 'var(--th-accent)' : 'transparent'}`, marginBottom: -1,
                 padding: '8px 14px', color: reiter === r ? 'var(--th-text-strong)' : 'var(--th-text-muted)', cursor: 'pointer',
-              }}>{r === 'spiele' ? 'Spiele' : 'Werkzeuge'}</button>
+              }}>{r === 'spiele' ? 'Spiele' : <>Werkzeuge <span style={{ fontFamily: 'var(--font-manrope)', fontWeight: 600, fontSize: 11.5, textTransform: 'none', letterSpacing: 0 }}>({hatTcRecht(user, t.id, 'verlegung') ? 'Kalender · Drucken · Verlegen' : 'Kalender · Drucken'})</span></>}</button>
             ))}
           </div>
 
@@ -91,7 +92,13 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
             </Link>}
 
               <h2 style={h2}>Nächste Spiele</h2>
-              <TeamSpielplan27 teamId={t.id} ergebnisse={ergebnisse} nur="offen" leer="Keine offenen Spiele mehr in dieser Saison." />
+              <TeamSpielplan27 teamId={t.id} ergebnisse={ergebnisse} nur="offen" leer="Keine offenen Spiele mehr in dieser Saison."
+                aktion={hatTcRecht(user, t.id, 'verlegung') ? k => (
+                  <button type="button" onClick={() => { setVorwahl({ key: k, n: Date.now() }); waehle('werkzeuge'); }}
+                    style={{ background: 'none', border: '1px solid var(--th-accent-a25)', borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12, color: 'var(--th-accent)' }}>
+                    ✎ Termin bearbeiten <span style={{ fontWeight: 500, color: 'var(--th-text-muted)' }}>(verlegen / Heimrecht tauschen)</span>
+                  </button>
+                ) : undefined} />
 
               {gespielt > 0 && (
                 <>
@@ -124,7 +131,7 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
             </div>
 
             {/* Spiel verlegen — TC/Ligaleitung (Migration 0050) */}
-            {hatTcRecht(user, t.id, 'verlegung') && <SpielVerlegen teamId={t.id} />}
+            {hatTcRecht(user, t.id, 'verlegung') && <SpielVerlegen teamId={t.id} vorwahl={vorwahl} />}
 
             {/* Druck für die TC-Sitzung — nur TC/Ligaleitung, außerhalb der Sitzungszeit aus (lib/features.ts) */}
             {TC_SITZUNG_DRUCK && darfDrucken && (

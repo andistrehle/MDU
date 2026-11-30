@@ -149,7 +149,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Betreiber 20.11.2026: „übertrieben bei einer halben Stunde“): Zu-/Absagen BLEIBEN, alle Konten beider Teams bekommen Glocke „Neue Anfangszeit“ (`uhrzeitMelden`).
   **Mein Spielplan aufgeräumt** (Betreiber 30.11.2026, Klick-Umfrage): `app/mein-team/spielplan/page.tsx` (Server, legt `ladeErgebnisse27` bei,
   neu gebaut über `ergebnisSeitenMarkieren`) → `components/mdu/mein-spielplan.tsx`: Reiter „Spiele“ (TM-Hinweis, nächste Spiele, gespielte mit
-  Ergebnis hinter „Frühere Spiele (n)“, Liga nur als Link `/spielplan#liga-<code>`) · „Werkzeuge“ (`#werkzeuge`: Kalender-Abo, Drucken, Spiel
+  Ergebnis hinter „Frühere Spiele (n)“, Liga nur als Link `/spielplan#liga-<code>`, unter jedem offenen Spiel für TCs mit Recht verlegung „✎ Termin bearbeiten“ → Werkzeuge mit vorgewähltem Spiel, `SpielVerlegen vorwahl`) · „Werkzeuge (Kalender · Drucken · Verlegen)“ (`#werkzeuge`: Kalender-Abo, Drucken, Spiel
   verlegen, TC-Sitzung). Glocken zu Verlegungen und FAQ verlinken `#werkzeuge`.
   **Heimrechttausch durch die TCs** (Migration 0053, Betreiber 20.10.2026): gleiche Karte/Tabelle,
   `kind = 'heimrecht'`, `match_key` = Hinspiel. Gegner-TC bestätigt, Ligaleitung nur informiert, nur
