@@ -263,11 +263,12 @@ export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max, aktion }: 
                   {s.derby && <Etikett ton="grau">Derby</Etikett>}
                   <MeinSpielLink heim={s.heim ? teamId : s.gegner} gast={s.heim ? s.gegner : teamId} k={s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId)} gespielt={!!e} />
                 </div>
-                {aktion && !e && <div style={{ marginTop: 8, marginLeft: 34 }}>{aktion(s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId))}</div>}
               </div>
             ) : (
               <div style={{ ...faint, paddingTop: 2 }}>Spielfrei · {s.spieltag}. Spieltag</div>
             )}
+            {/* über die ganze Breite, links an der Karte (Betreiber 30.11.2026) */}
+            {aktion && s.gegner && !e && <div style={{ gridColumn: '1 / -1', marginTop: -2 }}>{aktion(s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId))}</div>}
           </div>
         );
       })}
