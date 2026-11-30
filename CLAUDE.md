@@ -147,6 +147,10 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   wer geantwortet hatte Glocke + Push „bitte neu zusagen“ (Betreiber 11.11.2026, Hinweis Stefan Friedel); Aufstellung/
   Treffzeit/Aufgaben bleiben. Von Hand in `termine-2027.ts` verlegte Termine setzen NICHTS zurück. NUR die Uhrzeit anders (gleicher Tag, `nurUhrzeit`,
   Betreiber 20.11.2026: „übertrieben bei einer halben Stunde“): Zu-/Absagen BLEIBEN, alle Konten beider Teams bekommen Glocke „Neue Anfangszeit“ (`uhrzeitMelden`).
+  **Mein Spielplan aufgeräumt** (Betreiber 30.11.2026, Klick-Umfrage): `app/mein-team/spielplan/page.tsx` (Server, legt `ladeErgebnisse27` bei,
+  neu gebaut über `ergebnisSeitenMarkieren`) → `components/mdu/mein-spielplan.tsx`: Reiter „Spiele“ (TM-Hinweis, nächste Spiele, gespielte mit
+  Ergebnis hinter „Frühere Spiele (n)“, Liga nur als Link `/spielplan#liga-<code>`) · „Werkzeuge“ (`#werkzeuge`: Kalender-Abo, Drucken, Spiel
+  verlegen, TC-Sitzung). Glocken zu Verlegungen und FAQ verlinken `#werkzeuge`.
   **Heimrechttausch durch die TCs** (Migration 0053, Betreiber 20.10.2026): gleiche Karte/Tabelle,
   `kind = 'heimrecht'`, `match_key` = Hinspiel. Gegner-TC bestätigt, Ligaleitung nur informiert, nur
   ohne Spielbericht. Übernehmen = Commit nach `lib/data/heimrecht-2027.json` (`{a,b}` = Hinspiel VOR

@@ -17,6 +17,7 @@ export function ergebnisSeitenMarkieren() {
   revalidatePath('/teams/[id]', 'page');
   revalidatePath('/spieler/[playerId]', 'page');
   revalidatePath('/spielbericht/[spiel]', 'page');
+  revalidatePath('/mein-team/spielplan');
   try {
     after(async () => {
       try { await nachziehen(1); } catch (e) { console.error('Einzelbericht nachziehen fehlgeschlagen', e); }

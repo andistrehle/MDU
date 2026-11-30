@@ -329,7 +329,7 @@ Spiele, deren Bericht am Sonntagabend noch fehlt oder die verlegt sind, stehen a
       {
         id: 'verlegen',
         frage: 'Können wir ein Spiel verlegen?',
-        antwort: `Ja, wenn beide Teamkapitäne einverstanden sind. Unter [Mein Spielplan](/mein-team/spielplan) schlägt ein TC über „Spiel verlegen“ einen neuen Termin vor, der TC des Gegners bestätigt oder lehnt ab. Die Ligaleitung wird informiert. Freigeben muss sie nur, wenn der neue Termin vor dem Saisonstart oder nach dem letzten Spielwochenende liegt.
+        antwort: `Ja, wenn beide Teamkapitäne einverstanden sind. Unter [Mein Spielplan](/mein-team/spielplan#werkzeuge) im Reiter „Werkzeuge“ schlägt ein TC über „Spiel verlegen“ einen neuen Termin vor, der TC des Gegners bestätigt oder lehnt ab. Die Ligaleitung wird informiert. Freigeben muss sie nur, wenn der neue Termin vor dem Saisonstart oder nach dem letzten Spielwochenende liegt.
 
 Bis zur Bestätigung bleibt im Spielplan der alte Termin stehen, mit dem Hinweis „Verlegung angefragt“. Liegt der neue Termin an einem anderen Tag, werden die Zu- und Absagen für dieses Spiel zurückgesetzt – wer schon geantwortet hatte, bekommt eine Benachrichtigung und sagt für den neuen Termin neu zu oder ab. Ändert sich nur die Uhrzeit, bleiben alle Zu- und Absagen bestehen, und beide Teams bekommen eine kurze Info.
 
@@ -339,7 +339,7 @@ Laut [Spielbedingungen](/spielbedingungen) gilt außerdem: Die Ligaleitung muss 
       {
         id: 'heimrecht-tauschen',
         frage: 'Können wir das Heimrecht tauschen?',
-        antwort: `Ja. Unter [Mein Spielplan](/mein-team/spielplan) in der Karte „Spiel verlegen / Heimrecht tauschen“ wählt ein TC „Heimrecht tauschen“ und den Gegner. Dann wechseln Hin- und Rückspiel Heim und Gast – Datum und Uhrzeit bleiben. Der TC des Gegners bestätigt, die Ligaleitung wird informiert.
+        antwort: `Ja. Unter [Mein Spielplan](/mein-team/spielplan#werkzeuge) im Reiter „Werkzeuge“ in der Karte „Spiel verlegen / Heimrecht tauschen“ wählt ein TC „Heimrecht tauschen“ und den Gegner. Dann wechseln Hin- und Rückspiel Heim und Gast – Datum und Uhrzeit bleiben. Der TC des Gegners bestätigt, die Ligaleitung wird informiert.
 
 Das geht nur, solange es für keines der beiden Spiele einen Spielbericht gibt. Zusagen und Aufstellung wandern automatisch zum richtigen Spiel mit.`,
         stichworte: ['heimrecht', 'tausch', 'heimspiel', 'auswärts', 'lokal'],
@@ -347,7 +347,7 @@ Das geht nur, solange es für keines der beiden Spiele einen Spielbericht gibt. 
       {
         id: 'kalender-abo',
         frage: 'Wie bekomme ich unsere Spieltage in meinen Kalender?',
-        antwort: `Angemeldet unter [Mein Spielplan](/mein-team/spielplan) in der Karte „Spieltage in meinen Kalender“:
+        antwort: `Angemeldet unter [Mein Spielplan](/mein-team/spielplan#werkzeuge) im Reiter „Werkzeuge“ in der Karte „Spieltage in meinen Kalender“:
 - **iPhone / Mac / Outlook abonnieren** und **Google Kalender (Android):** Das sind Abos, sie aktualisieren sich von selbst, wenn sich ein Termin ändert.
 - **Datei laden (.ics):** einmaliger Stand zum Importieren, zum Beispiel in einen beliebigen anderen Kalender. Spätere Änderungen kommen dort nicht an.`,
         stichworte: ['kalender', 'ics', 'abo', 'google', 'outlook'],

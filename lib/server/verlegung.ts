@@ -122,7 +122,7 @@ export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum: s
   await melde(await tcsVon(gegner), u.id, {
     titel: 'Verlegung angefragt',
     text: `${team27(team)?.name} möchte verlegen – ${verlegungText(v)}${v.reason ? ` („${v.reason}“)` : ''}. Bitte bestätigen oder ablehnen.`,
-    url: '/mein-team/spielplan',
+    url: '/mein-team/spielplan#werkzeuge',
   });
   return v;
 }
@@ -168,7 +168,7 @@ export async function frageHeimrechtAn(u: ServerUser, e: { key: string; grund?: 
   await melde(await tcsVon(gegner), u.id, {
     titel: 'Heimrechttausch angefragt',
     text: `${team27(team)?.name} möchte das Heimrecht tauschen – ${verlegungText(v)}${v.reason ? ` („${v.reason}“)` : ''}. Bitte bestätigen oder ablehnen.`,
-    url: '/mein-team/spielplan',
+    url: '/mein-team/spielplan#werkzeuge',
   });
   return v;
 }
@@ -295,13 +295,13 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
   if (aktion === 'zurueckziehen') {
     if (!istAntragsteller && !admin) throw new Error('Zurückziehen kann nur, wer angefragt hat.');
     const n = await setze(id, { status: 'zurueckgezogen', decided_at: jetzt, decided_by: u.id }, ['offen', 'freigabe']);
-    await melde(await tcsVon(gegner), u.id, { titel: n.kind === 'heimrecht' ? 'Heimrechttausch zurückgezogen' : 'Verlegung zurückgezogen', text: `Anfrage zurückgezogen – ${verlegungText(n)}. Es bleibt, wie es war.`, url: '/mein-team/spielplan' });
+    await melde(await tcsVon(gegner), u.id, { titel: n.kind === 'heimrecht' ? 'Heimrechttausch zurückgezogen' : 'Verlegung zurückgezogen', text: `Anfrage zurückgezogen – ${verlegungText(n)}. Es bleibt, wie es war.`, url: '/mein-team/spielplan#werkzeuge' });
     return n;
   }
   if (!istGegner && !admin) throw new Error('Bestätigen oder ablehnen kann nur der Teamcaptain des Gegners.');
   if (aktion === 'ablehnen') {
     const n = await setze(id, { status: 'abgelehnt', decided_at: jetzt, decided_by: u.id, note: (grund ?? '').trim().slice(0, 200) || null }, ['offen']);
-    await melde(await tcsVon(v.requested_team), u.id, { titel: n.kind === 'heimrecht' ? 'Heimrechttausch abgelehnt' : 'Verlegung abgelehnt', text: `${team27(gegner)?.name} hat abgelehnt – ${verlegungText(n)}${n.note ? ` („${n.note}“)` : ''}. Es bleibt, wie es war.`, url: '/mein-team/spielplan' });
+    await melde(await tcsVon(v.requested_team), u.id, { titel: n.kind === 'heimrecht' ? 'Heimrechttausch abgelehnt' : 'Verlegung abgelehnt', text: `${team27(gegner)?.name} hat abgelehnt – ${verlegungText(n)}${n.note ? ` („${n.note}“)` : ''}. Es bleibt, wie es war.`, url: '/mein-team/spielplan#werkzeuge' });
     return n;
   }
   // bestaetigen
@@ -309,19 +309,19 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
     let n = await setze(id, { status: 'bestaetigt', decided_at: jetzt, decided_by: u.id }, ['offen']);
     n = await uebernehmeHeimrecht(n, `${team27(gegner)?.name ?? gegner} bestätigt`);
     const ok = n.status === 'uebernommen';
-    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Heimrechttausch bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}.${ok ? ' Der Spielplan ist in wenigen Minuten angepasst.' : ''}`, url: '/mein-team/spielplan' });
+    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Heimrechttausch bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}.${ok ? ' Der Spielplan ist in wenigen Minuten angepasst.' : ''}`, url: '/mein-team/spielplan#werkzeuge' });
     await melde(await ligaleitung(), u.id, { titel: 'Heimrecht getauscht', text: `Zur Info – ${verlegungText(n)} (beide Teams einverstanden)${ok ? '' : ' · noch nicht übernommen, siehe Admin → Verlegungen'}.`, url: '/admin/verlegungen' });
     return n;
   }
   if (v.needs_admin) {
     const n = await setze(id, { status: 'freigabe', decided_at: jetzt, decided_by: u.id }, ['offen']);
     await melde(await ligaleitung(), u.id, { titel: 'Verlegung: Freigabe nötig', text: `Beide Teams einverstanden, Termin liegt außerhalb der Saison – ${verlegungText(n)}.`, url: '/admin/verlegungen' });
-    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Weil der Termin außerhalb der Saison liegt, muss noch die Ligaleitung freigeben.`, url: '/mein-team/spielplan' });
+    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Weil der Termin außerhalb der Saison liegt, muss noch die Ligaleitung freigeben.`, url: '/mein-team/spielplan#werkzeuge' });
     return n;
   }
   let n = await setze(id, { status: 'bestaetigt', decided_at: jetzt, decided_by: u.id }, ['offen']);
   n = await uebernehmen(n, `${team27(gegner)?.name ?? gegner} bestätigt`);
-  await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan' });
+  await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan#werkzeuge' });
   await melde(await ligaleitung(), u.id, { titel: 'Spiel verlegt', text: `Zur Info – ${verlegungText(n)} (beide Teams einverstanden)${n.status === 'uebernommen' ? '' : ' · noch nicht übernommen, siehe Admin → Verlegungen'}.`, url: '/admin/verlegungen' });
   return n;
 }
@@ -333,13 +333,13 @@ export async function gibVerlegungFrei(u: ServerUser, id: string, aktion: 'freig
   const jetzt = new Date().toISOString();
   if (aktion === 'ablehnen') {
     const n = await setze(id, { status: 'abgelehnt', admin_at: jetzt, admin_by: u.id, note: (grund ?? '').trim().slice(0, 200) || 'Von der Ligaleitung nicht freigegeben.' }, ['offen', 'freigabe']);
-    await melde(beide, u.id, { titel: 'Verlegung nicht freigegeben', text: `Die Ligaleitung hat nicht freigegeben – ${verlegungText(n)}${n.note ? ` („${n.note}“)` : ''}. Es bleibt beim bisherigen Termin.`, url: '/mein-team/spielplan' });
+    await melde(beide, u.id, { titel: 'Verlegung nicht freigegeben', text: `Die Ligaleitung hat nicht freigegeben – ${verlegungText(n)}${n.note ? ` („${n.note}“)` : ''}. Es bleibt beim bisherigen Termin.`, url: '/mein-team/spielplan#werkzeuge' });
     return n;
   }
   let n = aktion === 'freigeben'
     ? await setze(id, { status: 'bestaetigt', admin_at: jetzt, admin_by: u.id }, ['freigabe'])
     : v.status === 'bestaetigt' ? v : (() => { throw new Error('Nur bestätigte, noch nicht übernommene Anfragen.'); })();
   n = n.kind === 'heimrecht' ? await uebernehmeHeimrecht(n, 'Ligaleitung') : await uebernehmen(n, 'Ligaleitung');
-  if (aktion === 'freigeben') await melde(beide, u.id, { titel: 'Verlegung freigegeben', text: `Die Ligaleitung hat freigegeben – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan' });
+  if (aktion === 'freigeben') await melde(beide, u.id, { titel: 'Verlegung freigegeben', text: `Die Ligaleitung hat freigegeben – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan#werkzeuge' });
   return n;
 }
