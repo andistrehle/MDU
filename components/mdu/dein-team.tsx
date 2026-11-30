@@ -96,7 +96,9 @@ export function DeinTeam({ teams }: { teams: Record<string, DeinTeamDaten> }) {
   const kurz = n ? `${wochentag(n.datum)} ${tagMonat(n.datum)} ${n.heim ? 'gegen' : 'bei'} ${n.gegnerName}` : 'Kein Spiel mehr offen';
   const wege: [string, string][] = [
     ['Tabelle', `/ligen/${t.liga}?tab=tabelle`],
-    ['Spielplan', meins ? '/mein-team/spielplan' : `/teams/${t.id}`],
+    // Spielplan/Ergebnisse der eigenen Liga (Betreiber 30.11.2026), Liga-Knöpfe per #liga-<code>
+    ['Spielplan', `/spielplan#liga-${t.liga}`],
+    ['Ergebnisse', `/ergebnisse#liga-${t.liga}`],
     ['Kader', `/teams/${t.id}#kader`],
     ...(meins ? [tmAktiv ? ['Team Manager', '/mein-team/zusagen'] : ['Mein Bereich', '/mein-bereich']] as [string, string][] : []),
   ];
