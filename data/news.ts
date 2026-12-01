@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-12-fiakerstueberl-zusatz",
+    "date": "2026-12-01",
+    "title": "Zusätzliches Ranking am 12.12.2026 im Fiakerstüberl",
+    "teaser": "Am Samstag, 12.12.2026 gibt es im Fiakerstüberl ein zusätzliches Ranking, Beginn 19:30 Uhr.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Samstag, 12.12.2026** gibt es im **Fiakerstüberl** ein zusätzliches Ranking. Beginn: **19:30 Uhr**. Samstags Ranking. Angemeldet wird wie immer vor Ort im Lokal."
+    ],
+    "published": true
+  },
+  {
     "id": "mdc-ranking-im-tonys-wirtshaus-und-lustiger-bauer",
     "date": "2026-11-28",
     "title": "MDC RANKING im Tonys Wirtshaus und Lustiger Bauer",
