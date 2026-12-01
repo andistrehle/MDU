@@ -32,7 +32,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState as authAusOrdner, delay, downloadMediaMessage } from 'baileys';
+import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, useMultiFileAuthState as authAusOrdner, delay, downloadMediaMessage } from 'baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { signalAnmelden, signalAntworten, signalLaden, signalSenden, signalSpeichern, signalUmfrage } from './signal.mjs';
@@ -83,7 +83,14 @@ function sitzungSpeichern(merker, nur = null) {
 // ── Verbinden (mit Neustart nach dem Koppeln, Code 515) ──
 async function verbinden({ koppeln = false, qr = false } = {}) {
   const { state, saveCreds } = await authAusOrdner(AUTH);
-  const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+  // Version zuerst direkt bei WhatsApp Web abfragen (01.12.2026: WhatsApp lehnte die Angabe aus dem
+  // Baileys-Repo mit 405 „Connection Failure“ ab, weil die dort noch veraltet war). Notfalls fest über
+  // das Geheimnis/ENV WA_WEB_VERSION („2.3000.1234567890“), sonst die Angabe aus dem Baileys-Repo.
+  const fest = (process.env.WA_WEB_VERSION || '').split('.').map(Number);
+  const { version } = fest.length === 3 && fest.every(n => n > 0) ? { version: fest }
+    : await fetchLatestWaWebVersion().then(r => (r.isLatest ? r : Promise.reject(r.error)))
+      .catch(() => fetchLatestBaileysVersion()).catch(() => ({ version: undefined }));
+  sag(`WhatsApp-Web-Version: ${version ? version.join('.') : 'Vorgabe'}`);
   let codeAngefordert = false;
   for (let versuch = 0; versuch < 4; versuch++) {
     const sock = makeWASocket({
