@@ -137,3 +137,4 @@ export const erzeugeSpieltagsbericht = () => spieltagPost({ aktion: 'erzeugen' }
 export const pusheSpieltagsbericht = (id: string) => spieltagPost({ aktion: 'push', id });
 /** Facebook-Text + Daten für Instagram-Reel/Story (Migration 0060). */
 export const ladeSpieltagSocial = (id: string) => spieltagPost({ aktion: 'social', id });
+export const pusheNachtrag = (id: string, titel: string, text: string) => spieltagPost({ aktion: 'nachtrag', id, titel, text });

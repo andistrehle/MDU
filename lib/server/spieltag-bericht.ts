@@ -450,6 +450,9 @@ export function socialDaten(f: Fakten, newsId: string, titel: string): SocialDat
       const erste = f.tabellen[l.code]!.filter(t => t.nachher === 1);
       return { liga: l.name, farbe: l.color, teams: erste.map(t => name(t.teamId)), punkte: erste[0]?.punkte ?? 0 };
     }),
+    // Fehlende Berichte (nicht verlegt, nicht „spielt noch …“) — für Hinweis + Nachzügler-Glocke (lib/server/spieltag-nachzuegler.ts)
+    offen: f.offen.filter(x => !x.verlegt && !x.grund.startsWith('spielt'))
+      .map(x => ({ key: x.b.key, text: `${name(x.b.home)} – ${name(x.b.away)} (${ligaName(x.b.liga)})` })),
   };
 }
 

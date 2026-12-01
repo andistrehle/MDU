@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   if (!isAdminUser(auth.user)) return NextResponse.json({ error: 'Nur für die Ligaleitung.' }, { status: 403 });
   const db = supabaseAdmin;
   if (!db) return NextResponse.json({ error: 'Server-Datenbank ist nicht konfiguriert.' }, { status: 500 });
-  const body = await request.json().catch(() => ({})) as { aktion?: string; fri?: string; id?: string };
+  const body = await request.json().catch(() => ({})) as { aktion?: string; fri?: string; id?: string; titel?: string; text?: string };
 
   if (body.aktion === 'erzeugen') {
     const fri = body.fri ?? letztesWochenende()?.fri;
@@ -70,6 +70,25 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Push ist auf dem Server nicht eingerichtet (VAPID-Schlüssel fehlen).' }, { status: 500 });
     }
     await db.from('spieltag_berichte').update({ push_geraete: r.gesendet }).eq('news_id', n.id);
+    return NextResponse.json({ ok: true, gesendet: r.gesendet, geraete: r.geraete });
+  }
+
+  // Nachtrag-Push (Betreiber, 01.12.2026): nach einem nachgereichten Bericht nur Push an alle Geräte, KEINE Glocke.
+  if (body.aktion === 'nachtrag') {
+    const { titel, text } = body as { titel?: string; text?: string };
+    if (!body.id || !titel?.trim() || !text?.trim()) return NextResponse.json({ error: 'Titel und Text fehlen.' }, { status: 400 });
+    const { data: n } = await db.from('news').select('id, status').eq('id', body.id).maybeSingle();
+    if (!n || n.status !== 'published') return NextResponse.json({ error: 'Nur bei veröffentlichten Spieltagsberichten.' }, { status: 400 });
+    const { data: sb } = await db.from('spieltag_berichte').select('social').eq('news_id', n.id).maybeSingle();
+    const s = (sb?.social ?? {}) as { nachtragGesendet?: { at: string }[] };
+    // Bremse gegen Doppelklick: höchstens ein Nachtrag je 5 Minuten.
+    const letzter = s.nachtragGesendet?.at(-1)?.at;
+    if (letzter && Date.now() - Date.parse(letzter) < 5 * 60_000) return NextResponse.json({ error: 'Ein Nachtrag wurde gerade erst gesendet.' }, { status: 409 });
+    revalidatePath('/news');
+    revalidatePath('/');
+    const r = await pushAlle({ titel: titel.trim().slice(0, 80), text: text.trim().slice(0, 200), url: `/news#${n.id}`, tag: `${n.id}-nachtrag` });
+    if (r.status === 'nicht_eingerichtet') return NextResponse.json({ error: 'Push ist auf dem Server nicht eingerichtet.' }, { status: 500 });
+    await db.from('spieltag_berichte').update({ social: { ...s, nachtragGesendet: [...(s.nachtragGesendet ?? []), { at: new Date().toISOString(), titel: titel.trim(), geraete: r.gesendet }] } }).eq('news_id', n.id);
     return NextResponse.json({ ok: true, gesendet: r.gesendet, geraete: r.geraete });
   }
 

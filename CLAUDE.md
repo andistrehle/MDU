@@ -401,6 +401,12 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Hinweis; Link-Sticker/Musik setzt man in Instagram. Bildunterschrift fürs Reel (`instaText`: Teaser + „mdudarts.de/news“
   als Text + Hashtags, editierbar, „kopieren“); „Reel teilen“ kopiert sie vorher in die Zwischenablage (01.11.2026). Neu erzeugen per Knopf (nur solange Entwurf). News kennen jetzt `## Zwischenüberschrift`,
   `[Text](/pfad)` und Zeilenumbrüche im Absatz.
+  **Nachzügler zum Spieltagsbericht** (Betreiber 01.12.2026, Anlass Desaster Mädels – Würmtal Bazis zwei Tage zu spät): beim Erzeugen merkt
+  sich `social.offen` die FEHLENDEN Berichte (nicht verlegt, nicht „spielt noch“); kommt einer herein, schickt `nachzueglerPruefen()`
+  (lib/server/spieltag-nachzuegler.ts, per `after` in `ergebnisSeitenMarkieren`) EINE Glocke „Spielbericht nachgereicht“ an die Ligaleitung
+  (Entwurf → neu erzeugen, veröffentlicht → ergänzen) und legt einen Vorschlag `social.nachtrag` ab. Admin → News: beim Veröffentlichen
+  Rückfrage, wenn noch Berichte fehlen/nachgereicht sind; „📲 Nachtrag pushen“ (`aktion: 'nachtrag'`) = Push an alle Geräte OHNE Glocke,
+  Bremse 5 Min, Verlauf `social.nachtragGesendet`. Den Bericht selbst ergänzt bisher Claude von Hand (kein automatisches Umschreiben).
   **News an alle per Glocke + Push** (Betreiber, 12.11.2026): Admin → News, Knopf „🔔 Glocke + Push an alle“ bei jedem
   veröffentlichten Beitrag außer Spieltagsberichten (die haben `pushAlle`). `/api/news/push` (nur Ligaleitung) schreibt jedem Konto
   eine Glocke (`type = 'news'`, Link `/news#<id>`), den Push macht der 0056-Trigger je Zeile. Einmal je Beitrag (gibt es schon eine

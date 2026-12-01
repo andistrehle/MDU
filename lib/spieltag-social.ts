@@ -21,6 +21,14 @@ export interface SocialDaten {
   meiste: SocialSpieler[];
   finish: { wert: number; spieler: string[] } | null;
   fuehrer: { liga: string; farbe: string; teams: string[]; punkte: number }[];
+  /** Begegnungen, deren Bericht beim Erzeugen noch FEHLTE (nicht verlegt, nicht später am Wochenende) — Betreiber 01.12.2026 */
+  offen?: { key: string; text: string }[];
+  /** davon inzwischen nachgereicht (Glocke an die Ligaleitung ging schon raus) */
+  nachgereicht?: string[];
+  /** Vorschlag für den Nachtrag-Push (Admin → News „📲 Nachtrag pushen“) */
+  nachtrag?: { titel: string; text: string };
+  /** gesendete Nachtrag-Pushes */
+  nachtragGesendet?: { at: string; titel: string; geraete: number }[];
 }
 
 export const SITE_MDU = 'https://www.mdudarts.de';

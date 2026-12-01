@@ -6,8 +6,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import {
   listAllNews, saveNews, deleteNews, setNewsStatus,
   istSpieltagsbericht, erzeugeSpieltagsbericht, pusheSpieltagsbericht, pusheNews,
-  type NewsRecord, type NewsStatus,
-} from '@/lib/supabase/news';
+  type NewsRecord, type NewsStatus, pusheNachtrag, ladeSpieltagSocial } from '@/lib/supabase/news';
 import { NewsArticleCard } from '@/components/mdu/news-article-card';
 import { NewsZahlenKlein } from '@/components/mdu/news-reaktionen';
 import { SpieltagSocial } from '@/components/mdu/spieltag-social';
@@ -89,6 +88,23 @@ export default function AdminNewsPage() {
 
   const melde = (id: string, text: string, ok: boolean) => setMeldung(m => ({ ...m, [id]: { text, ok } }));
 
+  // Nachtrag-Push (nur Push, keine Glocke) — Vorschlag aus social.nachtrag (lib/server/spieltag-nachzuegler.ts)
+  const [nachtrag, setNachtrag] = useState<{ id: string; titel: string; text: string } | null>(null);
+  const nachtragOeffnen = async (n: NewsRecord) => {
+    const { data } = await ladeSpieltagSocial(n.id);
+    const v = (data?.social as { nachtrag?: { titel: string; text: string } } | undefined)?.nachtrag;
+    setNachtrag({ id: n.id, titel: v?.titel ?? `Nachtrag: ${n.title}`.slice(0, 80), text: v?.text ?? 'Der Spieltagsbericht ist ergänzt.' });
+  };
+  const nachtragSenden = async () => {
+    if (!nachtrag || !window.confirm(`Push an ALLE Geräte schicken (ohne Glocke)?\n\n„${nachtrag.titel}“\n${nachtrag.text}`)) return;
+    const id = nachtrag.id;
+    melde(id, 'Nachtrag wird gesendet …', true);
+    const { data, error } = await pusheNachtrag(id, nachtrag.titel, nachtrag.text);
+    if (error) { melde(id, `Nicht gesendet: ${error}`, false); return; }
+    setNachtrag(null);
+    melde(id, `Nachtrag an ${data?.gesendet ?? 0} von ${data?.geraete ?? 0} Geräten gesendet.`, true);
+  };
+
   const pushen = async (id: string) => {
     melde(id, 'Push wird gesendet …', true);
     const { data, error } = await pusheSpieltagsbericht(id);
@@ -157,6 +173,15 @@ export default function AdminNewsPage() {
 
   const quickStatus = async (n: NewsRecord, status: NewsStatus) => {
     if (!user) return;
+    // Hinweis, wenn beim Erzeugen noch Berichte fehlten (Betreiber, 01.12.2026)
+    if (status === 'published' && istSpieltagsbericht(n.id)) {
+      const { data } = await ladeSpieltagSocial(n.id);
+      const so = (data?.social ?? null) as { offen?: { key: string; text: string }[]; nachgereicht?: string[] } | null;
+      const fehlt = (so?.offen ?? []).filter(o => !(so?.nachgereicht ?? []).includes(o.key));
+      const neu = (so?.offen ?? []).filter(o => (so?.nachgereicht ?? []).includes(o.key));
+      if (neu.length && !window.confirm(`Seit dem Erzeugen nachgereicht:\n${neu.map(o => '• ' + o.text).join('\n')}\n\nDer Entwurf enthält sie noch nicht – besser erst neu erzeugen. Trotzdem veröffentlichen?`)) return;
+      if (fehlt.length && !window.confirm(`Es fehlt noch ${fehlt.length === 1 ? 'ein Spielbericht' : `${fehlt.length} Spielberichte`}:\n${fehlt.map(o => '• ' + o.text).join('\n')}\n\nKommt er später, bekommst du eine Glocke und kannst einen Nachtrag pushen. Jetzt veröffentlichen?`)) return;
+    }
     setBusyId(n.id);
     const { error } = await setNewsStatus(n.id, status, user.id);
     setBusyId(null);
@@ -315,6 +340,11 @@ export default function AdminNewsPage() {
                   Push senden
                 </button>
               )}
+              {istSpieltagsbericht(n.id) && n.status === 'published' && (
+                <button type="button" onClick={() => void nachtragOeffnen(n)} style={btn('transparent', 'var(--th-text-strong)', 'var(--th-line-8)')}>
+                  📲 Nachtrag pushen
+                </button>
+              )}
               {!istSpieltagsbericht(n.id) && n.status === 'published' && (
                 <button type="button" onClick={() => newsPushen(n)} style={btn('transparent', 'var(--th-text-strong)', 'var(--th-line-8)')}>
                   🔔 Glocke + Push an alle
@@ -332,6 +362,18 @@ export default function AdminNewsPage() {
                 Löschen
               </button>
             </div>
+            {nachtrag?.id === n.id && (
+              <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--th-line-8)', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'var(--font-manrope)', fontSize: 13 }}>
+                <b>Nachtrag-Push an alle Geräte</b>
+                <span style={{ color: 'var(--th-text-muted)', fontSize: 12 }}>Nur Push, keine Glocke. Antippen öffnet diesen Spieltagsbericht – vorher ergänzen.</span>
+                <input value={nachtrag.titel} maxLength={80} onChange={e => setNachtrag({ ...nachtrag, titel: e.target.value })} style={{ font: 'inherit', padding: 8, borderRadius: 8, border: '1px solid var(--th-line-10)', background: 'var(--th-bg-page)', color: 'var(--th-text-strong)' }} />
+                <textarea value={nachtrag.text} maxLength={200} rows={3} onChange={e => setNachtrag({ ...nachtrag, text: e.target.value })} style={{ font: 'inherit', padding: 8, borderRadius: 8, border: '1px solid var(--th-line-10)', background: 'var(--th-bg-page)', color: 'var(--th-text-strong)' }} />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button type="button" onClick={() => void nachtragSenden()} style={btn('var(--th-accent)', '#fff', 'var(--th-accent)')}>Senden</button>
+                  <button type="button" onClick={() => setNachtrag(null)} style={btn('transparent', 'var(--th-text-muted)', 'var(--th-line-8)')}>Abbrechen</button>
+                </div>
+              </div>
+            )}
             {meldung[n.id] && (
               <div style={{ marginTop: 8, fontFamily: 'var(--font-manrope)', fontSize: 12.5, fontWeight: 700, color: meldung[n.id].ok ? 'var(--th-text-strong)' : 'var(--th-loss, #d64545)' }}>
                 {meldung[n.id].text}

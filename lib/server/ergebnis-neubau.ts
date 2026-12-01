@@ -7,6 +7,7 @@ import 'server-only';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { nachziehen } from '@/lib/server/begegnung-bericht';
+import { nachzueglerPruefen } from '@/lib/server/spieltag-nachzuegler';
 
 export function ergebnisSeitenMarkieren() {
   revalidatePath('/');
@@ -20,6 +21,7 @@ export function ergebnisSeitenMarkieren() {
   revalidatePath('/mein-team/spielplan');
   try {
     after(async () => {
+      try { await nachzueglerPruefen(); } catch (e) { console.error('Nachzügler-Prüfung fehlgeschlagen', e); }
       try { await nachziehen(1); } catch (e) { console.error('Einzelbericht nachziehen fehlgeschlagen', e); }
     });
   } catch { /* außerhalb einer Anfrage: der stündliche Lauf holt es nach */ }
