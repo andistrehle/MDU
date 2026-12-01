@@ -133,11 +133,14 @@ async function verbinden({ koppeln = false, qr = false } = {}) {
         if (connection === 'close') {
           clearTimeout(uhr);
           const code = lastDisconnect?.error?.output?.statusCode;
-          fertig(code === DisconnectReason.loggedOut ? 'abgemeldet' : 'neu');
+          // Nur Code + Kurztext ins Protokoll (Repo ist öffentlich — keine Nummer, keine Gruppe).
+          sag(`Verbindung geschlossen – Code ${code ?? '?'} (${String(lastDisconnect?.error?.message ?? '').slice(0, 80)})`);
+          fertig(code === DisconnectReason.loggedOut ? 'abgemeldet' : code === 403 ? 'gesperrt' : 'neu');
         }
       });
     });
     if (ergebnis === 'offen') return sock;
+    if (ergebnis === 'gesperrt') throw new Error('WhatsApp verweigert die Verbindung (403) – Nummer bzw. Gerät gesperrt?');
     if (ergebnis === 'abgemeldet') throw new Error('WhatsApp hat das Gerät abgemeldet – bitte neu anmelden (Modus „anmelden“).');
     if (ergebnis === 'zeit') throw new Error(koppeln ? 'Kein Kopplungscode eingegeben (Zeit abgelaufen).' : 'Verbindung kam nicht zustande.');
     sock.end(undefined);
