@@ -76,7 +76,7 @@ export function umfrageLaeuft(jetzt = new Date(), def: UmfrageDef = UMFRAGE): bo
 
 const o = (...p: [string, string][]) => p.map(([wert, text]) => ({ wert, text }));
 
-const BASIS_FRAGEN: Frage[] = [
+export const BASIS_FRAGEN: Frage[] = [
   // Einstieg mit Augenzwinkern (Betreiber 15.11.2026) — eigener Bildschirm, zählt nicht als Frage.
   { gruppe: 'Einstieg', id: 'einstieg', typ: 'eine', einstieg: true, frage: 'Hast du 2 Minuten für uns?',
     optionen: o(['dabei', 'Ok, bin dabei 💪'], ['muas', 'Wenn’s sei muas 🙄'], ['spaeter', 'Später vielleicht ⏳'], ['ned', 'Geh ma ned auf’n Wecker 😤']) },
