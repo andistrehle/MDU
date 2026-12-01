@@ -100,6 +100,13 @@ export const NAMEN: Namenskorrektur[] = [
     "note": "Lief in der Saison 2025/26 als „Machete Reinhold“ unter dem Lokalnamen."
   },
   {
+    "passNr": 318,
+    "lastName": "HARLEKIN",
+    "firstName": "JUSTIN",
+    "alteId": "justin",
+    "note": null
+  },
+  {
     "passNr": 411,
     "lastName": "KNEZOVIĆ",
     "firstName": "JOSIP",
