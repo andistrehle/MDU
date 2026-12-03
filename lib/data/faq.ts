@@ -180,7 +180,7 @@ Den Teamcaptain selbst wechselt nur die Ligaleitung.`,
       {
         id: 'wer-traegt-ein',
         frage: 'Wer trägt den Spielbericht ein?',
-        antwort: `**Immer die Heimmannschaft.** Der TC des Gastteams bestätigt den Bericht anschließend online. Ein von beiden Seiten bestätigter Bericht ist gültig, einen nachträglichen Protest gibt es dann nicht mehr.`,
+        antwort: `**Heim oder Gast – wer gerade Zeit hat.** Kapitän oder Co-Captain beider Teams können am selben Spielbericht schreiben, auch gleichzeitig; hat der Gegner schon angefangen, macht ihr einfach in seinem Bericht weiter. Wer den Bericht absendet, lässt das **andere Team** bestätigen. Ein von beiden Seiten bestätigter Bericht ist gültig, einen nachträglichen Protest gibt es dann nicht mehr. Kommt gar kein Bericht, verliert laut Spielbedingungen das Heimteam.`,
         stichworte: ['heim', 'gast', 'eintragen'],
       },
       {
@@ -196,7 +196,7 @@ Die Vertretung endet mit dem Absenden, spätestens Dienstag 24 Uhr nach dem Spie
         frage: 'Kann ich den Spielbericht auf einem Tablet im Lokal eintragen?',
         antwort: `Ja. Kapitän oder Co-Captain (mit dem Recht „Spielberichte“) richten unter [Mein Bereich → Tablet im Lokal](/mein-bereich/tablet) ein Gerät ein und bekommen einen achtstelligen Code. Am Tablet oder an einem alten Handy im Lokal **mdudarts.de/kiosk** öffnen und den Code eintippen – einmal reicht.
 
-Am Spieltag zeigt das Tablet dann von selbst euer Heimspiel, ganz ohne Anmeldung. Wer gerade Zeit hat, trägt Aufstellung, Ergebnisse und Highlights ein; alles läuft sofort im Live-Ticker. Nach dem letzten Spiel geht „Abend fertig – absenden“, bestätigen tut wie immer der Gast. Am Tablet geht nur euer Heimspiel des Tages, kein Protest und keine Korrektur.
+Am Spieltag zeigt das Tablet dann von selbst euer Spiel – daheim wie auswärts –, ganz ohne Anmeldung. Wer gerade Zeit hat, trägt Aufstellung, Ergebnisse und Highlights ein; alles läuft sofort im Live-Ticker. Nach dem letzten Spiel geht „Abend fertig – absenden“, bestätigen tut dann der Gegner. Am Tablet geht nur euer Spiel des Tages, kein Protest und keine Korrektur.
 
 Zum Ausprobieren gibt es beim Gerät „Testspiel starten“. Der Team Manager ist dafür nicht nötig.`,
         stichworte: ['tablet', 'kiosk', 'ipad', 'handy', 'lokal', 'ohne anmeldung', 'live'],
@@ -222,14 +222,14 @@ Klappt es technisch gar nicht, schick den Bericht ersatzweise per E-Mail oder Wh
       },
       {
         id: 'bestaetigen',
-        frage: 'Wie bestätige ich als Gast den Spielbericht?',
-        antwort: `Sobald die Heimmannschaft den Bericht abgeschickt hat, bekommst du als Gast-TC eine Nachricht in die Glocke. In der Übersicht der Spielberichte steht er unter „Zu prüfen (Gegner)“. Dort kannst du ihn ansehen und „Bestätigen“ – danach ist er abgeschlossen.`,
+        frage: 'Wie bestätige ich den Spielbericht des Gegners?',
+        antwort: `Sobald der Gegner den Bericht abgeschickt hat, bekommst du als Kapitän eine Nachricht in die Glocke. In der Übersicht der Spielberichte steht er unter „Zu prüfen (Gegner)“. Dort kannst du ihn ansehen und „Bestätigen“ – danach ist er abgeschlossen.`,
         stichworte: ['gast', 'freigeben', 'bestätigung'],
       },
       {
         id: 'fehler-im-bericht',
         frage: 'Im Spielbericht des Gegners ist ein Fehler. Was tun?',
-        antwort: `Statt zu bestätigen, wählst du „Änderung anfordern“. Du korrigierst die betroffenen Ergebnisse, schreibst kurz dazu, was nicht stimmt, und schickst den Vorschlag ab. Die Heimmannschaft kann ihn übernehmen und den Bericht neu einreichen, danach bestätigst du.
+        antwort: `Statt zu bestätigen, wählst du „Änderung anfordern“. Du korrigierst die betroffenen Ergebnisse, schreibst kurz dazu, was nicht stimmt, und schickst den Vorschlag ab. Das Team, das abgeschickt hat, kann ihn übernehmen und den Bericht neu einreichen, danach bestätigst du.
 
 Echte Proteste müssen zusätzlich auf dem Spielbericht stehen und binnen zwei Werktagen schriftlich bei der Ligaleitung sein. Im Online-Spielbericht setzt du dafür den Haken „Protest eingelegt“ – nur mit Begründung (mindestens 15 Zeichen). Beim Absenden bekommen die Ligaleitung und der Gegner sofort eine Nachricht.`,
         stichworte: ['falsch', 'korrigieren', 'protest', 'einspruch'],
@@ -247,7 +247,7 @@ Nach den 7 Tagen wendest du dich an die Ligaleitung.`,
       {
         id: 'sternchen',
         frage: 'Was bedeutet das Sternchen (*) in der Tabelle?',
-        antwort: `Ein Ergebnis zählt in der Tabelle schon ab dem Einreichen durch die Heimmannschaft. Bis das Gastteam bestätigt hat, ist es mit * markiert.`,
+        antwort: `Ein Ergebnis zählt in der Tabelle schon ab dem Einreichen. Bis das andere Team bestätigt hat, ist es mit * markiert.`,
         stichworte: ['stern', 'vorläufig', 'unbestätigt'],
       },
       {
@@ -261,7 +261,7 @@ Die Anzeige selbst läuft nur auf dem Gerät, auf dem eingegeben wird. Wer nicht
       {
         id: 'live-ticker',
         frage: 'Gibt es einen Live-Ticker?',
-        antwort: `Ja. Am Spieltag zeigt der [Live-Ticker](/live) alle Begegnungen des Abends: den Stand und, aufgeklappt, die Aufstellung, die Wechsel und jedes Spiel mit Spielern und Legs. Er läuft los, sobald die erste Heimmannschaft ein Ergebnis eingetragen hat – dann gibt es auch einmal am Abend eine Push-Nachricht an alle, die Push eingeschaltet haben. Auf Startseite, Spielplan, Ergebnissen und Ligaseite erscheint dann ein rotes Band „LIVE“.
+        antwort: `Ja. Am Spieltag zeigt der [Live-Ticker](/live) alle Begegnungen des Abends: den Stand und, aufgeklappt, die Aufstellung, die Wechsel und jedes Spiel mit Spielern und Legs. Er läuft los, sobald das erste Team ein Ergebnis eingetragen hat – dann gibt es auch einmal am Abend eine Push-Nachricht an alle, die Push eingeschaltet haben. Auf Startseite, Spielplan, Ergebnissen und Ligaseite erscheint dann ein rotes Band „LIVE“.
 
 Live-Stände sind vorläufig, so wie die Teams sie eintragen. In Tabelle und Einzelrangliste zählt erst der eingereichte Spielbericht.`,
         stichworte: ['live', 'ticker', 'zwischenstand', 'mitverfolgen'],

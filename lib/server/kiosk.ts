@@ -236,6 +236,8 @@ const gastKaderTest = async (): Promise<KaderZeile[]> => TEST_KADER.map(name => 
  * Migration 0074) noch Ligaleitung ist — sonst erlischt die Freigabe von selbst.
  */
 async function auswaertsFrei(g: Geraet): Promise<boolean> {
+  // Seit 03.12.2026 (Migration 0077) darf jedes Team auch beim Auswärtsspiel eintragen — für alle Geräte frei.
+  if (GAST_DARF_EINTRAGEN) return true;
   if (!g.auswaerts_von) return false;
   const { data } = await db().from('profiles').select('role').eq('id', g.auswaerts_von).maybeSingle();
   return ['league_admin', 'super_admin'].includes((data as { role?: string } | null)?.role ?? '');
@@ -246,10 +248,15 @@ async function auswaertsFrei(g: Geraet): Promise<boolean> {
  * einem Auswärtsspiel die Ligaleitung, die es freigegeben hat, beim Heimspiel wer das Gerät eingerichtet hat.
  */
 async function kapitaenKonto(g: Geraet, heimTeam: string): Promise<string | null> {
-  const { data } = await db().from('profiles').select('id').eq('team_id', heimTeam).eq('role', 'team_captain').limit(1);
-  return (data as { id: string }[] | null)?.[0]?.id ?? (heimTeam === g.team_id ? g.erstellt_von : g.auswaerts_von ?? null);
+  // Seit 03.12.2026: Kapitän des Teams, dem das Tablet gehört (trägt es beim Auswärtsspiel ein, ist das der Gast).
+  const team = GAST_DARF_EINTRAGEN ? g.team_id : heimTeam;
+  const { data } = await db().from('profiles').select('id').eq('team_id', team).eq('role', 'team_captain').limit(1);
+  return (data as { id: string }[] | null)?.[0]?.id ?? (team === g.team_id ? g.erstellt_von : g.auswaerts_von ?? null);
 }
-const notizVon = (g: Geraet, b: Begegnung27) => `Tablet „${g.name}“${b.home !== g.team_id ? ' (Ligaleitung, Auswärtsspiel)' : ''}`;
+const notizVon = (g: Geraet, b: Begegnung27) => `Tablet „${g.name}“${b.home !== g.team_id ? ` (${team27(g.team_id)?.name ?? g.team_id}, Auswärtsspiel)` : ''}`;
+/** Seit 03.12.2026: auch der Gast trägt ein (Betreiber); Absender lässt das andere Team bestätigen. */
+const GAST_DARF_EINTRAGEN = true;
+const gegnerVon = (g: Geraet, b: Begegnung27) => (b.home === g.team_id ? b.away : b.home);
 
 export type SpeicherErgebnis =
   | { ok: true; basis: string; abgesendet: boolean }
@@ -263,7 +270,7 @@ export type SpeicherErgebnis =
  */
 export async function speichern(g: Geraet, roh: unknown, basis: string | null, absenden: boolean): Promise<SpeicherErgebnis> {
   const r = await rahmen(g);
-  if ('lage' in r) return { ok: false, status: 409, fehler: r.lage.art === 'kein_spiel' ? 'Heute ist kein Heimspiel.' : 'Die Tablet-Eingabe ist für dieses Team nicht aktiv.' };
+  if ('lage' in r) return { ok: false, status: 409, fehler: r.lage.art === 'kein_spiel' ? 'Heute ist kein Spiel.' : 'Die Tablet-Eingabe ist für dieses Team nicht aktiv.' };
   const { b, datum, bestOf, test } = r;
   if (test && g.test_fertig) return { ok: false, status: 409, konflikt: true, fehler: 'Das Testspiel ist schon abgesendet.' };
   const p = pruefeStand(roh, bestOf);
@@ -295,7 +302,7 @@ export async function speichern(g: Geraet, roh: unknown, basis: string | null, a
       home_team_id: b.home, guest_team_id: test ? null : b.away,
       home_team_name: team27(b.home)?.name ?? b.home, guest_team_name: test ? `${TEST_GAST} (Tablet-Test)` : team27(b.away)?.name ?? b.away,
       tc_home: kh.find(k => k.kapitaen)?.name ?? '', tc_guest: kg.find(k => k.kapitaen)?.name ?? '',
-      protest: false, protest_note: '', confirm_team_id: test ? null : b.away, home_captain_user_id: konto, status: 'draft', ...summen,
+      protest: false, protest_note: '', confirm_team_id: test ? null : gegnerVon(g, b), home_captain_user_id: konto, status: 'draft', ...summen,
     }).select('id, status, forfeit, updated_at, highlights').maybeSingle();
     if (error || !data) {
       // Zwei Geräte legen gleichzeitig an (Unique-Index je Begegnung) → das Tablet holt den Stand neu.
@@ -335,8 +342,9 @@ export async function speichern(g: Geraet, roh: unknown, basis: string | null, a
     // Im Test wird NICHT eingereicht (keine Glocke, kein Push, kein Neubau) — das Gerät merkt sich nur „fertig“.
     await db().from('kiosk_geraete').update({ test_fertig: true }).eq('id', g.id);
   } else if (absenden) {
-    // Der Trigger schreibt Verlauf + Glocke an den Gast, wie beim Absenden aus dem Formular.
-    const { data, error } = await db().from('match_reports').update({ status: 'submitted' }).eq('id', id).eq('status', 'draft').select('id');
+    // Der Trigger schreibt Verlauf + Glocke an das bestätigende Team, wie beim Absenden aus dem Formular.
+    // Bestätigen muss der GEGNER des Tablet-Teams (Migration 0077), auch wenn der Entwurf vom anderen Team stammt.
+    const { data, error } = await db().from('match_reports').update({ status: 'submitted', confirm_team_id: gegnerVon(g, b) }).eq('id', id).eq('status', 'draft').select('id');
     if (error || !data?.length) return { ok: false, status: 500, fehler: 'Absenden hat nicht geklappt – bitte noch einmal.' };
     await db().from('match_report_history').insert({ report_id: id, action: 'kiosk_abgesendet', actor_user_id: null, note: notizVon(g, b) });
     ergebnisSeitenMarkieren();

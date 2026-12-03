@@ -144,8 +144,12 @@ function SpielberichteInner() {
   // Eintragende Seite = das Team, das NICHT bestätigt. Bearbeiten darf, wer dort
   // Spielbericht-Rechte hat (Kapitän, Co-Captain) oder für genau dieses Spiel Vertreter ist.
   const eintragTeam = (confirmTeam ?? header.guest_team_id) === header.guest_team_id ? header.home_team_id : header.guest_team_id;
+  // Seit 03.12.2026 (Migration 0077): Solange der Bericht ENTWURF ist, dürfen beide Teams eintragen (ein gemeinsamer Bericht);
+  // wer absendet, macht das andere Team zum bestätigenden.
+  const imEntwurf = !loadedStatus || loadedStatus === 'draft';
   const darfEintragen = !header.home_team_id ? ownerId === user?.id
-    : hatTcRecht(user, eintragTeam, 'spielberichte') || istVertreter(user, `${header.home_team_id}|${header.guest_team_id}`);
+    : hatTcRecht(user, eintragTeam, 'spielberichte') || istVertreter(user, `${header.home_team_id}|${header.guest_team_id}`)
+      || (imEntwurf && (hatTcRecht(user, header.home_team_id, 'spielberichte') || hatTcRecht(user, header.guest_team_id, 'spielberichte')));
   // Nur-Lese-Ansicht: Gegenseite ODER bereits bestätigter Bericht (außer Admin).
   const readOnly = !isAdminRole && ((!!ownerId && !darfEintragen) || loadedStatus === 'confirmed');
 
@@ -267,12 +271,12 @@ function SpielberichteInner() {
     setMsg({ kind: 'ok', text: `Aufstellung übernommen – Heim: ${h ? `${h} Spieler` : 'nichts hinterlegt'} · Gast: ${g ? `${g} Spieler` : 'nichts hinterlegt'}. Bitte kurz prüfen.`, ort: 'aufstellung' });
   }
 
-  // Wählbare Begegnungen: Kapitän nur die HEIMSPIELE des eigenen Teams — es
-  // trägt immer die Heimmannschaft ein, der Gast bestätigt (vom Betreiber
-  // festgelegt, 13.10.2026). Ligaleitung im Admin-Modus: alle.
+  // Wählbare Begegnungen: Kapitän alle Spiele des eigenen Teams — seit 03.12.2026 darf auch der Gast
+  // eintragen (Betreiber), wer absendet, lässt den Gegner bestätigen. Vertreter: nur das eingeteilte
+  // Heimspiel. Ligaleitung im Admin-Modus: alle.
   const begegnungen = useMemo(() => {
     const own = isAdminRole ? null : user?.teamId ?? null;
-    return BEGEGNUNGEN.filter(b => !own || (b.home === own && (!nurVertretung || istVertreter(user, b.key))));
+    return BEGEGNUNGEN.filter(b => !own || (nurVertretung ? b.home === own && istVertreter(user, b.key) : b.home === own || b.away === own));
   }, [isAdminRole, user, nurVertretung]);
   const gewaehlt = header.home_team_id && header.guest_team_id ? begegnungKey(header.home_team_id, header.guest_team_id) : '';
 
@@ -298,6 +302,10 @@ function SpielberichteInner() {
     // Begegnung) wird nicht überschrieben — gespeichert wird als neuer Bericht.
     setGames(emptyGames());
     if (!idParam) setRegId(null);
+    // Hat das andere Team (oder ein Tablet) schon angefangen, dort weitermachen statt neu anzulegen (Migration 0077).
+    if (!idParam && b.home && b.away) void findeBerichtZurBegegnung(NEUE_SAISON.id, b.home, b.away).then(v => {
+      if (v) router.replace(`/mein-bereich/spielberichte?id=${v}${fromAdmin ? '&from=admin' : ''}`);
+    });
   }
 
   /** „Formular leeren“: alles zurück auf Anfang (ein gespeicherter Bericht in der DB bleibt unberührt). */
@@ -865,7 +873,10 @@ function SpielberichteInner() {
     if (!id) { setBusy(false); return; }
     // Ligaleitung ändert einen schon bestätigten Bericht: bleibt bestätigt.
     const bleibtBestaetigt = isAdminRole && loadedStatus === 'confirmed';
-    const { error } = bleibtBestaetigt ? { error: null } : adminDirekt ? await adminBestaetigen(id) : await submitReport(id);
+    // Wer absendet, lässt das ANDERE Team bestätigen (Migration 0077) — nur beim ersten Absenden eines Entwurfs.
+    const bestaetiger = !isAdminRole && imEntwurf && user?.teamId
+      ? (user.teamId === header.guest_team_id ? header.home_team_id : header.guest_team_id) : null;
+    const { error } = bleibtBestaetigt ? { error: null } : adminDirekt ? await adminBestaetigen(id) : await submitReport(id, bestaetiger);
     if (!error && bleibtBestaetigt) await notifyReportChange(id, 'changed');
     if (!error && adminEditsForeign && !adminDirekt && !bleibtBestaetigt) await notifyReportChange(id, 'changed');
     setBusy(false);
@@ -980,7 +991,7 @@ function SpielberichteInner() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16, padding: '10px 14px', borderRadius: 12, fontFamily: 'var(--font-manrope)', fontSize: 13,
           background: isAdminRole ? 'rgba(232,184,74,0.14)' : 'var(--th-accent-a07)', border: `1px solid ${isAdminRole ? 'rgba(232,184,74,0.45)' : 'var(--th-accent-a25)'}`, color: 'var(--th-text-body)' }}>
           <strong style={{ color: 'var(--th-text-strong)' }}>{isAdminRole ? 'Admin-Modus' : 'Kapitänsmodus'}</strong>
-          <span>{isAdminRole ? 'Alle Begegnungen, Berichte für andere Teams anlegen und bearbeiten.' : 'Nur die Heimspiele deines Teams — eingetragen wird vom Heimteam, der Gast bestätigt.'}</span>
+          <span>{isAdminRole ? 'Alle Begegnungen, Berichte für andere Teams anlegen und bearbeiten.' : 'Die Spiele deines Teams — eintragen dürfen Heim und Gast, wer absendet, lässt den Gegner bestätigen.'}</span>
           {!isAdminRole && <Link href="/admin/spielberichte" style={{ marginLeft: 'auto', color: 'var(--th-accent)', fontWeight: 800, textDecoration: 'none' }}>Für andere Teams → Admin</Link>}
         </div>
       )}
@@ -1110,7 +1121,7 @@ function SpielberichteInner() {
                   </select>
                 )}
                 <span style={{ fontFamily: 'var(--font-manrope)', fontSize: 11, color: 'var(--th-text-faint)' }}>
-                  Liga, Spieltag, Heim und Gast kommen aus dem Spielplan {NEUE_SAISON.kurz}. Eingetragen wird von der Heimmannschaft, der Gast bestätigt{isAdminRole ? '' : ' — deshalb stehen hier nur eure Heimspiele. Auswärtsspiele bestätigst du, sobald das Heimteam den Bericht abgeschickt hat (Glocke bzw. Spielberichte-Übersicht)'}.
+                  Liga, Spieltag, Heim und Gast kommen aus dem Spielplan {NEUE_SAISON.kurz}. Eintragen dürfen Heim- und Gastteam am selben Bericht; wer absendet, lässt den Gegner bestätigen{isAdminRole ? '' : '. Hat der Gegner schon angefangen, siehst du seinen Stand und machst einfach weiter'}.
                 </span>
               </Field>
               <Row2>

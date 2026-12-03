@@ -249,7 +249,7 @@ function Echt({ codeVorgabe }: { codeVorgabe: string }) {
     const n = lage.naechstes;
     return <Tafel titel="Heute kein Spiel" text={n
       ? `${n.heim === false ? 'Nächstes Spiel' : 'Nächstes Heimspiel'} von ${lage.team}: ${new Date(n.datum + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}${n.uhrzeit ? `, ${n.uhrzeit} Uhr` : ''} ${n.heim === false ? 'bei' : 'gegen'} ${n.gegner}.`
-      : `Für ${lage.team} steht kein weiteres Heimspiel im Plan.`} knopfText="Aktualisieren" onKnopf={() => void laden(true)} leise />;
+      : `Für ${lage.team} steht kein weiteres Spiel im Plan.`} knopfText="Aktualisieren" onKnopf={() => void laden(true)} leise />;
   }
   if (!z || !spiel) return <Laedt />;
   const kopf = { heimName: spiel.heimName, gastName: spiel.gastName, heimId: spiel.heimId, gastId: spiel.gastId, liga: spiel.liga, datum: spiel.datum, ort: spiel.ort, bestOf: spiel.bestOf };

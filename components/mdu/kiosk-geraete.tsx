@@ -64,7 +64,7 @@ export function KioskGeraete({ teamId, ligaleitung = false }: { teamId: string; 
     <section style={{ ...karte, gap: 10 }}>
       <h2 style={h2}>Tablet im Lokal</h2>
       <div style={text}>
-        Ein Tablet oder altes Handy im Lokal zeigt am Spieltag von selbst euer Heimspiel – ohne Anmeldung. Wer gerade Zeit hat, tippt Aufstellung und
+        Ein Tablet oder altes Handy im Lokal zeigt am Spieltag von selbst euer Spiel – daheim wie auswärts, ohne Anmeldung. Wer gerade Zeit hat, tippt Aufstellung und
         Ergebnisse an; Live-Ticker und Spielbericht füllen sich wie im Live-Modus. Absenden geht am Tablet, bestätigen nicht.
       </div>
 
@@ -88,7 +88,7 @@ export function KioskGeraete({ teamId, ligaleitung = false }: { teamId: string; 
           {g.gekoppelt_am && (g.test_bis && new Date(g.test_bis) > new Date()
             ? <button type="button" disabled={laeuft} onClick={() => void tun({ aktion: 'test_ende' })} style={knopf(true)}>Testspiel beenden</button>
             : <button type="button" disabled={laeuft} onClick={() => void tun({ aktion: 'test_start', id: g.id })} style={knopf(false)}>Testspiel starten</button>)}
-          {ligaleitung && g.gekoppelt_am && (
+          {/* seit 03.12.2026 überflüssig: jedes Tablet zeigt auch das Auswärtsspiel (Migration 0077) */ false && ligaleitung && g.gekoppelt_am && (
             <label style={{ ...text, display: 'flex', alignItems: 'center', gap: 6, width: '100%', fontSize: 12.5 }}>
               <input type="checkbox" checked={!!g.auswaerts_von} disabled={laeuft} onChange={e => void tun({ aktion: 'auswaerts', id: g.id, an: e.target.checked })} />
               Auch Auswärtsspiele (nur Ligaleitung: du trägst dann für die Heimmannschaft ein)

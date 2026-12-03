@@ -535,9 +535,10 @@ export const meldeProtest = (id: string) => protestAufruf({ id, aktion: 'melden'
 /** Ligaleitung: Protest als erledigt markieren. */
 export const protestErledigt = (id: string, notiz: string) => protestAufruf({ id, aktion: 'erledigt', notiz });
 
-export async function submitReport(id: string): Promise<{ error: string | null }> {
+/** Absenden. `bestaetiger` = das ANDERE Team als das absendende (Migration 0077: Heim und Gast dürfen eintragen). */
+export async function submitReport(id: string, bestaetiger?: string | null): Promise<{ error: string | null }> {
   if (!supabase) return { error: NOT_CONFIGURED };
-  const { error } = await supabase.from('match_reports').update({ status: 'submitted' }).eq('id', id);
+  const { error } = await supabase.from('match_reports').update(bestaetiger ? { status: 'submitted', confirm_team_id: bestaetiger } : { status: 'submitted' }).eq('id', id);
   if (!error) void ergebnisSeitenNeuBauen();
   return { error: error?.message ?? null };
 }

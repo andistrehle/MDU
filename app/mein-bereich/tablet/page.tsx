@@ -36,8 +36,8 @@ export default function TabletPage() {
               <ol style={{ margin: '8px 0 0', paddingLeft: 20 }}>
                 <li>Unten ein Gerät anlegen – du bekommst einen achtstelligen Code (15 Minuten gültig).</li>
                 <li>Am Tablet im Lokal <b>mdudarts.de/kiosk</b> öffnen und den Code eintippen. Am besten die Seite als App auf den Startbildschirm legen.</li>
-                <li>Am Spieltag zeigt das Tablet von selbst euer Heimspiel – ohne Anmeldung. Jeder am Tisch kann die Ergebnisse eintragen, alles läuft live im Ticker.</li>
-                <li>Nach dem letzten Spiel „Abend fertig – absenden“. Bestätigen tut wie immer der Gast.</li>
+                <li>Am Spieltag zeigt das Tablet von selbst euer Spiel – daheim wie auswärts, ohne Anmeldung. Jeder am Tisch kann die Ergebnisse eintragen, alles läuft live im Ticker.</li>
+                <li>Nach dem letzten Spiel „Abend fertig – absenden“. Bestätigen tut dann der Gegner.</li>
               </ol>
               <div style={{ marginTop: 10, fontSize: 13, color: 'var(--th-text-muted)' }}>
                 Erst mal ausprobieren? Beim Gerät gibt es „Testspiel starten“.
