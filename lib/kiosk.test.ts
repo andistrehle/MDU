@@ -90,10 +90,11 @@ describe('Kiosk — Echtbetrieb', () => {
     expect(naechstesHeimspiel(plan, 'a', '2026-11-21')?.key).toBe('a|c');
   });
 
-  it('freigegeben sind zum Start nur die Bazis', () => {
+  it('seit 03.12.2026 für alle Teams freigegeben, ohne Team nie', () => {
     expect(kioskErlaubt('freibad-bazis')).toBe(true);
-    expect(kioskErlaubt('irgendein-team')).toBe(false);
+    expect(kioskErlaubt('irgendein-team')).toBe(true);
     expect(kioskErlaubt(null)).toBe(false);
+    expect(kioskErlaubt('')).toBe(false);
   });
 
   it('Kopplungscode: acht Ziffern, Leerzeichen egal', () => {
