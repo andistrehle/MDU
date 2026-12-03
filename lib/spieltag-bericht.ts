@@ -35,6 +35,7 @@
 // ============================================================
 
 import type { Ergebnis27, TabellenZeile } from './tabelle-2027';
+import { istNichtBesetzt } from '@/lib/nicht-besetzt';
 
 export interface BerichtSpieler { side: 'home' | 'guest'; slot: number; name: string; playerId: string | null }
 export interface BerichtSpiel { nr: number; doppel: boolean; heim: number[]; gast: number[]; legsHeim: number | null; legsGast: number | null }
@@ -120,7 +121,7 @@ export function spielerWertung(begegnungen: BegegnungDaten[]): SpielerWertung[] 
     const find = (side: 'home' | 'guest', slot: number) => b.spieler.find(p => p.side === side && p.slot === slot);
     const ensure = (side: 'home' | 'guest', slot: number) => {
       const p = find(side, slot);
-      if (!p) return null;
+      if (!p || istNichtBesetzt(p.name)) return null;
       const teamId = side === 'home' ? b.e.home : b.e.away;
       // JE BEGEGNUNG ein Eintrag (Betreiber 15.11.2026): Wer im Zeitraum zwei Abende spielt (z. B. Nachholspiel +
       // regulärer Spieltag), wird nicht zusammengezählt — sonst stünden „8 Einzelsiege“ da, obwohl es je Abend

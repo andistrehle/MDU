@@ -14,6 +14,7 @@ import {
   NEUE_SAISON, LIGEN_2027, alleBegegnungen27, begegnungKey, team27, venue27, findLiga27, wochenendeText,
   type Begegnung27,
 } from '@/lib/data/saison-2027';
+import { istNichtBesetzt, kampflosAuffuellen, kampflosSeite, nichtBesetztFehler, NICHT_BESETZT } from '@/lib/nicht-besetzt';
 import { ladeKader, type KaderOption } from '@/lib/supabase/season-teams';
 import { ladeAufstellungen } from '@/lib/supabase/zusagen';
 import { zusagenFuerTeam } from '@/lib/features';
@@ -198,6 +199,12 @@ function SpielberichteInner() {
       homePlayers, guestPlayers, games, highlights: header.highlights ?? [], bestOf, zeit: Date.now(), bearbeitbar: !readOnly,
     });
   }, [header, homePlayers, guestPlayers, games, bestOf, readOnly]);
+  // „nicht besetzt“ (zu dritt angetreten): Einzel dieser Position stehen sofort kampflos drin (lib/nicht-besetzt.ts).
+  useEffect(() => {
+    if (readOnly) return;
+    const n = kampflosAuffuellen(games, homePlayers, guestPlayers, bestOf);
+    if (n !== games) setGames(n);
+  }, [games, homePlayers, guestPlayers, bestOf, readOnly]);
   // Live-Modus (Tablet): die Anzeige im Vollbild, Eingabe direkt durch Antippen.
   const [liveModus, setLiveModus] = useState(false);
   // Live-Ticker der eigenen Liga (ohne das eigene Spiel) — erscheint nur, wenn dort gerade etwas läuft.
@@ -466,7 +473,8 @@ function SpielberichteInner() {
       sicherungErledigt();
       setAutoStatus({ art: 'ok', zeit: Date.now() });
       // Start-Push erst mit dem ersten Ergebnis (der Merker im Gerät würde sonst schon beim Aufstellungs-Speichern gesetzt).
-      if (geschrieben.games.some(g => g.legs_home != null && g.legs_guest != null)) void meldeLiveStart(id);
+      // Kampflose Einzel gegen „nicht besetzt“ zählen nicht als Start des Abends.
+      if (geschrieben.games.some(g => g.legs_home != null && g.legs_guest != null && !kampflosSeite(g, geschrieben.heim, geschrieben.gast))) void meldeLiveStart(id);
       return true;
     } catch { setAutoStatus({ art: 'fehler', zeit: Date.now() }); return false; }
     finally { autoLaeuft.current = false; }
@@ -682,8 +690,8 @@ function SpielberichteInner() {
   const hlMeineSpiele = hlPickSide && hlPickSlot ? spieleVon(games, hlPickSide, hlPickSlot) : [];
   const hlSpiel = hlSpielWahl != null && hlMeineSpiele.includes(hlSpielWahl) ? hlSpielWahl : (hlPickSide && hlPickSlot ? vorschlagSpiel(games, hlPickSide, hlPickSlot, hlType) : null);
   const highlightPlayerOptions = [
-    ...homePlayers.filter(p => p.name.trim()).map(p => ({ key: `home:${p.slot}`, label: `H${p.slot} · ${p.name}` })),
-    ...guestPlayers.filter(p => p.name.trim()).map(p => ({ key: `guest:${p.slot}`, label: `G${p.slot} · ${p.name}` })),
+    ...homePlayers.filter(p => p.name.trim() && !istNichtBesetzt(p.name)).map(p => ({ key: `home:${p.slot}`, label: `H${p.slot} · ${p.name}` })),
+    ...guestPlayers.filter(p => p.name.trim() && !istNichtBesetzt(p.name)).map(p => ({ key: `guest:${p.slot}`, label: `G${p.slot} · ${p.name}` })),
   ];
   function addHighlight() {
     if (!hlPick) { setMsg({ kind: 'err', text: 'Bitte einen Spieler für das Highlight wählen.', ort: 'highlight' }); return; }
@@ -773,7 +781,9 @@ function SpielberichteInner() {
       const slots = side === 'home' ? [g.home_slot, g.home_slot2] : [g.guest_slot, g.guest_slot2];
       slots.forEach(s => { if (s != null) usedElsewhere.add(s); });
     }
-    return activeSlots(side).filter(s => s !== partnerSlot && !usedElsewhere.has(s));
+    // „nicht besetzt“ spielt kein Doppel (lib/nicht-besetzt.ts).
+    const leer = new Set((side === 'home' ? homePlayers : guestPlayers).filter(p => istNichtBesetzt(p.name)).map(p => p.slot));
+    return activeSlots(side).filter(s => s !== partnerSlot && !usedElsewhere.has(s) && !leer.has(s));
   }
 
   function playerName(side: 'home' | 'guest', slot: number | null): string {
@@ -805,6 +815,8 @@ function SpielberichteInner() {
         return { text: `Spiel ${g.game_no} (Doppel): Pro Seite müssen zwei verschiedene Spieler stehen.`, ort: `spiel-${g.game_no}` };
       }
     }
+    const nb = nichtBesetztFehler(games, homePlayers, guestPlayers, bestOf);
+    if (nb) return nb;
     const ohne = games.find(g => g.legs_home == null);
     if (ohne) return { text: `Spiel ${ohne.game_no}: Ergebnis fehlt – bitte alle 18 Spielergebnisse eintragen.`, ort: `spiel-${ohne.game_no}` };
     const falsch = games.find(g => !(legOptionen as readonly string[]).includes(legToResult(g)));
@@ -1163,6 +1175,7 @@ function SpielberichteInner() {
                 <Lineup label="Heim" players={homePlayers} setPlayers={setHomePlayers} prefix="H" options={homeRoster} teamChosen={!!header.home_team_id} />
                 <Lineup label="Gast" players={guestPlayers} setPlayers={setGuestPlayers} prefix="G" options={guestRoster} teamChosen={!!header.guest_team_id} />
               </div>
+              <p style={{ fontFamily: 'var(--font-manrope)', fontSize: 12, color: 'var(--th-text-faint)', margin: '4px 0 0' }}>Nur zu dritt angetreten? Auf einem der Plätze 1–4 „nicht besetzt“ wählen – die Einzel dieses Platzes gehen kampflos an den Gegner, Doppel spielen die Anwesenden.</p>
             </Section>
 
             {/* Spiele */}
@@ -1517,12 +1530,19 @@ function KorrekturKarte({ korrektur: k, teamVon, busy, notiz, setNotiz, anfragen
   );
 }
 
+const NB_WERT = '__nicht_besetzt';
+
 function Lineup({ label, players, setPlayers, prefix, options, teamChosen }: {
   label: string; players: ReportPlayer[];
   setPlayers: (f: (a: ReportPlayer[]) => ReportPlayer[]) => void;
   prefix: string; options: RosterOption[]; teamChosen: boolean;
 }) {
   function pick(slot: number, id: string) {
+    // „nicht besetzt“ (zu dritt angetreten, lib/nicht-besetzt.ts): höchstens ein Platz je Seite — der vorige wird frei.
+    if (id === NB_WERT) {
+      setPlayers(arr => arr.map(x => x.slot === slot ? { ...x, player_id: null, name: NICHT_BESETZT, pass_no: null } : istNichtBesetzt(x.name) ? { ...x, name: '' } : x));
+      return;
+    }
     const opt = options.find(o => o.id === id);
     setPlayers(arr => arr.map(x => x.slot === slot ? { ...x, player_id: id || null, name: opt ? opt.name : '', pass_no: opt?.passNo ?? x.pass_no } : x));
   }
@@ -1535,9 +1555,10 @@ function Lineup({ label, players, setPlayers, prefix, options, teamChosen }: {
         return (
           <div key={p.slot} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
             <span style={{ width: 26, fontFamily: 'var(--font-jetbrains-mono)', fontSize: 12, color: p.slot <= 4 ? 'var(--th-text-body)' : 'var(--th-text-faint)' }}>{prefix}{p.slot}</span>
-            <select value={p.player_id ?? ''} onChange={e => pick(p.slot, e.target.value)} disabled={!teamChosen} style={{ ...input, flex: 1, padding: '7px 9px', opacity: teamChosen ? 1 : 0.6 }}>
+            <select value={p.player_id ?? (istNichtBesetzt(p.name) ? NB_WERT : '')} onChange={e => pick(p.slot, e.target.value)} disabled={!teamChosen} style={{ ...input, flex: 1, padding: '7px 9px', opacity: teamChosen ? 1 : 0.6 }}>
               <option value="">{p.slot <= 4 ? '— Spieler wählen * —' : '— Wechsel (optional) —'}</option>
               {options.map(o => <option key={o.id} value={o.id} disabled={usedByOthers.has(o.id)}>{o.name}{o.passNo ? ` · ${o.passNo}` : ''}{o.isCaptain ? ' (C)' : ''}{usedByOthers.has(o.id) ? ' — bereits gewählt' : ''}</option>)}
+              {p.slot <= 4 && <option value={NB_WERT}>— nicht besetzt (zu dritt) —</option>}
             </select>
           </div>
         );

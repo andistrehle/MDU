@@ -9,6 +9,7 @@
 
 import { spielverlauf, type BegegnungDaten } from '@/lib/spieltag-bericht';
 import type { TabellenZeile } from '@/lib/tabelle-2027';
+import { istNichtBesetzt } from '@/lib/nicht-besetzt';
 
 type Seite = 'home' | 'guest';
 
@@ -39,7 +40,7 @@ export function bilanzen(d: BegegnungDaten, side: Seite): SpielerBilanz[] {
   const m = new Map<number, SpielerBilanz>();
   const z = (slot: number): SpielerBilanz | null => {
     const p = d.spieler.find(x => x.side === side && x.slot === slot);
-    if (!p) return null;
+    if (!p || istNichtBesetzt(p.name)) return null;
     let b = m.get(slot);
     if (!b) { b = { name: p.name, einzelS: 0, einzelN: 0, legsFor: 0, legsAgainst: 0, doppelS: 0, doppelN: 0, b180: 0, b171: 0, hf: [], sl: [] }; m.set(slot, b); }
     return b;

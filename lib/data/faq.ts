@@ -305,6 +305,16 @@ Angetreten ist eine Mannschaft, wenn spätestens 30 Minuten nach der Startzeit m
         stichworte: ['nicht angetreten', 'absage', 'abzug'],
       },
       {
+        id: 'zu-dritt',
+        frage: 'Wir sind nur zu dritt – wie trage ich das im Spielbericht ein?',
+        antwort: `Mit drei Spielern seid ihr angetreten, die Spiele des fehlenden Vierten gehen kampflos an den Gegner. Im Spielbericht wählst du dafür auf einem der Plätze 1–4 **„nicht besetzt“** – im Formular unten in der Auswahl, am Tablet über den Knopf „Nicht besetzt (zu dritt)“.
+
+Die Einzel dieses Platzes stehen dann automatisch drin: 0:2, in der La Liga 0:3. Für den Gegner zählen sie in der Einzelrangliste wie ein normaler Sieg, für „nicht besetzt“ zählt nichts. Die Doppel spielen die drei Anwesenden. Kommt der Vierte doch noch, trägst du ihn als Ersatzspieler (5–8) ein und setzt ihn bei seinen restlichen Einzeln ein.
+
+„Nicht besetzt“ geht nur auf einem Platz je Mannschaft. Mit nur zwei Spielern gilt das Spiel als [nicht angetreten](/faq#nichtantritt) – das trägt die Ligaleitung ein.`,
+        stichworte: ['drei spieler', 'zu dritt', 'nicht besetzt', 'kampflos', 'fehlt', 'unterbesetzt'],
+      },
+      {
         id: 'einzelrangliste',
         frage: 'Wie funktioniert die Einzelrangliste?',
         antwort: `Es zählen nur die Einzel, die Doppel nicht.

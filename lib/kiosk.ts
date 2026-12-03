@@ -16,6 +16,7 @@ import {
   GAME_SCHEDULE, HIGHLIGHT_TYPES, HIGHLIGHT_VALUE_CONFIG, legResults,
   type BestOf, type HighlightEntry, type ReportGame, type ReportPlayer,
 } from '@/lib/supabase/match-reports';
+import { istNichtBesetzt, nichtBesetztFehler } from '@/lib/nicht-besetzt';
 
 export type Seite = 'home' | 'guest';
 export type SlotFeld = 'home_slot' | 'guest_slot' | 'home_slot2' | 'guest_slot2';
@@ -92,7 +93,9 @@ export function erlaubteSlots(games: ReportGame[], spieler: ReportPlayer[], no: 
     if (x.game_type !== 'double' || x.game_no === no) continue;
     (seite === 'home' ? [x.home_slot, x.home_slot2] : [x.guest_slot, x.guest_slot2]).forEach(s => { if (s != null) woanders.add(s); });
   }
-  return aktiv.filter(s => s !== partner && !woanders.has(s));
+  // „nicht besetzt“ spielt kein Doppel (lib/nicht-besetzt.ts).
+  const leer = new Set(spieler.filter(p => istNichtBesetzt(p.name)).map(p => p.slot));
+  return aktiv.filter(s => s !== partner && !woanders.has(s) && !leer.has(s));
 }
 
 /** Anpfiff erst, wenn die vier Stammplätze beider Seiten besetzt sind. */
@@ -215,7 +218,7 @@ export function pruefeStand(roh: unknown, bestOf: BestOf): { stand: KioskStand; 
 }
 
 /** Darf abgesendet werden? Dieselben Regeln wie im Formular. Gibt den Grund zurück, sonst null. */
-export function absendeFehler(s: KioskStand): string | null {
+export function absendeFehler(s: KioskStand, bestOf: BestOf): string | null {
   for (let i = 1; i <= 4; i++) {
     if (!s.heim.some(p => p.slot === i)) return `Heimspieler H${i} fehlt.`;
     if (!s.gast.some(p => p.slot === i)) return `Gastspieler G${i} fehlt.`;
@@ -229,5 +232,6 @@ export function absendeFehler(s: KioskStand): string | null {
     if (d && (g.home_slot === g.home_slot2 || g.guest_slot === g.guest_slot2)) return `Spiel ${g.game_no} (Doppel): Pro Seite zwei verschiedene Spieler.`;
     if (g.legs_home == null || g.legs_guest == null) return `Spiel ${g.game_no}: Ergebnis fehlt.`;
   }
-  return null;
+  const mit = (side: Seite, l: { slot: number; name: string }[]): ReportPlayer[] => l.map(p => ({ side, slot: p.slot, name: p.name, pass_no: null, player_id: null, points: 0 }));
+  return nichtBesetztFehler(s.games, mit('home', s.heim), mit('guest', s.gast), bestOf)?.text ?? null;
 }

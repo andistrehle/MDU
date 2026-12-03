@@ -23,6 +23,7 @@ import {
 } from '@/lib/kiosk';
 import type { KioskLage } from '@/lib/server/kiosk';
 import { zusammenfuehren } from '@/lib/spielbericht-merge';
+import { kampflosAuffuellen, NICHT_BESETZT } from '@/lib/nicht-besetzt';
 
 interface Zustand { schritt: 'aufstellung' | 'spiel'; heim: ReportPlayer[]; gast: ReportPlayer[]; games: ReportGame[]; highlights: HighlightEntry[] }
 
@@ -261,7 +262,7 @@ function Echt({ codeVorgabe }: { codeVorgabe: string }) {
     </div>
   );
 
-  const grund = absendeFehler(zuStand(z));
+  const grund = absendeFehler(zuStand(z), spiel.bestOf);
   return (
     <div style={rahmen}>
       {spiel.test && <Band farbe={GOLD}>TESTSPIEL – wird nicht veröffentlicht und am Ende gelöscht</Band>}
@@ -282,10 +283,15 @@ const liveStand = (z: Zustand, k: Kopf): LiveStand => ({
 });
 
 // ── Gemeinsame Oberfläche (Probe + Echtbetrieb) ────────────────
-function Eingabe({ z, setZ, kaderHeim, kaderGast, onAbsenden, status, statusFehler, ...k }: Kopf & {
+function Eingabe({ z, setZ: setZRoh, kaderHeim, kaderGast, onAbsenden, status, statusFehler, ...k }: Kopf & {
   z: Zustand; setZ: (f: (x: Zustand) => Zustand) => void; kaderHeim: readonly string[]; kaderGast: readonly string[];
   onAbsenden: () => void; status?: string; statusFehler?: boolean;
 }) {
+  // „nicht besetzt“: Einzel dieser Position stehen sofort kampflos drin (lib/nicht-besetzt.ts).
+  const setZ = (f: (x: Zustand) => Zustand) => setZRoh(x => {
+    const n = f(x), games = kampflosAuffuellen(n.games, n.heim, n.gast, k.bestOf);
+    return games === n.games ? n : { ...n, games };
+  });
   const statusFeld = status ? <span style={{ alignSelf: 'center', padding: '8px 14px', borderRadius: 999, fontSize: 15, fontWeight: 800, background: statusFehler ? 'rgba(200,60,60,0.9)' : 'rgba(30,36,48,0.95)' }}>{status}</span> : null;
 
   if (z.schritt === 'aufstellung') {
@@ -367,8 +373,10 @@ function Mannschaft({ titel, label, prefix, farbe, spieler, kader, onChange }: {
                     <button key={n} type="button" onClick={() => setze(p.slot, n)}
                       style={{ ...klein, background: n === p.name ? farbe : 'rgba(255,255,255,0.14)', opacity: vergeben.has(n) && n !== p.name ? 0.5 : 1 }}>{n}</button>
                   ))}
+                  {p.slot <= 4 && p.name !== NICHT_BESETZT && <button type="button" onClick={() => setze(p.slot, NICHT_BESETZT)} style={{ ...klein, background: 'rgba(255,255,255,0.06)', border: '2px dashed rgba(255,255,255,0.35)' }}>Nicht besetzt (zu dritt)</button>}
                   {p.name && <button type="button" onClick={() => setze(p.slot, '')} style={{ ...klein, background: 'rgba(200,60,60,0.5)' }}>Platz leeren</button>}
                 </div>
+                {p.slot <= 4 && <div style={{ fontSize: 14, opacity: 0.7, marginTop: 8 }}>Nur zu dritt? „Nicht besetzt“ wählen – die Einzel dieses Platzes gehen kampflos an den Gegner.</div>}
                 <form onSubmit={e => { e.preventDefault(); if (frei.trim()) setze(p.slot, frei); }} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                   <input value={frei} onChange={e => setFrei(e.target.value)} maxLength={60} placeholder="Steht nicht in der Liste? Name eintippen" aria-label="Anderer Name"
                     style={{ flex: 1, minWidth: 0, minHeight: 52, borderRadius: 12, border: '2px dashed rgba(255,255,255,0.35)', background: 'transparent', color: '#fff', fontSize: 17, fontFamily: 'inherit', padding: '0 12px' }} />

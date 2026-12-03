@@ -135,12 +135,12 @@ describe('Kiosk — Echtbetrieb', () => {
     for (let n = 1; n <= 18; n++) games = legsSetzen(games, n, '2:0');
     const stand: KioskStand = { heim: namen(4), gast: namen(4), games, highlights: [] };
     // Doppel 9 und 18 haben noch keine Spieler
-    expect(absendeFehler(stand)).toMatch(/Spiel 9/);
+    expect(absendeFehler(stand, 3)).toMatch(/Spiel 9/);
     for (const n of [9, 18]) for (const [feld, slot] of [['home_slot', 1], ['home_slot2', 2], ['guest_slot', 1], ['guest_slot2', 2]] as const) {
       stand.games = slotSetzen(stand.games, n, feld, n === 9 ? slot : slot + 2);
     }
-    expect(absendeFehler(stand)).toBeNull();
-    expect(absendeFehler({ ...stand, games: legsSetzen(stand.games, 17, '') })).toMatch(/Spiel 17/);
-    expect(absendeFehler({ ...stand, gast: namen(3) })).toMatch(/G4/);
+    expect(absendeFehler(stand, 3)).toBeNull();
+    expect(absendeFehler({ ...stand, games: legsSetzen(stand.games, 17, '') }, 3)).toMatch(/Spiel 17/);
+    expect(absendeFehler({ ...stand, gast: namen(3) }, 3)).toMatch(/G4/);
   });
 });

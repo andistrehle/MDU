@@ -71,7 +71,15 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   das bestätigt; danach gilt wieder `darf_eintragen` (Seite, die nicht bestätigt). Tablet zeigt auch Auswärtsspiele, Bericht unter dem Kapitäns-Konto
   des Tablet-Teams, Absenden setzt den Gegner als Bestätiger. Foto-Upload bleibt Heim (`createOcrDraft` lehnt Gast-Uploads ab), Vertretung nur Heimspiel,
   keine Glocke beim Anlegen. Fehlt der Bericht ganz, verliert weiter das Heimteam (Spielbedingungen 15). Ligaleitung im Admin-Modus wie bisher. Nach jeder Änderung markiert `/api/match-reports/published`
-  die Seiten zum Neubau (kein kurzes `revalidate`). **Einzelrangliste 2026/27:**
+  die Seiten zum Neubau (kein kurzes `revalidate`).
+  **„nicht besetzt“ — zu dritt angetreten** (Betreiber 03.12.2026, Klick-Umfrage; Spielbedingungen 12): auf EINEM der Plätze 1–4 je Seite
+  wählbar (Formular: Auswahl `__nicht_besetzt`, Tablet: Knopf) — gespeichert als Spielerzeile mit Name `NICHT_BESETZT` ohne Pass/Profil.
+  Regeln rein in `lib/nicht-besetzt.ts` (getestet): Einzel dieser Position automatisch kampflos 0:2 / La Liga 0:3 (`kampflosAuffuellen`),
+  Gegner bekommt den Sieg auch in der Einzelrangliste, der Platzhalter zählt nirgends (`istNichtBesetzt` in Einzelrangliste, Spieltags-/
+  Einzelbericht, Team-Statistik, Formular-Rangliste); kein Doppel; Ersatz 5–8 darf die Position übernehmen; Prüfung `nichtBesetztFehler`
+  (Formular `validate`, Tablet `absendeFehler`); kampflose Einzel lösen KEINEN Start-Push aus. Zwei Spieler = Nichtantritt (Ligaleitung). FAQ `zu-dritt`.
+  NEUE Auswertungen über Berichts-Spieler: `istNichtBesetzt` mitfiltern.
+  **Einzelrangliste 2026/27:**
   `lib/einzelrangliste-2027.ts` (nur Einzel, 2:0=3/2:1=2/1:2=1/0:2=0; Punkte → Legdifferenz →
   Siege, sonst geteilter Platz; Liga = Team des letzten Einsatzes), Lader `ladeEinzel27`,
   Reiter „Einzelrangliste" auf der Ligaseite + Saison-Karte im Spielerprofil.

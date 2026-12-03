@@ -16,6 +16,7 @@ import { authenticateRequest, isAdminUser } from '@/lib/server/auth';
 import { teamManagerAktiv } from '@/lib/server/premium';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ladeErgebnisse27 } from '@/lib/server/ergebnisse-2027';
+import { istNichtBesetzt } from '@/lib/nicht-besetzt';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +42,7 @@ export async function GET(request: Request) {
   const gespielt: Record<string, number> = {};
   const gezaehlt = new Set<string>();
   for (const r of (data ?? []) as { report_id: string; side: string; name: string; player_id: string | null }[]) {
-    if (seite.get(r.report_id) !== r.side || !r.name?.trim()) continue;
+    if (seite.get(r.report_id) !== r.side || !r.name?.trim() || istNichtBesetzt(r.name)) continue;
     const key = r.player_id || `name:${r.name.trim()}`;
     if (gezaehlt.has(`${r.report_id}|${key}`)) continue;   // Ein- und Auswechslungen nur einmal je Spiel
     gezaehlt.add(`${r.report_id}|${key}`);

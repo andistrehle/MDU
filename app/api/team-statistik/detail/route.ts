@@ -16,6 +16,7 @@ import { teamManagerAktiv } from '@/lib/server/premium';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ladeErgebnisse27 } from '@/lib/server/ergebnisse-2027';
 import type { SpielStat, SpielerImSpiel } from '@/lib/team-statistik';
+import { istNichtBesetzt } from '@/lib/nicht-besetzt';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +49,7 @@ export async function GET(request: Request) {
   const spiele: Record<string, SpielStat> = {};
   for (const e of eigene) {
     const seite: 'home' | 'guest' = e.home === team ? 'home' : 'guest';
-    const leute = ((pl.data ?? []) as P[]).filter(p => p.report_id === e.reportId && p.side === seite && p.name?.trim());
+    const leute = ((pl.data ?? []) as P[]).filter(p => p.report_id === e.reportId && p.side === seite && p.name?.trim() && !istNichtBesetzt(p.name));
     const spieler: Record<string, SpielerImSpiel> = {};
     const wer = (slot: number | null) => {
       if (slot == null) return null;

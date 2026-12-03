@@ -12,6 +12,7 @@ import { supabase } from './client';
 import { pointsForLegs, bestOfFuerLiga, legsJeSpiel } from '@/lib/legs';
 import type { Korrektur } from '@/lib/spielbericht-korrektur';
 import { mitAnmeldung } from '@/lib/auth/mit-anmeldung';
+import { istNichtBesetzt } from '@/lib/nicht-besetzt';
 
 export type ReportStatus = 'draft' | 'submitted' | 'confirmed' | 'changes_requested';
 
@@ -241,7 +242,7 @@ export function computePlayerRanking(
     }
   }
   return [...map.values()]
-    .filter(r => r.singles > 0)
+    .filter(r => r.singles > 0 && !istNichtBesetzt(r.name))   // „nicht besetzt“ zählt für niemanden
     .sort((a, b) => a.side !== b.side
       ? (a.side === 'home' ? -1 : 1)
       : (b.points - a.points) || ((b.legsWon - b.legsLost) - (a.legsWon - a.legsLost)));

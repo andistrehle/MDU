@@ -276,7 +276,7 @@ export async function speichern(g: Geraet, roh: unknown, basis: string | null, a
   const p = pruefeStand(roh, bestOf);
   if (!p.stand) return { ok: false, status: 400, fehler: p.fehler };
   const stand = p.stand;
-  if (absenden) { const f = absendeFehler(stand); if (f) return { ok: false, status: 400, fehler: f }; }
+  if (absenden) { const f = absendeFehler(stand, bestOf); if (f) return { ok: false, status: 400, fehler: f }; }
 
   let bericht = await berichtZu(b, test);
   if (bericht && (bericht.status !== 'draft' || bericht.forfeit)) return { ok: false, status: 409, konflikt: true, fehler: 'Der Spielbericht ist schon abgesendet.' };

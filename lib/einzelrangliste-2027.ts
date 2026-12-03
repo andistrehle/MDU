@@ -13,6 +13,7 @@
 // ============================================================
 
 import { pointsForLegs } from '@/lib/legs';
+import { istNichtBesetzt, NICHT_BESETZT } from '@/lib/nicht-besetzt';
 
 export interface EinzelBericht {
   id: string;
@@ -120,7 +121,8 @@ export function berechneEinzel(berichte: EinzelBericht[]): Map<string, EinzelZei
     const keyOf = (side: 'home' | 'guest', slot: number | null) => {
       if (slot == null) return null;
       const p = r.players.find(x => x.side === side && x.slot === slot);
-      if (!p || !p.name.trim()) return null;
+      // „nicht besetzt“ (zu dritt angetreten): zählt für niemanden — der Gegner bekommt den Sieg.
+      if (!p || !p.name.trim() || istNichtBesetzt(p.name)) return null;
       const team = side === 'home' ? r.homeTeam : r.guestTeam;
       return { key: p.player_id ?? `name:${team}:${norm(p.name)}`, p, team };
     };
@@ -145,7 +147,7 @@ export function berechneEinzel(berichte: EinzelBericht[]): Map<string, EinzelZei
         z.points += pointsForLegs(f, a);
         if (!r.bestaetigt) z.offen += 1;
         const gegen = keyOf(side === 'home' ? 'guest' : 'home', side === 'home' ? g.guest_slot : g.home_slot);
-        z.verlauf.push({ datum: r.datum ?? null, begegnung: r.begegnung ?? null, spielNr: g.game_no ?? null, gegner: gegen?.p.name.trim() ?? 'Unbekannt', gegnerTeam: side === 'home' ? r.guestTeam : r.homeTeam, legs: f, legsGegner: a, offen: !r.bestaetigt });
+        z.verlauf.push({ datum: r.datum ?? null, begegnung: r.begegnung ?? null, spielNr: g.game_no ?? null, gegner: gegen?.p.name.trim() ?? (istNichtBesetzt(r.players.find(x => x.side !== side && x.slot === (side === 'home' ? g.guest_slot : g.home_slot))?.name) ? NICHT_BESETZT : 'Unbekannt'), gegnerTeam: side === 'home' ? r.guestTeam : r.homeTeam, legs: f, legsGegner: a, offen: !r.bestaetigt });
         imBericht.add(z.key);
       }
     }
