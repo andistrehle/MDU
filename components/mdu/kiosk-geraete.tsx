@@ -7,7 +7,8 @@
 // ein: Gerät anlegen → achtstelliger Code (15 Minuten, einmal verwendbar) →
 // am Tablet unter /kiosk eintippen. Danach zeigt das Tablet am Spieltag von
 // selbst das Heimspiel, ohne Anmeldung. Die Karte erscheint nur, wenn das
-// Team freigegeben ist (lib/kiosk.ts `KIOSK_TEAMS`) und den Team Manager hat.
+// Team freigegeben ist (lib/kiosk.ts `KIOSK_TEAMS`, seit 03.12.2026 alle, ohne Team Manager).
+// Steht in Mein Bereich → „Tablet im Lokal“ (/mein-bereich/tablet) und im Team-Manager-Dashboard.
 // ============================================================
 
 import { useCallback, useEffect, useState } from 'react';

@@ -192,6 +192,16 @@ Die Vertretung endet mit dem Absenden, spätestens Dienstag 24 Uhr nach dem Spie
         stichworte: ['vertretung', 'vertreter', 'kapitän nicht da', 'live', 'eintragen'],
       },
       {
+        id: 'tablet-im-lokal',
+        frage: 'Kann ich den Spielbericht auf einem Tablet im Lokal eintragen?',
+        antwort: `Ja. Kapitän oder Co-Captain (mit dem Recht „Spielberichte“) richten unter [Mein Bereich → Tablet im Lokal](/mein-bereich/tablet) ein Gerät ein und bekommen einen achtstelligen Code. Am Tablet oder an einem alten Handy im Lokal **mdudarts.de/kiosk** öffnen und den Code eintippen – einmal reicht.
+
+Am Spieltag zeigt das Tablet dann von selbst euer Heimspiel, ganz ohne Anmeldung. Wer gerade Zeit hat, trägt Aufstellung, Ergebnisse und Highlights ein; alles läuft sofort im Live-Ticker. Nach dem letzten Spiel geht „Abend fertig – absenden“, bestätigen tut wie immer der Gast. Am Tablet geht nur euer Heimspiel des Tages, kein Protest und keine Korrektur.
+
+Zum Ausprobieren gibt es beim Gerät „Testspiel starten“. Der Team Manager ist dafür nicht nötig.`,
+        stichworte: ['tablet', 'kiosk', 'ipad', 'handy', 'lokal', 'ohne anmeldung', 'live'],
+      },
+      {
         id: 'wege-spielbericht',
         frage: 'Wie kann ich den Spielbericht erfassen?',
         antwort: `Im Login-Bereich unter „Spielberichte“ gibt es drei Wege:

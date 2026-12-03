@@ -115,8 +115,8 @@ export const PROBE = {
 
 /** Not-Aus für die ganze Tablet-Eingabe (Probe bleibt). */
 export const KIOSK_AN = true;
-/** Zum Start nur diese Teams (Betreiber, 19.11.2026); `null` = alle Teams mit Team Manager. */
-export const KIOSK_TEAMS: string[] | null = ['freibad-bazis'];
+/** Zum Start nur Bazis (19.11.2026); seit 03.12.2026 `null` = ALLE Teams, auch ohne Team Manager (Betreiber, Klick-Umfrage). */
+export const KIOSK_TEAMS = null as string[] | null;
 export const kioskErlaubt = (team: string | null | undefined) =>
   !!team && KIOSK_AN && (KIOSK_TEAMS === null || KIOSK_TEAMS.includes(team));
 

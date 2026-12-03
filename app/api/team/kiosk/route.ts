@@ -15,7 +15,6 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest, hatTcRechtServer, isAdminUser } from '@/lib/server/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { teamManagerAktiv } from '@/lib/server/premium';
 import { kioskErlaubt } from '@/lib/kiosk';
 import { CODE_MINUTEN, hash, migrationFehlt, neuerCode, testBeenden, testStarten } from '@/lib/server/kiosk';
 
@@ -39,7 +38,7 @@ export async function GET(request: Request) {
   const team = new URL(request.url).searchParams.get('team') ?? '';
   const p = await pruefe(request, team);
   if ('antwort' in p) return p.antwort;
-  const erlaubt = kioskErlaubt(team) && await teamManagerAktiv(team);
+  const erlaubt = kioskErlaubt(team); // seit 03.12.2026 ohne Team-Manager-Pflicht
   if (!erlaubt) return NextResponse.json({ geraete: [], erlaubt: false });
   let { data, error } = await p.db.from('kiosk_geraete').select(`${SPALTEN}, test_bis, test_fertig, auswaerts_von`).eq('team_id', team).order('erstellt_am');
   if (error && /auswaerts_von/.test(error.message)) ({ data, error } = await p.db.from('kiosk_geraete').select(`${SPALTEN}, test_bis, test_fertig`).eq('team_id', team).order('erstellt_am') as never);
@@ -54,7 +53,7 @@ export async function POST(request: Request) {
   const team = b.team ?? '';
   const p = await pruefe(request, team);
   if ('antwort' in p) return p.antwort;
-  if (!kioskErlaubt(team) || !(await teamManagerAktiv(team))) return fehler('Die Tablet-Eingabe ist für dieses Team nicht freigeschaltet.', 403);
+  if (!kioskErlaubt(team)) return fehler('Die Tablet-Eingabe ist für dieses Team nicht freigeschaltet.', 403);
   if (b.aktion === 'auswaerts') {
     if (!isAdminUser(p.user)) return fehler('Das darf nur die Ligaleitung.', 403);
     if (!b.id) return fehler('Gerät fehlt.');

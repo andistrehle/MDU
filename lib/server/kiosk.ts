@@ -21,7 +21,6 @@ import { nominatedRosterRows } from '@/lib/supabase/season-teams';
 import { computeTotals, bestOfFuerLiga, type BestOf, type HighlightEntry, type ReportGame } from '@/lib/supabase/match-reports';
 import { alleBegegnungen27, findLiga27, team27, venue27, NEUE_SAISON, type Begegnung27 } from '@/lib/data/saison-2027';
 import { spieltagDatum } from '@/lib/live-ticker';
-import { teamManagerAktiv } from '@/lib/server/premium';
 import { ergebnisSeitenMarkieren } from '@/lib/server/ergebnis-neubau';
 import { liveStartPush } from '@/lib/server/live-start';
 import { absendeFehler, CODE_LAENGE, spielAm, kioskErlaubt, leereSpiele, naechstesHeimspiel, pruefeStand, type KioskStand } from '@/lib/kiosk';
@@ -186,7 +185,6 @@ interface Rahmen { b: Begegnung27; datum: string; bestOf: BestOf; test: boolean 
 async function rahmen(g: Geraet): Promise<Rahmen | { lage: KioskLage }> {
   const teamName = team27(g.team_id)?.name ?? g.team_id;
   if (!kioskErlaubt(g.team_id)) return { lage: { art: 'aus', team: teamName } };
-  if (!(await teamManagerAktiv(g.team_id))) return { lage: { art: 'kein_premium', team: teamName } };
   const datum = spieltagDatum(new Date());
   if (testLaeuft(g)) {
     const liga = team27(g.team_id)?.league ?? 'c';

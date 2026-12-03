@@ -158,12 +158,15 @@ function tilesFor(user: UserProfile, captainMode: boolean, reg: { open: boolean;
       { icon: 'file',     label: 'Meine Anmeldungen',   description: 'Status deiner Anmeldungen.', href: '/mein-bereich/anmeldungen', ready: true, notifKey: 'anmeldungen', tourKey: 'm-registrations' },
       { icon: 'edit',     label: 'Spielbericht erfassen', description: 'Neuen Spielberichtsbogen online ausfüllen.', href: '/mein-bereich/spielberichte', ready: true, tourKey: 'm-report' },
       { icon: 'file',     label: 'Spielberichte ansehen/bearbeiten', description: 'Übersicht eigener Spielberichte.', href: '/mein-bereich/spielberichte/uebersicht', ready: true, notifKey: 'spielberichte' },
+      // Tablet im Lokal (Kiosk) — für alle Kapitäne, ohne Team Manager (Betreiber, 03.12.2026)
+      ...(user.teamId && team27(user.teamId) && hatTcRecht(user, user.teamId, 'spielberichte') ? [{ icon: 'tablet', label: 'Tablet im Lokal', description: 'Spielbericht am Spieltag auf einem Tablet im Lokal eintragen – ohne Anmeldung, live für alle.', href: '/mein-bereich/tablet', ready: true }] : []),
     );
   } else if (user.coRechte?.includes('spielberichte') || user.vertretungen?.length) {
     // Co-Captain (Spielberichte) oder Vertreter für ein Heimspiel: nur die Spielbericht-Kacheln.
     tiles.push(
       { icon: 'edit', label: 'Spielbericht erfassen', description: user.coRechte?.includes('spielberichte') ? 'Als Co-Captain: Spielbericht online ausfüllen.' : 'Du bist für ein Heimspiel eingeteilt, den Spielbericht einzutragen.', href: '/mein-bereich/spielberichte', ready: true },
       { icon: 'file', label: 'Spielberichte ansehen/bearbeiten', description: 'Übersicht der Spielberichte deines Teams.', href: '/mein-bereich/spielberichte/uebersicht', ready: true, notifKey: 'spielberichte' },
+      ...(user.coRechte?.includes('spielberichte') && user.teamId && team27(user.teamId) ? [{ icon: 'tablet', label: 'Tablet im Lokal', description: 'Spielbericht am Spieltag auf einem Tablet im Lokal eintragen – ohne Anmeldung, live für alle.', href: '/mein-bereich/tablet', ready: true }] : []),
     );
   }
 

@@ -210,8 +210,8 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Autospeichern 3 s nach der Eingabe ab dem ersten Ergebnis, Fehler → 15 s, ungespeichert im localStorage; Konfliktschutz über `updated_at`
   (`basis`) — speichert der Kapitän am Handy, lädt das Tablet dessen Stand. Start-Push über `liveStartPush` (lib/server/live-start.ts, gemeinsam
   mit `/api/live/start`), Neubau über `ergebnisSeitenMarkieren`. Der Bericht läuft unter dem Konto des Kapitäns (`home_captain_user_id` ist
-  Pflicht), Verlauf `kiosk_angelegt`/`kiosk_abgesendet` mit Gerätename. Nur mit Team Manager UND `KIOSK_TEAMS` (zum Start nur Bazis; `null` = alle,
-  dann auch FAQ-Eintrag ergänzen — bis dahin bewusst keiner), Not-Aus `KIOSK_AN`. **Testspiel** (Migration 0073, Betreiber 19.11.2026): Knopf „Testspiel
+  Pflicht), Verlauf `kiosk_angelegt`/`kiosk_abgesendet` mit Gerätename. Seit 03.12.2026 (Betreiber, Klick-Umfrage) für ALLE Teams und OHNE Team Manager (`KIOSK_TEAMS = null`),
+  Kachel „Tablet im Lokal“ in Mein Bereich → `/mein-bereich/tablet` (Kapitän/Co-Captain mit Recht spielberichte), FAQ `tablet-im-lokal`; Not-Aus `KIOSK_AN`. **Testspiel** (Migration 0073, Betreiber 19.11.2026): Knopf „Testspiel
   starten“ je gekoppeltem Gerät in der Karte (`test_start`/`test_ende`) → 3 h lang zeigt das Tablet „eigenes Team – Testgegner“ und speichert über
   denselben Weg, aber in einen Bericht OHNE Saison (`season_id null`, `league_label = 'Tablet-Test'`, kein Gastteam) — alles Öffentliche liest nur
   Berichte der Saison. Im Test reicht „Absenden“ NICHT ein (der DB-Auslöser schickte sonst Glocke + Push an die Ligaleitung), es setzt nur
