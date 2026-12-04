@@ -225,3 +225,18 @@ describe('Ticker startet mit Anfangszeit + Aufstellung', () => {
     expect(anfangErreicht('2026-11-21', '20:00', new Date('2026-11-22T01:00:00Z'))).toBe(true);
   });
 });
+
+describe('Highlight an einem Spiel, in dem die Person ausgewechselt wurde (Fall Ohne Jackie – Silberpfeile II, 04.12.2026)', () => {
+  // H1 spielt 1 (1:3) und 5 (3:0); HF 123 wurde mit Spiel 10 gespeichert (laut Plan H1), dort spielte dann H5.
+  const s = (game_no: number, home: number, legs: [number | null, number | null]) => ({ game_no, home_slot: home, guest_slot: 3, home_slot2: null, guest_slot2: null, legs_home: legs[0], legs_guest: legs[1] });
+  const spiele = [s(1, 1, [1, 3]), s(5, 1, [3, 0]), s(10, 5, [0, 3]), s(14, 5, [null, null])];
+  it('HF wandert zum letzten Spiel davor mit gewonnenem Leg', () => {
+    expect(highlightsZuordnen([{ side: 'home', slot: 1, type: 'high_finish', value: 123, game_no: 10 }], spiele, () => 'X')[0].spiel).toBe(5);
+  });
+  it('180 wandert zum letzten fertigen Spiel davor', () => {
+    expect(highlightsZuordnen([{ side: 'home', slot: 1, type: '180', value: 1, game_no: 10 }], [s(1, 1, [3, 0]), s(5, 1, [0, 3]), s(10, 5, [0, 3])], () => 'X')[0].spiel).toBe(5);
+  });
+  it('noch kein Spiel davor → das nächste eigene', () => {
+    expect(highlightsZuordnen([{ side: 'home', slot: 5, type: '180', value: 1, game_no: 5 }], spiele, () => 'X')[0].spiel).toBe(10);
+  });
+});

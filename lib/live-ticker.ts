@@ -109,10 +109,20 @@ export function vorschlagSpiel(spiele: SpielSlots[], side: 'home' | 'guest', slo
  * Leg; ist das nächste noch ohne Ergebnis → null (steht dann vorerst ohne Spiel).
  */
 function plausiblesSpiel(spiele: SpielSlots[], side: 'home' | 'guest', slot: number, typ: string, spiel: number | null): number | null {
-  if (spiel == null || !BRAUCHT_LEG.includes(typ)) return spiel;
+  if (spiel == null) return spiel;
   const meine = spieleVon(spiele, side, slot).map(nr => spiele.find(x => x.game_no === nr)!);
+  const braucht = BRAUCHT_LEG.includes(typ);
   const g = meine.find(x => x.game_no === spiel);
-  if (!g || !fertigSpiel(g) || legsDerSeite(g, side) > 0) return spiel;
+  // Steht die Person in dem Spiel gar nicht (Betreiber 04.12.2026: Highlight live eingetragen, als das nächste Spiel
+  // laut Plan noch ihres war — dann wurde sie dort ausgewechselt): ihr letztes fertiges Spiel davor, bei HF/SL mit
+  // gewonnenem Leg; gibt es keins, das nächste danach.
+  if (!g) {
+    const vorher = meine.filter(x => x.game_no < spiel && fertigSpiel(x) && (!braucht || legsDerSeite(x, side) > 0));
+    if (vorher.length) return vorher[vorher.length - 1].game_no;
+    const danach = meine.find(x => x.game_no > spiel);
+    return danach ? plausiblesSpiel(spiele, side, slot, typ, danach.game_no) : null;
+  }
+  if (!braucht || !fertigSpiel(g) || legsDerSeite(g, side) > 0) return spiel;
   for (const n of meine.filter(x => x.game_no > spiel)) {
     if (!fertigSpiel(n)) return null;
     if (legsDerSeite(n, side) > 0) return n.game_no;
