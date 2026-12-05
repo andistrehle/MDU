@@ -32,7 +32,7 @@ import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, useMultiFileAuthState as authAusOrdner, delay, downloadMediaMessage } from 'baileys';
+import makeWASocket, { BufferJSON, Browsers, DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, useMultiFileAuthState as authAusOrdner, delay, downloadMediaMessage } from 'baileys';
 import pino from 'pino';
 import QRCode from 'qrcode';
 import { signalAnmelden, signalAntworten, signalLaden, signalSenden, signalSpeichern, signalUmfrage } from './signal.mjs';
@@ -80,6 +80,24 @@ function sitzungSpeichern(merker, nur = null) {
   writeFileSync(SITZUNG, Buffer.concat([salz, iv, c.getAuthTag(), daten]));
 }
 
+// ── Gesendete Nachrichten für Wiederholungs-Anfragen (Betreiber 05.12.2026) ──
+// Kann ein Empfänger (auch das eigene Handy) eine Nachricht nicht entschlüsseln, zeigt WhatsApp
+// „Warte auf diese Nachricht“ und bittet den Absender, sie neu zu verschlüsseln. Das geht nur, solange
+// der Bot verbunden ist UND die Nachricht noch kennt (getMessage) — vorher beendete er sich 5 s nach
+// dem Senden und kannte nichts. Jetzt: jede gesendete Nachricht merken (auch im Merker, damit ein
+// späterer Lauf noch antworten kann) und nach dem Senden länger verbunden bleiben.
+const gesendet = new Map();
+function gesendetLaden(merker) {
+  for (const [id, m] of Object.entries(merker.gesendet || {})) {
+    try { gesendet.set(id, JSON.parse(m, BufferJSON.reviver)); } catch { /* kaputt → weglassen */ }
+  }
+}
+function gesendetMerken(merker) {
+  merker.gesendet = Object.fromEntries([...gesendet].slice(-30).map(([id, m]) => [id, JSON.stringify(m, BufferJSON.replacer)]));
+}
+const wiederholZaehler = (() => { const m = new Map(); return { get: k => m.get(k), set: (k, v) => { m.set(k, v); }, del: k => { m.delete(k); }, flushAll: () => m.clear() }; })();
+let wiederholt = 0;
+
 // ── Verbinden (mit Neustart nach dem Koppeln, Code 515) ──
 async function verbinden({ koppeln = false, qr = false } = {}) {
   const { state, saveCreds } = await authAusOrdner(AUTH);
@@ -96,7 +114,11 @@ async function verbinden({ koppeln = false, qr = false } = {}) {
     const sock = makeWASocket({
       version, auth: state, browser: Browsers.macOS('Chrome'), logger: pino({ level: 'silent' }),
       markOnlineOnConnect: false, syncFullHistory: false,
+      msgRetryCounterCache: wiederholZaehler,
+      getMessage: async (key) => { const m = key?.id ? gesendet.get(key.id) : undefined; if (m) wiederholt++; return m; },
     });
+    const senden0 = sock.sendMessage.bind(sock);
+    sock.sendMessage = async (...a) => { const r = await senden0(...a); if (r?.key?.id && r.message) gesendet.set(r.key.id, r.message); return r; };
     sock.ev.on('creds.update', saveCreds);
     // Spiegel: Gruppen-Nachrichten einsammeln, sobald die Verbindung steht (auch nachgeholte).
     sock.ev.on('messaging-history.set', ({ messages, syncType }) => {
@@ -387,6 +409,7 @@ async function main() {
   }
   if (modus === 'spiegel' && !SPIEGEL) { sag('WA_GRUPPE_SPIEGEL fehlt – Spiegel nicht eingerichtet, nichts zu tun.'); return; }
   const merker = sitzungLaden();
+  gesendetLaden(merker);
   if (SPIEGEL && !modus.startsWith('anmelden')) signalAktiv = signalLaden();
   if (modus === 'spiegel' && !signalAktiv) throw new Error('Signal nicht bereit – Spiegel braucht SIGNAL_EMPFAENGER + „signal-anmelden“.');
 
@@ -524,14 +547,18 @@ async function main() {
       // Parallel per Signal an EINE Person (Betreiber 13.11.2026), falls eingerichtet; Fehler bremsen nichts.
       signalAktiv = signalLaden();
       if (signalAktiv && await signalUmfrage(u.name, u.optionen).catch(() => false)) sag('Umfrage auch per Signal verschickt ✓');
+      // Verbunden bleiben, damit Geräte, die die Umfrage nicht entschlüsseln konnten, sie neu anfordern können.
+      await delay(120_000);
     }
     await delay(5000); // Nachricht rausschicken, Schlüssel speichern lassen
+    if (wiederholt) sag(`${wiederholt} Wiederholungs-Anfrage(n) beantwortet ✓`);
     // Zuletzt: was bis hierher aus der Gruppe kam, weiterleiten (sonst wäre es abgeholt, aber nicht gespiegelt).
     if (!modus.startsWith('anmelden')) await spiegelLeeren(sock, merker).catch((e) => sag(`Spiegel: ${e.message}`));
   } finally {
     if (signalAktiv) signalSpeichern();
     sock.end(undefined);
     await delay(1000);
+    gesendetMerken(merker);
     sitzungSpeichern(merker);
     if (modus === 'anmelden-lokal' && existsSync(join(AUTH, 'creds.json'))) {
       // Für das GitHub-Geheimnis (max. 48 KB) nur die Zugangsdaten — der Rest entsteht neu.
