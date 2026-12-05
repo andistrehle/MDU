@@ -297,6 +297,16 @@ export async function getReport(id: string): Promise<MatchReport | null> {
   return (data as MatchReport) ?? null;
 }
 
+/**
+ * Begegnungen der Saison, deren Bericht schon abgeschickt ist (alles außer Entwurf) — die braucht die Auswahl im Formular
+ * nicht mehr (Betreiber 05.12.2026). Kennung Heim|Gast; RLS entscheidet, was sichtbar ist (Ligaleitung: alle).
+ */
+export async function abgeschickteBegegnungen(seasonId: string): Promise<Set<string>> {
+  if (!supabase) return new Set();
+  const { data } = await supabase.from('match_reports').select('home_team_id, guest_team_id').eq('season_id', seasonId).neq('status', 'draft');
+  return new Set(((data ?? []) as { home_team_id: string; guest_team_id: string | null }[]).filter(r => r.guest_team_id).map(r => `${r.home_team_id}|${r.guest_team_id}`));
+}
+
 /** Bestehender Bericht zu einer Begegnung (für Vertreter/Co-Captain: weiter am selben Bericht arbeiten). */
 export async function findeBerichtZurBegegnung(seasonId: string, home: string, guest: string): Promise<string | null> {
   if (!supabase) return null;

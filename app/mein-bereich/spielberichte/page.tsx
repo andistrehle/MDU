@@ -31,7 +31,7 @@ import {
   createReport, updateReport, submitReport, notifyReportChange, protokolliereSpeichern, berichtZeitstempel,
   getReport, getReportPlayers, getReportGames, getReportHistory, HISTORY_ACTION_LABELS,
   submitGuestProposal, computePlayerRanking, adminBestaetigen, meldeProtest, PROTEST_MIN,
-  ladeKorrektur, frageKorrekturAn, entscheideKorrektur, findeBerichtZurBegegnung,
+  ladeKorrektur, frageKorrekturAn, entscheideKorrektur, findeBerichtZurBegegnung, abgeschickteBegegnungen,
   HIGHLIGHT_TYPES, HIGHLIGHT_TYPE_LABELS, HIGHLIGHT_VALUE_CONFIG,
   type ReportPlayer, type ReportGame, type ReportHeaderDraft, type LegResult, type ReportHistoryEntry,
   type HighlightEntry, type HighlightType, highlightHinzufuegen,
@@ -281,11 +281,16 @@ function SpielberichteInner() {
   // Wählbare Begegnungen: Kapitän alle Spiele des eigenen Teams — seit 03.12.2026 darf auch der Gast
   // eintragen (Betreiber), wer absendet, lässt den Gegner bestätigen. Vertreter: nur das eingeteilte
   // Heimspiel. Ligaleitung im Admin-Modus: alle.
+  // Schon abgeschickte Begegnungen fallen aus der Auswahl (Betreiber 05.12.2026: „nur kommende Spiele“). Vergangene OHNE
+  // abgeschickten Bericht bleiben drin — sonst ließe sich ein vergessener Bericht nicht mehr nachreichen.
+  const [abgeschickt, setAbgeschickt] = useState<Set<string>>(new Set());
+  useEffect(() => { if (user) void abgeschickteBegegnungen(NEUE_SAISON.id).then(setAbgeschickt); }, [user]);
+  const gewaehlt = header.home_team_id && header.guest_team_id ? begegnungKey(header.home_team_id, header.guest_team_id) : '';
   const begegnungen = useMemo(() => {
     const own = isAdminRole ? null : user?.teamId ?? null;
-    return BEGEGNUNGEN.filter(b => !own || (nurVertretung ? b.home === own && istVertreter(user, b.key) : b.home === own || b.away === own));
-  }, [isAdminRole, user, nurVertretung]);
-  const gewaehlt = header.home_team_id && header.guest_team_id ? begegnungKey(header.home_team_id, header.guest_team_id) : '';
+    return BEGEGNUNGEN.filter(b => !own || (nurVertretung ? b.home === own && istVertreter(user, b.key) : b.home === own || b.away === own))
+      .filter(b => b.key === gewaehlt || !abgeschickt.has(b.key));
+  }, [isAdminRole, user, nurVertretung, abgeschickt, gewaehlt]);
 
   function onBegegnung(key: string) {
     const b = BEGEGNUNGEN.find(x => x.key === key);
