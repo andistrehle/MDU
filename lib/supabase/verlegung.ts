@@ -44,6 +44,7 @@ async function post<T>(pfad: string, body: unknown): Promise<{ data: T | null; e
 }
 
 export const frageVerlegungAn = (e: { key: string; datum: string; uhrzeit: string | null; grund: string | null }) => post<Verlegung>('/api/verlegung', e);
+export const setzeTerminDirekt = (e: { key: string; datum: string; uhrzeit: string | null; grund: string | null }) => post<Verlegung>('/api/verlegung', { art: 'direkt', ...e });
 export const frageHeimrechtAn = (e: { key: string; grund: string | null }) => post<Verlegung>('/api/verlegung', { art: 'heimrecht', ...e });
 export const verlegungAktion = (id: string, aktion: string, grund?: string | null, alsLigaleitung = false) =>
   post<Verlegung>('/api/verlegung/aktion', { id, aktion, grund, alsLigaleitung });

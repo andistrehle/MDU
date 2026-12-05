@@ -12,8 +12,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminGuard } from '@/components/mdu/admin-guard';
-import { team27, alleBegegnungen27, findLiga27, wochenendeText } from '@/lib/data/saison-2027';
-import { ladeVerlegungen, verlegungAktion, type Verlegung } from '@/lib/supabase/verlegung';
+import { team27, alleBegegnungen27, findLiga27, wochenendeText, LIGEN_2027 } from '@/lib/data/saison-2027';
+import { ladeVerlegungen, verlegungAktion, setzeTerminDirekt, type Verlegung } from '@/lib/supabase/verlegung';
 
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const tag = (iso: string) => { const d = new Date(iso + 'T12:00:00Z'); return `${WT[d.getUTCDay()]} ${d.getUTCDate()}.${d.getUTCMonth() + 1}.${d.getUTCFullYear()}`; };
@@ -64,11 +64,12 @@ export default function AdminVerlegungenPage() {
   }
 
   return (
-    <AdminGuard title="Spielverlegungen" subtitle="Von den Teamcaptains angefragte Verlegungen. Freigeben musst du nur Termine außerhalb der Saison.">
+    <AdminGuard title="Spielverlegungen" subtitle="Von den Teamcaptains angefragte Verlegungen – oder einen Termin direkt ändern. Freigeben musst du nur Termine außerhalb der Saison.">
       {!bereit && rows !== null ? (
         <p style={txt}>Spielverlegungen sind noch nicht eingerichtet (Migration 0050).</p>
       ) : (
         <>
+          <TerminDirekt onFertig={(text) => { setMsg({ kind: 'ok', text }); void laden(); }} />
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
             {(['handeln', 'alle'] as const).map(f => (
               <button key={f} type="button" onClick={() => setFilter(f)} style={knopf(filter === f)}>{f === 'handeln' ? 'Offen' : 'Alle'}</button>
@@ -104,6 +105,85 @@ export default function AdminVerlegungenPage() {
   );
 }
 
+/**
+ * Termin direkt ändern (Betreiber 05.12.2026, Klick-Umfrage): ohne Anfrage der Kapitäne, auch rückwirkend (mit Rückfrage).
+ * Glocke nur an die Kapitäne beider Teams, Zu-/Absagen bleiben (lib/server/verlegung.ts → setzeTerminDirekt).
+ */
+function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
+  const [offen, setOffen] = useState(false);
+  const [liga, setLiga] = useState(LIGEN_2027[0]?.code ?? '');
+  const [key, setKey] = useState('');
+  const [datum, setDatum] = useState('');
+  const [zeit, setZeit] = useState('20:00');
+  const [grund, setGrund] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const spiele = useMemo(() => alleBegegnungen27().filter(b => b.liga === liga).sort((a, b) => a.spieltag - b.spieltag || a.key.localeCompare(b.key)), [liga]);
+  const gewaehlt = spiele.find(b => b.key === key) ?? null;
+  const heute = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
+
+  function waehle(k: string) {
+    setKey(k); setFehler(null);
+    const b = spiele.find(x => x.key === k);
+    setDatum(b?.termin?.datum ?? ''); setZeit(b?.termin?.uhrzeit ?? '20:00');
+  }
+
+  async function speichern() {
+    if (!gewaehlt || !datum) { setFehler('Bitte Spiel und Datum wählen.'); return; }
+    if (datum < heute && !window.confirm(`Der ${tag(datum)} liegt in der Vergangenheit. Trotzdem eintragen (z. B. weil das Spiel schon an dem Tag gespielt wurde)?`)) return;
+    setBusy(true); setFehler(null);
+    const { data, error } = await setzeTerminDirekt({ key: gewaehlt.key, datum, uhrzeit: zeit || null, grund: grund.trim() || null });
+    setBusy(false);
+    if (error) { setFehler(error); return; }
+    onFertig(data?.status === 'uebernommen'
+      ? `${name(gewaehlt.home)} – ${name(gewaehlt.away)} steht jetzt auf ${termin(datum, zeit || null)}. Der Spielplan ist nach dem Neubau (wenige Minuten) angepasst, die Kapitäne haben eine Glocke bekommen.`
+      : `Gespeichert, aber noch nicht übernommen${data?.note ? ` – ${data.note}` : ''}. Unten mit „Erneut übernehmen“ nachholen.`);
+    setKey(''); setDatum(''); setGrund(''); setOffen(false);
+  }
+
+  if (!offen) return <button type="button" onClick={() => setOffen(true)} style={{ ...knopf(false), marginBottom: 14 }}>✎ Termin direkt ändern</button>;
+  return (
+    <div style={{ padding: '14px 16px', borderRadius: 12, background: 'var(--th-bg-card)', border: '1px solid var(--th-line-8)', marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ ...txt, fontWeight: 800, color: 'var(--th-text-strong)' }}>Termin direkt ändern</div>
+      <p style={{ ...txt, fontSize: 12 }}>Ohne Anfrage der Kapitäne. Beide Kapitäne bekommen eine Glocke, Zu- und Absagen bleiben stehen.</p>
+      <label style={feld}>Liga
+        <select value={liga} onChange={e => { setLiga(e.target.value as typeof liga); setKey(''); }} style={eingabe}>
+          {LIGEN_2027.map(l => <option key={l.code} value={l.code}>{l.name}</option>)}
+        </select>
+      </label>
+      <label style={feld}>Spiel
+        <select value={key} onChange={e => waehle(e.target.value)} style={eingabe}>
+          <option value="">– bitte wählen –</option>
+          {spiele.map(b => <option key={b.key} value={b.key}>{b.spieltag}. ST · {name(b.home)} – {name(b.away)} · {b.termin ? termin(b.termin.datum, b.termin.uhrzeit ?? null) : wochenendeText(b.fri, b.sun)}</option>)}
+        </select>
+      </label>
+      {gewaehlt && (
+        <>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <label style={{ ...feld, flex: '1 1 160px' }}>Neues Datum
+              <input type="date" value={datum} onChange={e => setDatum(e.target.value)} style={eingabe} />
+              {datum && datum < heute && <span style={{ ...txt, fontSize: 12, color: 'var(--th-gold)' }}>Liegt in der Vergangenheit – beim Speichern fragt die Seite noch einmal nach.</span>}
+            </label>
+            <label style={{ ...feld, flex: '1 1 120px' }}>Uhrzeit
+              <input type="time" value={zeit} onChange={e => setZeit(e.target.value)} style={eingabe} />
+            </label>
+          </div>
+          <label style={feld}>Grund (optional, steht in der Glocke)
+            <input value={grund} maxLength={200} onChange={e => setGrund(e.target.value)} style={eingabe} placeholder="z. B. offiziell nicht mehr zu verlegen" />
+          </label>
+        </>
+      )}
+      {fehler && <div role="alert" style={{ ...txt, color: '#E24B4A' }}>{fehler}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => setOffen(false)} style={knopf(false)}>Abbrechen</button>
+        <button type="button" disabled={busy || !gewaehlt || !datum} onClick={() => void speichern()} style={{ ...knopf(true), opacity: busy || !gewaehlt || !datum ? 0.6 : 1 }}>{busy ? 'Speichern …' : 'Termin speichern'}</button>
+      </div>
+    </div>
+  );
+}
+
+const feld: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4, fontFamily: 'var(--font-manrope)', fontSize: 12, fontWeight: 700, color: 'var(--th-text-body)' };
+const eingabe: React.CSSProperties = { padding: '9px 12px', background: 'var(--th-bg-header)', border: '1px solid var(--th-line-10)', borderRadius: 8, color: 'var(--th-text-strong)', fontFamily: 'var(--font-manrope)', fontSize: 14 };
 const txt: React.CSSProperties = { fontFamily: 'var(--font-manrope)', fontSize: 13, color: 'var(--th-text-muted)', margin: 0 };
 function knopf(voll: boolean, farbe = 'var(--th-accent)'): React.CSSProperties {
   return { padding: '8px 14px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 13, border: `1.5px solid ${farbe}`, background: voll ? farbe : 'transparent', color: voll ? '#fff' : farbe };

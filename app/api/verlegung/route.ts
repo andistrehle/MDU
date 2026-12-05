@@ -3,11 +3,12 @@
 //   GET  → Anfragen des eigenen Teams (Ligaleitung: alle)
 //   POST → neue Anfrage { key, datum, uhrzeit?, grund? } (nur TCs der beiden Teams)
 //          bzw. Heimrechttausch { art: 'heimrecht', key, grund? } (Migration 0053)
+//          bzw. Ligaleitung direkt { art: 'direkt', key, datum, uhrzeit?, grund? } (05.12.2026)
 // ============================================================
 
 import { NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
-import { ladeVerlegungen, frageVerlegungAn, frageHeimrechtAn } from '@/lib/server/verlegung';
+import { ladeVerlegungen, frageVerlegungAn, frageHeimrechtAn, setzeTerminDirekt } from '@/lib/server/verlegung';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   try {
     const v = body.art === 'heimrecht'
       ? await frageHeimrechtAn(auth.user, { key: body.key ?? '', grund: body.grund })
+      : body.art === 'direkt'
+      ? await setzeTerminDirekt(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund })
       : await frageVerlegungAn(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund });
     return NextResponse.json({ verlegung: v });
   } catch (e) {

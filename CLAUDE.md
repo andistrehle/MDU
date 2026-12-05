@@ -157,6 +157,10 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   wer geantwortet hatte Glocke + Push „bitte neu zusagen“ (Betreiber 11.11.2026, Hinweis Stefan Friedel); Aufstellung/
   Treffzeit/Aufgaben bleiben. Von Hand in `termine-2027.ts` verlegte Termine setzen NICHTS zurück. NUR die Uhrzeit anders (gleicher Tag, `nurUhrzeit`,
   Betreiber 20.11.2026: „übertrieben bei einer halben Stunde“): Zu-/Absagen BLEIBEN, alle Konten beider Teams bekommen Glocke „Neue Anfangszeit“ (`uhrzeitMelden`).
+  **Ligaleitung ändert Termine direkt** (Betreiber 05.12.2026, Klick-Umfrage; Anlass Spartans – Gambas): Admin → Verlegungen „✎ Termin direkt ändern“
+  → `setzeTerminDirekt` (lib/server/verlegung.ts, `/api/verlegung` `art: 'direkt'`): Zeile in `match_reschedules` gleich `bestaetigt`, übernommen wie
+  eine Verlegung (Commit in verlegungen-2027.json), auch rückwirkend (Rückfrage im Browser); Glocke NUR an die Kapitäne beider Teams, Zu-/Absagen BLEIBEN
+  (`uebernehmen(…, { zusagen: false })`).
   **Mein Spielplan aufgeräumt** (Betreiber 30.11.2026, Klick-Umfrage): `app/mein-team/spielplan/page.tsx` (Server, legt `ladeErgebnisse27` bei,
   neu gebaut über `ergebnisSeitenMarkieren`) → `components/mdu/mein-spielplan.tsx`: Reiter „Spiele“ (TM-Hinweis, nächste Spiele, gespielte mit
   Ergebnis hinter „Frühere Spiele (n)“, Liga nur als Link `/spielplan#liga-<code>`, unter jedem offenen Spiel für TCs mit Recht verlegung „✎ Termin bearbeiten“ → Werkzeuge mit vorgewähltem Spiel, `SpielVerlegen vorwahl`) · „Werkzeuge (Kalender · Drucken · Verlegen)“ (`#werkzeuge`: Kalender-Abo, Drucken, Spiel

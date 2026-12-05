@@ -226,13 +226,14 @@ async function setze(id: string, werte: Record<string, unknown>, nurWenn: Verleg
 }
 
 /** Neuen Termin in verlegungen-2027.json schreiben (ein Commit → Neubau). */
-async function uebernehmen(v: Verlegung, wer: string): Promise<Verlegung> {
+async function uebernehmen(v: Verlegung, wer: string, opt: { zusagen?: boolean } = {}): Promise<Verlegung> {
   try {
     const sha = await aendereJsonDatei<Record<string, unknown>>(DATEI, alt => ({
       ...alt, [v.match_key]: { datum: v.new_date, ...(v.new_time ? { uhrzeit: v.new_time } : {}), am: heute() },
     }), `Spiel verlegt: ${paarung(v)} auf ${termin(v.new_date, v.new_time)}\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`);
     const neu = await setze(v.id, { status: 'uebernommen', applied_at: new Date().toISOString(), applied_commit: sha, note: null }, ['bestaetigt']);
-    if (nurUhrzeit(v)) await uhrzeitMelden(v).catch(() => {});
+    if (opt.zusagen === false) { /* Ligaleitung direkt: Zusagen bleiben, nur die Kapitäne bekommen Bescheid */ }
+    else if (nurUhrzeit(v)) await uhrzeitMelden(v).catch(() => {});
     else await zusagenZuruecksetzen(v).catch(() => {});
     return neu;
   } catch (e) {
@@ -323,6 +324,37 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
   n = await uebernehmen(n, `${team27(gegner)?.name ?? gegner} bestätigt`);
   await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan#werkzeuge' });
   await melde(await ligaleitung(), u.id, { titel: 'Spiel verlegt', text: `Zur Info – ${verlegungText(n)} (beide Teams einverstanden)${n.status === 'uebernommen' ? '' : ' · noch nicht übernommen, siehe Admin → Verlegungen'}.`, url: '/admin/verlegungen' });
+  return n;
+}
+
+/**
+ * Ligaleitung ändert einen Termin DIREKT (Betreiber 05.12.2026, Klick-Umfrage; Anlass Spartans – Gambas „offiziell nicht mehr
+ * zu verlegen“): ohne Anfrage und Gegner-Bestätigung, auch in der Vergangenheit (die Seite fragt vorher nach). Übernommen wie eine
+ * Verlegung (Commit in verlegungen-2027.json), Glocke NUR an die Kapitäne beider Teams, Zu-/Absagen bleiben.
+ */
+export async function setzeTerminDirekt(u: ServerUser, e: { key: string; datum: string; uhrzeit?: string | null; grund?: string | null }): Promise<Verlegung> {
+  if (!isAdminUser(u)) throw new Error('Nur für die Ligaleitung.');
+  const b = alleBegegnungen27().find(x => x.key === e.key);
+  if (!b) throw new Error('Unbekannte Begegnung.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.datum)) throw new Error('Bitte ein Datum wählen.');
+  const zeit = e.uhrzeit && /^[0-2]\d:[0-5]\d$/.test(e.uhrzeit) ? e.uhrzeit : null;
+  if (b.termin && b.termin.datum === e.datum && (b.termin.uhrzeit ?? null) === zeit) throw new Error('Das ist schon der aktuelle Termin.');
+  const jetzt = new Date().toISOString();
+  const { data, error } = await db().from('match_reschedules').insert({
+    season_id: NEUE_SAISON.id, match_key: b.key, home_team_id: b.home, away_team_id: b.away,
+    old_date: b.termin?.datum ?? null, old_time: b.termin?.uhrzeit ?? null,
+    new_date: e.datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
+    requested_team: b.home, requested_by: u.id, needs_admin: false,
+    status: 'bestaetigt', decided_at: jetzt, decided_by: u.id, admin_at: jetzt, admin_by: u.id,
+  }).select(SPALTEN).single();
+  if (error) throw new Error(error.message);
+  const n = await uebernehmen(data as Verlegung, 'Ligaleitung direkt', { zusagen: false });
+  const kapitaene = [...await tcsVon(b.home), ...await tcsVon(b.away)];
+  await melde(kapitaene, u.id, {
+    titel: 'Termin geändert',
+    text: `Die Ligaleitung hat den Termin geändert – ${verlegungText(n)}${n.reason ? ` („${n.reason}“)` : ''}.${n.status === 'uebernommen' ? ' Der Spielplan ist in wenigen Minuten angepasst.' : ''}`,
+    url: '/mein-team/spielplan',
+  });
   return n;
 }
 
