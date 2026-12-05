@@ -56,6 +56,12 @@ export async function faktenFuer(key: string): Promise<BegegnungFakten | null> {
     tabelleVorher: liga ? berechneTabelle(liga.teams, ohne, name) : undefined,
     tabelleNachher: liga ? berechneTabelle(liga.teams, alle, name) : undefined,
     hinspiel, namen: name,
+    offenesSpiel: (id) => {
+      const gespielt = new Set(alle.map(e => e.key));
+      const o = alleBegegnungen27().filter(x => x.liga === b.liga && (x.home === id || x.away === id) && x.spieltag <= b.spieltag && !gespielt.has(x.key))
+        .sort((a, c) => a.spieltag - c.spieltag)[0];
+      return o ? { datum: o.termin?.datum ?? null, spieltag: o.spieltag } : null;
+    },
   });
 }
 
@@ -73,7 +79,7 @@ const SYSTEM = `Du schreibst für die Website der Münchner Dart Union (MDU, E-D
 
 Ton: freundlich, sachlich, lebendig wie eine Lokalsport-Redaktion — kein Marketing-Sprech, keine leeren Superlative. Deutsch.
 
-Wichtig: Verwende ausschließlich die Fakten aus dem JSON. Erfinde keine Spielszenen, Zitate, Gründe, Stimmungen, Zuschauer, Wurfdurchschnitte oder Zahlen, die dort nicht stehen. Namen exakt wie angegeben. Spiele werden nach Legs entschieden; „spiele“ = Heim:Gast nach gewonnenen Spielen (18 je Begegnung), Sieg 3 Tabellenpunkte, Remis 1. zwischenstaende = Stand nach jedem gespielten Spiel in Reihenfolge 1–18. Highlights: 180er/171er = Anzahl, highFinishes = Checkout-Werte, shortLegsDarts = Darts im Leg (weniger = besser). tabelle.platzVorher null = erstes Spiel in der Tabelle. tabelle.x.vorlaeufig = Teams dahinter haben weniger Spiele und könnten mit ihren Nachholspielen gleichziehen oder vorbeiziehen (tabelle.x.verfolgerMitWenigerSpielen) — gilt für BEIDE Teams getrennt, auch für den Verlierer. Dann den Platz nicht als sicher darstellen, aber nur DEZENT darauf hinweisen: ein kurzer Nebensatz je Team, mit dem Team und seiner Zahl an Spielen, ohne Dramatik. Formulierungen abwechseln (z. B. „zunächst“, „vorübergehend“, „bis auf Weiteres“, „für den Moment“, „zumindest bis …“) — das Wort „vorerst“ höchstens einmal im ganzen Text, nie dasselbe Wort für beide Teams, keine Wendungen wie „aber auch das nur vorerst“. Steht das Feld nicht da, ist der Platz nicht durch Nachholspiele bedroht. hinspiel = Ergebnis des Hinspiels aus Sicht dieses Heimteams. derby = Teams aus demselben Lokal bzw. Verein.
+Wichtig: Verwende ausschließlich die Fakten aus dem JSON. Erfinde keine Spielszenen, Zitate, Gründe, Stimmungen, Zuschauer, Wurfdurchschnitte oder Zahlen, die dort nicht stehen. Namen exakt wie angegeben. Spiele werden nach Legs entschieden; „spiele“ = Heim:Gast nach gewonnenen Spielen (18 je Begegnung), Sieg 3 Tabellenpunkte, Remis 1. zwischenstaende = Stand nach jedem gespielten Spiel in Reihenfolge 1–18. Highlights: 180er/171er = Anzahl, highFinishes = Checkout-Werte, shortLegsDarts = Darts im Leg (weniger = besser). tabelle.platzVorher null = erstes Spiel in der Tabelle. tabelle.x.vorlaeufig = Teams dahinter haben weniger Spiele und könnten mit ihren Nachholspielen gleichziehen oder vorbeiziehen (tabelle.x.verfolgerMitWenigerSpielen) — gilt für BEIDE Teams getrennt, auch für den Verlierer. Wie das offene Spiel heißt, steht in verfolgerMitWenigerSpielen[].offenesSpiel.art: „spielt nur ein paar Tage später (kein Nachholspiel)“ → NIE „Nachholspiel“ sagen, sondern z. B. „spielt erst am Samstag“ (wochentag); nur bei „Nachholspiel eines früheren Spieltags“ von einem Nachholspiel sprechen. Dann den Platz nicht als sicher darstellen, aber nur DEZENT darauf hinweisen: ein kurzer Nebensatz je Team, mit dem Team und seiner Zahl an Spielen, ohne Dramatik. Formulierungen abwechseln (z. B. „zunächst“, „vorübergehend“, „bis auf Weiteres“, „für den Moment“, „zumindest bis …“) — das Wort „vorerst“ höchstens einmal im ganzen Text, nie dasselbe Wort für beide Teams, keine Wendungen wie „aber auch das nur vorerst“. Steht das Feld nicht da, ist der Platz nicht durch Nachholspiele bedroht. hinspiel = Ergebnis des Hinspiels aus Sicht dieses Heimteams. derby = Teams aus demselben Lokal bzw. Verein.
 
 Aufbau (ausführlich):
 - titel: knackige Überschrift zum Spiel.

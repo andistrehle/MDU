@@ -53,7 +53,10 @@ describe('Einzelbericht: Fakten', () => {
     // h = 4 Spiele/12 Pkt an der Spitze; i (Illuminati) 3 Spiele/9 Pkt — mit dem Nachholspiel 12 → vorläufig.
     // x: 2 Spiele/3 Pkt käme höchstens auf 9 → keine Gefahr. g (Gast) 4 Spiele, niemand dahinter mit weniger Spielen.
     const nachher = [z('h', 1, 4, 12), z('i', 2, 3, 9), z('g', 3, 4, 5), z('x', 4, 2, 3)];
-    const f = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'A', datum: null, bestOf: 3, tabelleNachher: nachher, namen: id => id.toUpperCase() });
+    const f = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'A', datum: '2026-12-04', bestOf: 3, tabelleNachher: nachher, namen: id => id.toUpperCase(),
+      offenesSpiel: id => (id === 'i' ? { datum: '2026-12-05', spieltag: d.spieltag - 1 } : { datum: '2026-11-14', spieltag: d.spieltag - 2 }) });
+    expect(f.tabelle?.heim?.verfolgerMitWenigerSpielen?.[0].offenesSpiel).toEqual({ datum: '2026-12-05', wochentag: 'Samstag', art: 'spielt nur ein paar Tage später (kein Nachholspiel)' });
+    expect(f.tabelle?.gast?.verfolgerMitWenigerSpielen?.[0].offenesSpiel?.art).toBe('Nachholspiel eines früheren Spieltags');
     expect(f.tabelle?.heim).toMatchObject({ platzNachher: 1, vorlaeufig: true, verfolgerMitWenigerSpielen: [{ team: 'I', platz: 2, punkte: 9, spiele: 3 }] });
     expect(f.tabelle?.gast).toMatchObject({ platzNachher: 3, vorlaeufig: true, verfolgerMitWenigerSpielen: [{ team: 'X', platz: 4, punkte: 3, spiele: 2 }] });
     expect(vorlageText(f).inhalt.join(' ')).toContain('steht danach vorerst auf Platz 1');

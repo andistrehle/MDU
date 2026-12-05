@@ -34,7 +34,12 @@ export interface FaktenEingabe {
   /** Hinspiel derselben Paarung, falls schon gespielt (aus Sicht dieses Spiels: Heim:Gast) */
   hinspiel?: { spiele: string; datum: string | null } | null;
   namen?: (teamId: string) => string;
+  /** Frühestes noch offenes Spiel eines Teams bis zu diesem Spieltag (für „spielt erst am …“ statt „Nachholspiel“). */
+  offenesSpiel?: (teamId: string) => { datum: string | null; spieltag: number } | null;
 }
+
+const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const wochentag = (datum: string | null) => (datum ? WOCHENTAGE[new Date(`${datum}T12:00:00Z`).getUTCDay()] : null);
 
 export function bilanzen(d: BegegnungDaten, side: Seite): SpielerBilanz[] {
   const m = new Map<number, SpielerBilanz>();
@@ -102,7 +107,15 @@ export function begegnungFakten(x: FaktenEingabe) {
   const tab = (id: string) => {
     const vor = platz(x.tabelleVorher, id), nach = platz(x.tabelleNachher, id);
     if (!nach) return null;
-    const hinter = verfolgerMitWenigerSpielen(x.tabelleNachher!, id).map(z => ({ team: x.namen?.(z.team) ?? z.team, platz: z.pos, punkte: z.pts, spiele: z.sp }));
+    // Höchstens 3 Tage nach diesem Spiel = für Leser „spielt morgen/am Wochenende“, auch wenn es im Plan ein verlegtes Spiel ist.
+    const bald = (datum: string | null) => !!datum && !!x.datum && datum >= x.datum && (Date.parse(datum) - Date.parse(x.datum)) / 864e5 <= 3;
+    const hinter = verfolgerMitWenigerSpielen(x.tabelleNachher!, id).map(z => {
+      const o = x.offenesSpiel?.(z.team);
+      // Betreiber 05.12.2026: „Das ist kein Nachholspiel, sondern einfach einen Tag später.“
+      const offen = o ? { datum: o.datum, wochentag: wochentag(o.datum),
+        art: bald(o.datum) ? 'spielt nur ein paar Tage später (kein Nachholspiel)' : o.spieltag < d.spieltag ? 'Nachholspiel eines früheren Spieltags' : 'späterer Spieltag' } : null;
+      return { team: x.namen?.(z.team) ?? z.team, platz: z.pos, punkte: z.pts, spiele: z.sp, ...(offen ? { offenesSpiel: offen } : {}) };
+    });
     return { platzVorher: vor && vor.sp > 0 ? vor.pos : null, platzNachher: nach.pos, punkte: nach.pts, spiele: nach.sp, teams: x.tabelleNachher!.length,
       ...(hinter.length ? { vorlaeufig: true, verfolgerMitWenigerSpielen: hinter } : {}) };
   };
