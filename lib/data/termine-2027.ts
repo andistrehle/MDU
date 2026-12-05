@@ -46,7 +46,7 @@ export const TERMINE_2027: Record<string, Termin27> = {
   "silberpfeile-ii|gambas": { datum: '2026-11-20', uhrzeit: '20:00' }, // Silberpfeile II – Gambas
   "ohne-jackie|jolly-pirates-kts": { datum: '2026-11-20', uhrzeit: '20:00' }, // Ohne Jackie – Jolly Pirates Kneipenterroristen
   "alptraum|spartans": { datum: '2026-11-27', uhrzeit: '20:00' }, // Alptraum – Spartans München
-  "spartans|gambas": { datum: '2026-12-04', uhrzeit: '20:00', vorlaeufig: true }, // Spartans München – Gambas
+  "spartans|gambas": { datum: '2027-01-08', uhrzeit: '20:00' }, // Spartans München – Gambas (verlegt vom 04.12.2026, Ligaleitung 05.12.2026)
   "ohne-jackie|silberpfeile-ii": { datum: '2026-12-04', uhrzeit: '20:00' }, // Ohne Jackie – Silberpfeile II
   "alptraum|jolly-pirates-kts": { datum: '2026-12-11', uhrzeit: '20:00' }, // Alptraum – Jolly Pirates Kneipenterroristen
   "jolly-pirates-kts|silberpfeile-ii": { datum: '2026-12-12', uhrzeit: '20:00' }, // Jolly Pirates Kneipenterroristen – Silberpfeile II
