@@ -12,6 +12,7 @@ import { SPIELE_JE_BEGEGNUNG, highlightKurz, type TickerAnzeige, type TickerHigh
 import type { LiveTabellenZeile } from '@/lib/live-tabelle';
 import { useAuth } from '@/lib/auth/auth-context';
 import { team27 } from '@/lib/data/saison-2027';
+import { berichtPfad } from '@/lib/spieltag';
 
 type Liga = { code: string; name: string; farbe: string };
 
@@ -220,6 +221,12 @@ function Karte({ s, auf, umschalten }: { s: TickerAnzeige; auf: boolean; umschal
         )}
         {klappbar && <div style={{ fontSize: 12, color: 'var(--th-text-muted)', marginTop: 8 }}>{auf ? 'Partien ausblenden ▲' : 'Partien anzeigen ▼'}</div>}
       </button>
+      {/* Spiel aus (Betreiber 05.12.2026): Weg zum ganzen Spielbericht — nicht bei Wertungen, die haben keinen. */}
+      {s.status === 'beendet' && !s.wertung && (
+        <Link href={berichtPfad(s.key)} style={{ display: 'block', padding: '9px 14px', borderTop: '1px solid var(--th-line-6)', fontSize: 13, fontWeight: 700, color: 'var(--th-accent, var(--th-text-strong))', textDecoration: 'none' }}>
+          Zum Spielbericht →
+        </Link>
+      )}
       {auf && (
         <div style={{ borderTop: '1px solid var(--th-line-6)', padding: '6px 14px 12px' }}>
           <AufstellungBlock s={s} />
