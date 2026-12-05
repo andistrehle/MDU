@@ -993,7 +993,7 @@ function SpielberichteInner() {
       {liveModus && (
         <div style={{ position: 'fixed', inset: 0, zIndex: 2147483000, overflow: 'auto', color: '#fff', fontFamily: 'var(--font-manrope)', background: LIVE_HINTERGRUND }}>
           <div style={{ paddingBottom: leisteDa ? 110 : 72 }}><LiveAnzeige s={liveStand} bearbeiten={readOnly ? undefined : liveBearbeiten} /></div>
-          <LigaTickerLeiste liga={tickerLiga} ohneKey={tickerOhne} fest dunkel onSichtbar={setLeisteDa} />
+          <LigaTickerLeiste liga={tickerLiga} ohneKey={tickerOhne} fest dunkel alleLigen onSichtbar={setLeisteDa} />
           <div style={{ position: 'fixed', right: 12, bottom: leisteDa ? 46 : 12, zIndex: 3, display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {!readOnly && (
               <button type="button" disabled={busy} onClick={() => void onSaveDraft()} style={liveLeiste}>{busy ? 'Speichert …' : ungespeichert ? (autoStatus?.art === 'fehler' ? '⚠ Nicht gespeichert – erneut' : autoStatus?.art === 'konflikt' ? '⚠ Neu laden nötig' : '💾 Zwischenspeichern') : autoStatus?.art === 'ok' ? '✓ Automatisch gespeichert' : '✓ Gespeichert'}</button>

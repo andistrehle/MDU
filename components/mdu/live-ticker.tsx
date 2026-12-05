@@ -109,13 +109,21 @@ export function LivePunktStil() {
  * `fest` = unten am Bildschirm angeheftet (Live-Modus/zweites Fenster), sonst im Fluss.
  * `dunkel` = Farben für die schwarze Live-Ansicht.
  */
-export function LigaTickerLeiste({ liga, ohneKey, fest = false, dunkel = false, onSichtbar }: {
-  liga: string | null | undefined; ohneKey?: string | null; fest?: boolean; dunkel?: boolean; onSichtbar?: (sichtbar: boolean) => void;
+const LIGA_KURZ: Record<string, string> = { la: 'La Liga', a: 'A', b1: 'B1', b2: 'B2', c: 'C' };
+function ligaKurz(code: string): string { return LIGA_KURZ[code] ?? code.toUpperCase(); }
+
+export function LigaTickerLeiste({ liga, ohneKey, fest = false, dunkel = false, alleLigen = false, onSichtbar }: {
+  liga: string | null | undefined; ohneKey?: string | null; fest?: boolean; dunkel?: boolean;
+  /** Live-Modus/Bildschirm im Lokal (Betreiber 05.12.2026): alle Ligen, die eigene zuerst. */
+  alleLigen?: boolean; onSichtbar?: (sichtbar: boolean) => void;
 }) {
   const d = useLiveTicker(30);
   const vorher = useRef<Map<string, TickerAnzeige> | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
-  const spiele = (d?.aktiv ? d.spiele : []).filter(s => s.liga === liga && s.key !== ohneKey && s.status !== 'offen');
+  const offen = (d?.aktiv ? d.spiele : []).filter(s => s.key !== ohneKey && s.status !== 'offen');
+  const spiele = alleLigen
+    ? [...offen.filter(s => s.liga === liga), ...offen.filter(s => s.liga !== liga)]
+    : offen.filter(s => s.liga === liga);
   const sichtbar = spiele.length > 0;
 
   useEffect(() => { onSichtbar?.(sichtbar); }, [sichtbar, onSichtbar]);
@@ -142,6 +150,7 @@ export function LigaTickerLeiste({ liga, ohneKey, fest = false, dunkel = false, 
   const farbeText = dunkel ? 'rgba(255,255,255,0.8)' : 'var(--th-text-body)';
   const teile = spiele.map(s => (
     <span key={s.key} style={{ padding: '0 18px', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+      {alleLigen && s.liga !== liga ? <span style={{ opacity: 0.55, fontSize: '0.85em', fontWeight: 700 }}>{ligaKurz(s.liga)}</span> : null}
       {s.status === 'live' ? <span className="mdu-live-punkt" style={{ color: LIVE_ROT, width: 6, height: 6 }} aria-hidden /> : null}
       {s.homeName} <strong style={{ fontFamily: 'var(--font-jetbrains-mono)', color: dunkel ? '#fff' : 'var(--th-text-strong)' }}>{s.standHeim}:{s.standGast}</strong> {s.awayName}
       {s.status === 'beendet' ? <span style={{ opacity: 0.6 }}>(Ende)</span> : null}
@@ -153,7 +162,7 @@ export function LigaTickerLeiste({ liga, ohneKey, fest = false, dunkel = false, 
     <>
       <LivePunktStil />
       {sichtbar && (
-        <Link href={`/live?liga=${liga}`} aria-label="Live-Ticker deiner Liga öffnen" style={{
+        <Link href={alleLigen ? '/live' : `/live?liga=${liga}`} aria-label="Live-Ticker öffnen" style={{
           display: 'flex', alignItems: 'center', gap: 0, textDecoration: 'none', color: farbeText,
           fontFamily: 'var(--font-manrope)', fontSize: 12, overflow: 'hidden', whiteSpace: 'nowrap',
           background: dunkel ? 'rgba(255,255,255,0.06)' : 'var(--th-bg-card)',

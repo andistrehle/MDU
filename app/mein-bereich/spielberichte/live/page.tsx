@@ -72,7 +72,7 @@ export default function LivePage() {
           </div>
         </div>
       ) : <div style={{ paddingBottom: leisteDa ? 40 : 0 }}><LiveAnzeige s={stand} bearbeiten={stand.bearbeitbar ? fernbedienung(stand) : undefined} /></div>}
-      {tickerLiga && <LigaTickerLeiste liga={tickerLiga} ohneKey={tickerOhne} fest dunkel onSichtbar={setLeisteDa} />}
+      {tickerLiga && <LigaTickerLeiste liga={tickerLiga} ohneKey={tickerOhne} fest dunkel alleLigen onSichtbar={setLeisteDa} />}
     </div>
   );
 }
