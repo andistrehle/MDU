@@ -295,6 +295,12 @@ function SpielberichteInner() {
   function onBegegnung(key: string) {
     const b = BEGEGNUNGEN.find(x => x.key === key);
     if (!b) return;
+    // Ein Bericht ist offen (?id=…) und es wird eine ANDERE Begegnung gewählt: nicht in den offenen Bericht
+    // schreiben, sondern frisch über die Begegnung laden (findet einen schon begonnenen Bericht selbst).
+    if (idParam && regId && (header.home_team_id !== b.home || header.guest_team_id !== b.away)) {
+      router.replace(`/mein-bereich/spielberichte?begegnung=${encodeURIComponent(key)}${fromAdmin ? '&from=admin' : ''}`);
+      return;
+    }
     const now = new Date();
     const heute = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     setHeader(h => ({
@@ -360,6 +366,10 @@ function SpielberichteInner() {
         const roh = localStorage.getItem(sicherungsKey);
         const d = roh ? JSON.parse(roh) as { header: ReportHeaderDraft; homePlayers: ReportPlayer[]; guestPlayers: ReportPlayer[]; games: ReportGame[]; regId: string | null; zeit: number } : null;
         const frisch = d && Date.now() - d.zeit < 3 * 24 * 3600 * 1000;
+        // Neues Formular: Hat die Sicherung schon einen Bericht in der DB, gehört sie NICHT hierher — der Bericht
+        // öffnet sich über seine ?id= bzw. über die Begegnungs-Auswahl. Sonst sprang das leere Formular am
+        // nächsten Tag in den alten (schon abgesendeten) Bericht zurück (Treff Nix Freimann, 05.12.2026).
+        if (d && !idParam && d.regId) { localStorage.removeItem(sicherungsKey); return; }
         if (d && frisch && JSON.stringify({ header: d.header, homePlayers: d.homePlayers, guestPlayers: d.guestPlayers, games: d.games }) !== standJson) {
           queueMicrotask(() => {
             setHeader(d.header); setHomePlayers(d.homePlayers); setGuestPlayers(d.guestPlayers); setGames(d.games);
