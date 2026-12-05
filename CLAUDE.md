@@ -1092,6 +1092,9 @@ entsteht, ändert sie sich mit: `alteId` in der Korrektur merkt sich die
 frühere, `app/mdc/spieler/[id]/page.tsx` leitet von dort dauerhaft um.
 
 ## Stolperfallen
+- **Supabase liefert je Abfrage höchstens 1000 Zeilen — ohne Fehler** (05.12.2026: `match_report_games` hatte 1080 Zeilen, in der
+  Einzelrangliste fehlten still die neuesten Einzel, Hinweis Thomas Küblböck). Abfragen über Zeilen ALLER Berichte (Spiele, Spieler,
+  Speicher-Protokoll …) immer über `alleZeilen` (`lib/supabase/alle-zeilen.ts`, mit `.order('id').range(von, bis)`).
 - **`npm run build` prüft nicht alle Typen** (11.11.2026): Ein Typfehler in einer Testdatei ging durch
   den Build, erst `npx tsc --noEmit` fand ihn. Deshalb bleibt `tsc` vor jedem Push Pflicht.
 - **Vitest braucht `@types/node` ≥ 22** (11.11.2026): Mit `^20` brach `npm install` ab (lokal als

@@ -19,6 +19,7 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { NEUE_SAISON, alleBegegnungen27, team27, type Liga27Code } from '@/lib/data/saison-2027';
+import { alleZeilen } from '@/lib/supabase/alle-zeilen';
 
 export type Erfassungsweg = 'live' | 'foto' | 'abgeschrieben';
 
@@ -68,8 +69,9 @@ export async function ladeErfassung(): Promise<Erfassung> {
   if (res.error) throw new Error(res.error.message);
   const berichte = ((res.data ?? []) as Bericht[]).filter(r => !r.forfeit);
 
-  const sp = await supabaseAdmin.from('match_report_saves').select('report_id, saved_at, games_filled, live_mode, first_input_at, last_input_at')
-    .in('report_id', berichte.map(b => b.id).concat('00000000-0000-0000-0000-000000000000'));
+  const rids = berichte.map(b => b.id).concat('00000000-0000-0000-0000-000000000000');
+  const sp = await alleZeilen((von, bis) => supabaseAdmin!.from('match_report_saves').select('report_id, saved_at, games_filled, live_mode, first_input_at, last_input_at')
+    .in('report_id', rids).order('id').range(von, bis));
   const bereit = !sp.error;
   const jeBericht = new Map<string, Speichern[]>();
   for (const s of (sp.data ?? []) as Speichern[]) jeBericht.set(s.report_id, [...(jeBericht.get(s.report_id) ?? []), s]);

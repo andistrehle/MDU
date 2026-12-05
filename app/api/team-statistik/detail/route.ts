@@ -17,6 +17,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ladeErgebnisse27 } from '@/lib/server/ergebnisse-2027';
 import type { SpielStat, SpielerImSpiel } from '@/lib/team-statistik';
 import { istNichtBesetzt } from '@/lib/nicht-besetzt';
+import { alleZeilen } from '@/lib/supabase/alle-zeilen';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,8 +41,8 @@ export async function GET(request: Request) {
 
   const [rep, pl, gm] = await Promise.all([
     db.from('match_reports').select('id, highlights').in('id', ids),
-    db.from('match_report_players').select('report_id, side, slot, name, player_id').in('report_id', ids),
-    db.from('match_report_games').select('report_id, game_type, home_slot, guest_slot, home_slot2, guest_slot2, legs_home, legs_guest').in('report_id', ids),
+    alleZeilen((von, bis) => db.from('match_report_players').select('report_id, side, slot, name, player_id').in('report_id', ids).order('id').range(von, bis)),
+    alleZeilen((von, bis) => db.from('match_report_games').select('report_id, game_type, home_slot, guest_slot, home_slot2, guest_slot2, legs_home, legs_guest').in('report_id', ids).order('id').range(von, bis)),
   ]);
   if (pl.error || gm.error) return NextResponse.json({ error: 'Statistik nicht verfügbar.' }, { status: 503 });
   const hl = new Map(((rep.data ?? []) as { id: string; highlights: H[] | null }[]).map(r => [r.id, r.highlights ?? []]));

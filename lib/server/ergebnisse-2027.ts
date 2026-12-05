@@ -23,6 +23,7 @@ import { NEUE_SAISON, LIGEN_2027, alleBegegnungen27, team27, type Liga27Code } f
 import { berechneTabelle, ergebnisAusBericht, zaehlt, type Ergebnis27, type Rohbericht, type TabellenZeile } from '@/lib/tabelle-2027';
 import { spieleJeTeam, berechneEinzel, rangliste, type EinzelBericht, type EinzelZeile } from '@/lib/einzelrangliste-2027';
 import { bestOfFuerLiga, legsJeSpiel } from '@/lib/legs';
+import { alleZeilen } from '@/lib/supabase/alle-zeilen';
 
 export interface Ergebnisse27 {
   /** Ergebnis je Begegnung (Heim|Gast) */
@@ -97,8 +98,8 @@ export const ladeEinzel27 = cache(async (): Promise<Einzel27> => {
 
   const [rep, pl, gm] = await Promise.all([
     supabaseAdmin.from('match_reports').select('id, highlights').in('id', ids),
-    supabaseAdmin.from('match_report_players').select('report_id, side, slot, name, player_id').in('report_id', ids),
-    supabaseAdmin.from('match_report_games').select('report_id, game_no, game_type, home_slot, guest_slot, legs_home, legs_guest').in('report_id', ids),
+    alleZeilen((von, bis) => supabaseAdmin!.from('match_report_players').select('report_id, side, slot, name, player_id').in('report_id', ids).order('id').range(von, bis)),
+    alleZeilen((von, bis) => supabaseAdmin!.from('match_report_games').select('report_id, game_no, game_type, home_slot, guest_slot, legs_home, legs_guest').in('report_id', ids).order('id').range(von, bis)),
   ]);
   const hl = new Map(((rep.data ?? []) as { id: string; highlights: EinzelBericht['highlights'] | null }[]).map(r => [r.id, r.highlights ?? []]));
   const byRep = <T extends { report_id: string }>(rows: T[]) => {

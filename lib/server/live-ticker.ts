@@ -20,6 +20,7 @@ import {
   anfangErreicht, highlightsZuordnen, laufendeSpiele, sortiereTicker, spieltagDatum, tickerAktiv, tickerEintrag, wechselErmitteln, type AufstellungPlatz, type RohHighlight,
   type LiveAntwort, type TickerAnzeige, type TickerBericht, type TickerPlan,
 } from '@/lib/live-ticker';
+import { alleZeilen } from '@/lib/supabase/alle-zeilen';
 
 type Bericht = { id: string; home_team_id: string; guest_team_id: string; status: string; match_date: string | null; forfeit: string | null;
   spiele_home: number | null; spiele_guest: number | null; legs_home: number | null; legs_guest: number | null; highlights: RohHighlight[] | null };
@@ -59,8 +60,8 @@ export async function ladeLiveTicker(jetzt = new Date()): Promise<LiveAntwort> {
   const ids = [...berichte.values()].map(r => r.id);
   const [{ data: spiele }, { data: spieler }] = ids.length
     ? await Promise.all([
-      db.from('match_report_games').select('report_id, game_no, game_type, home_slot, guest_slot, home_slot2, guest_slot2, legs_home, legs_guest').in('report_id', ids),
-      db.from('match_report_players').select('report_id, side, slot, name').in('report_id', ids),
+      alleZeilen((von, bis) => db.from('match_report_games').select('report_id, game_no, game_type, home_slot, guest_slot, home_slot2, guest_slot2, legs_home, legs_guest').in('report_id', ids).order('id').range(von, bis)),
+      alleZeilen((von, bis) => db.from('match_report_players').select('report_id, side, slot, name').in('report_id', ids).order('id').range(von, bis)),
     ])
     : [{ data: [] }, { data: [] }];
   const name = (rid: string, side: 'home' | 'guest', slot: number | null) =>
