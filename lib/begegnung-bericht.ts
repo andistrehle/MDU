@@ -173,7 +173,7 @@ export function vorlageText(f: BegegnungFakten): { titel: string; inhalt: string
     const th = f.tabelle.heim, tg = f.tabelle.gast;
     const verfolger = [...(th.verfolgerMitWenigerSpielen ?? []), ...(tg.verfolgerMitWenigerSpielen ?? [])]
       .filter((z, i, a) => a.findIndex(y => y.team === z.team) === i);
-    inhalt.push(`${f.heim} steht danach ${th.vorlaeufig ? 'vorerst ' : ''}auf Platz ${th.platzNachher}, ${f.gast} ${tg.vorlaeufig ? 'vorerst ' : ''}auf Platz ${tg.platzNachher}.`
+    inhalt.push(`${f.heim} steht danach ${th.vorlaeufig ? 'vorerst ' : ''}auf Platz ${th.platzNachher}, ${f.gast} ${tg.vorlaeufig ? (th.vorlaeufig ? 'zunächst ' : 'vorerst ') : ''}auf Platz ${tg.platzNachher}.`
       + (verfolger.length ? ` ${liste(verfolger.map(z => `${z.team} (${z.spiele} Spiele)`))} ${verfolger.length > 1 ? 'haben' : 'hat'} noch weniger Spiele und ${verfolger.length > 1 ? 'können' : 'kann'} noch vorbeiziehen.` : ''));
   }
   return { titel, inhalt };
