@@ -71,6 +71,8 @@ export const PLAYERS_UPLOADED_MEN_RAW: string[] = [
   '0|584|BOAZN|PATRICK|0|0||',
   '0|585|LEGENDARY|TOMMY|0|0||',
   '0|586|TATTOO|CHRIS|0|0||',
+  '0|587|KVASNICLA|JOSEPH|0|0||',
+  '0|588|HACAY|RICHARD|0|0||',
 ];
 
 /** Neue Spielerinnen der Damenwertung, aus hochgeladenen Ergebniszetteln. */
