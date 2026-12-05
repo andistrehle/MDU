@@ -10,6 +10,7 @@
 // Öffnen markiert NICHT automatisch alles als gelesen.
 // ============================================================
 
+import { glockenZiel } from '@/lib/glocken-ziel';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { Icon } from './icon';
@@ -79,7 +80,8 @@ export function NotificationBell() {
   async function onItemClick(n: AppNotification) {
     setOpen(false);
     if (!n.read_at) await markRead(n.id);
-    if (n.action_url) oeffneZiel(n.action_url, router);
+    const ziel = glockenZiel(n);
+    if (ziel) oeffneZiel(ziel, router);
   }
 
   return (

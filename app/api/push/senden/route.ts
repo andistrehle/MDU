@@ -5,6 +5,7 @@
 // (PUSH_WEBHOOK_SECRET), sonst könnte jeder fremde Benachrichtigungen auslösen.
 // ============================================================
 
+import { glockenZiel } from '@/lib/glocken-ziel';
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -35,7 +36,7 @@ export async function POST(request: Request) {
   if (!id) return NextResponse.json({ error: 'Kennung fehlt.' }, { status: 400 });
 
   const { data: n } = await supabaseAdmin.from('notifications')
-    .select('id, recipient_user_id, target_role, title, short_text, action_url').eq('id', id).maybeSingle();
+    .select('id, recipient_user_id, target_role, title, short_text, action_url, related_entity_type, related_entity_id').eq('id', id).maybeSingle();
   if (!n) return NextResponse.json({ error: 'Benachrichtigung nicht gefunden.' }, { status: 404 });
 
   let empfaenger: string[] = n.recipient_user_id ? [n.recipient_user_id] : [];
@@ -43,6 +44,6 @@ export async function POST(request: Request) {
     const { data } = await supabaseAdmin.from('profiles').select('id').eq('role', n.target_role);
     empfaenger = ((data ?? []) as { id: string }[]).map(p => p.id);
   }
-  const r = await pushAn(empfaenger, { titel: n.title, text: n.short_text, url: n.action_url, tag: n.id, anzahl: {} });
+  const r = await pushAn(empfaenger, { titel: n.title, text: n.short_text, url: glockenZiel(n), tag: n.id, anzahl: {} });
   return NextResponse.json(r);
 }
