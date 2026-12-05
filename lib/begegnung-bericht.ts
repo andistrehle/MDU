@@ -72,6 +72,18 @@ export function bilanzen(d: BegegnungDaten, side: Seite): SpielerBilanz[] {
 
 const platz = (t: TabellenZeile[] | undefined, id: string) => t?.find(z => z.team === id) ?? null;
 
+/**
+ * Teams HINTER diesem, die weniger Spiele haben und mit ihren Nachholspielen (je 3 Punkte) gleichziehen oder
+ * vorbeiziehen könnten (Betreiber 05.12.2026: „Illuminati spielt einen Tag später und kann sich die Spitze
+ * zurückholen“) — dann ist der Platz nur vorläufig. Höchstens drei, die mit den meisten Punkten zuerst.
+ */
+export function verfolgerMitWenigerSpielen(t: TabellenZeile[], id: string): TabellenZeile[] {
+  const ich = t.find(z => z.team === id);
+  if (!ich) return [];
+  return t.filter(z => z.team !== id && z.pos > ich.pos && z.sp < ich.sp && z.pts + 3 * (ich.sp - z.sp) >= ich.pts)
+    .sort((a, b) => b.pts - a.pts || a.pos - b.pos).slice(0, 3);
+}
+
 /** Fakten als JSON für Claude. Nur Zahlen und Namen, nichts Gewertetes. */
 export function begegnungFakten(x: FaktenEingabe) {
   const { d } = x;
@@ -89,7 +101,10 @@ export function begegnungFakten(x: FaktenEingabe) {
   });
   const tab = (id: string) => {
     const vor = platz(x.tabelleVorher, id), nach = platz(x.tabelleNachher, id);
-    return nach ? { platzVorher: vor && vor.sp > 0 ? vor.pos : null, platzNachher: nach.pos, punkte: nach.pts, spiele: nach.sp, teams: x.tabelleNachher!.length } : null;
+    if (!nach) return null;
+    const hinter = verfolgerMitWenigerSpielen(x.tabelleNachher!, id).map(z => ({ team: x.namen?.(z.team) ?? z.team, platz: z.pos, punkte: z.pts, spiele: z.sp }));
+    return { platzVorher: vor && vor.sp > 0 ? vor.pos : null, platzNachher: nach.pos, punkte: nach.pts, spiele: nach.sp, teams: x.tabelleNachher!.length,
+      ...(hinter.length ? { vorlaeufig: true, verfolgerMitWenigerSpielen: hinter } : {}) };
   };
   const sieger = d.e.spieleHome > d.e.spieleAway ? 'heim' : d.e.spieleAway > d.e.spieleHome ? 'gast' : 'unentschieden';
   return {
@@ -155,7 +170,11 @@ export function vorlageText(f: BegegnungFakten): { titel: string; inhalt: string
   }
   if (f.tabelle?.heim && f.tabelle.gast) {
     inhalt.push('## Tabelle');
-    inhalt.push(`${f.heim} steht danach auf Platz ${f.tabelle.heim.platzNachher}, ${f.gast} auf Platz ${f.tabelle.gast.platzNachher}.`);
+    const th = f.tabelle.heim, tg = f.tabelle.gast;
+    const verfolger = [...(th.verfolgerMitWenigerSpielen ?? []), ...(tg.verfolgerMitWenigerSpielen ?? [])]
+      .filter((z, i, a) => a.findIndex(y => y.team === z.team) === i);
+    inhalt.push(`${f.heim} steht danach ${th.vorlaeufig ? 'vorerst ' : ''}auf Platz ${th.platzNachher}, ${f.gast} ${tg.vorlaeufig ? 'vorerst ' : ''}auf Platz ${tg.platzNachher}.`
+      + (verfolger.length ? ` ${liste(verfolger.map(z => `${z.team} (${z.spiele} Spiele)`))} ${verfolger.length > 1 ? 'haben' : 'hat'} noch weniger Spiele und ${verfolger.length > 1 ? 'können' : 'kann'} noch vorbeiziehen.` : ''));
   }
   return { titel, inhalt };
 }

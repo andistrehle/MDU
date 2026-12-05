@@ -55,7 +55,7 @@ export async function faktenFuer(key: string): Promise<BegegnungFakten | null> {
     ort: venue27(team27(r.e.home)?.venueId)?.name ?? null, derby: b.derby, bestOf: b.liga === 'la' ? 5 : 3,
     tabelleVorher: liga ? berechneTabelle(liga.teams, ohne, name) : undefined,
     tabelleNachher: liga ? berechneTabelle(liga.teams, alle, name) : undefined,
-    hinspiel,
+    hinspiel, namen: name,
   });
 }
 
@@ -73,7 +73,7 @@ const SYSTEM = `Du schreibst für die Website der Münchner Dart Union (MDU, E-D
 
 Ton: freundlich, sachlich, lebendig wie eine Lokalsport-Redaktion — kein Marketing-Sprech, keine leeren Superlative. Deutsch.
 
-Wichtig: Verwende ausschließlich die Fakten aus dem JSON. Erfinde keine Spielszenen, Zitate, Gründe, Stimmungen, Zuschauer, Wurfdurchschnitte oder Zahlen, die dort nicht stehen. Namen exakt wie angegeben. Spiele werden nach Legs entschieden; „spiele“ = Heim:Gast nach gewonnenen Spielen (18 je Begegnung), Sieg 3 Tabellenpunkte, Remis 1. zwischenstaende = Stand nach jedem gespielten Spiel in Reihenfolge 1–18. Highlights: 180er/171er = Anzahl, highFinishes = Checkout-Werte, shortLegsDarts = Darts im Leg (weniger = besser). tabelle.platzVorher null = erstes Spiel in der Tabelle. hinspiel = Ergebnis des Hinspiels aus Sicht dieses Heimteams. derby = Teams aus demselben Lokal bzw. Verein.
+Wichtig: Verwende ausschließlich die Fakten aus dem JSON. Erfinde keine Spielszenen, Zitate, Gründe, Stimmungen, Zuschauer, Wurfdurchschnitte oder Zahlen, die dort nicht stehen. Namen exakt wie angegeben. Spiele werden nach Legs entschieden; „spiele“ = Heim:Gast nach gewonnenen Spielen (18 je Begegnung), Sieg 3 Tabellenpunkte, Remis 1. zwischenstaende = Stand nach jedem gespielten Spiel in Reihenfolge 1–18. Highlights: 180er/171er = Anzahl, highFinishes = Checkout-Werte, shortLegsDarts = Darts im Leg (weniger = besser). tabelle.platzVorher null = erstes Spiel in der Tabelle. tabelle.x.vorlaeufig = Teams dahinter haben weniger Spiele und könnten mit ihren Nachholspielen gleichziehen oder vorbeiziehen (tabelle.x.verfolgerMitWenigerSpielen): dann ist der Platz nur VORLÄUFIG — „vorerst“, „zumindest bis …“ schreiben und diese Teams mit ihrer Zahl an Spielen nennen; Tabellenführung oder Platz dann nie als sicher darstellen. Steht das Feld nicht da, ist der Platz nicht durch Nachholspiele bedroht. hinspiel = Ergebnis des Hinspiels aus Sicht dieses Heimteams. derby = Teams aus demselben Lokal bzw. Verein.
 
 Aufbau (ausführlich):
 - titel: knackige Überschrift zum Spiel.
@@ -82,7 +82,7 @@ Aufbau (ausführlich):
   „Spielverlauf“ — anhand der Zwischenstände: Start, Stand nach dem ersten Doppel (Hälfte), Wendepunkte, Serien, Führungswechsel, wann es entschieden war, das Schlussdoppel. 2–3 Absätze.
   „Spieler“ — die Stärksten beider Teams mit Einzelbilanz und Legs, ungeschlagene Spieler, Doppel. Beide Teams fair erwähnen. 1–2 Absätze.
   „Highlights“ — 180er, 171er, High Finishes, Short Legs mit Namen. Nur wenn es welche gibt.
-  „Tabelle“ — Platz danach (und Veränderung) beider Teams, ggf. Hinspiel-Vergleich. 1 Absatz.
+  „Tabelle“ — Platz danach (und Veränderung) beider Teams, bei vorlaeufig mit dem Hinweis auf die Teams mit weniger Spielen, ggf. Hinspiel-Vergleich. 1 Absatz.
 Fettdruck mit **…** sparsam erlaubt, sonst kein Markdown.`;
 
 async function mitClaude(f: BegegnungFakten): Promise<{ titel: string; inhalt: string[] } | null> {

@@ -48,6 +48,18 @@ describe('Einzelbericht: Fakten', () => {
       tabelleVorher: [z('g', 1, 1, 3), z('h', 2, 0, 0)], tabelleNachher: [z('h', 1, 1, 3), z('g', 2, 2, 3)] });
     expect(f.tabelle).toEqual({ heim: { platzVorher: null, platzNachher: 1, punkte: 3, spiele: 1, teams: 2 }, gast: { platzVorher: 1, platzNachher: 2, punkte: 3, spiele: 2, teams: 2 } });
   });
+  it('Tabelle: Platz nur vorläufig, wenn ein Team dahinter mit weniger Spielen gleichziehen kann (Fall DC Animals, 05.12.2026)', () => {
+    const z = (team: string, pos: number, sp: number, pts: number) => ({ pos, team, sp, s: 0, u: 0, n: 0, spieleFor: 0, spieleAgainst: 0, legsFor: 0, legsAgainst: 0, pts, abzug: 0, offen: 0 });
+    // h = 4 Spiele/12 Pkt an der Spitze; i (Illuminati) 3 Spiele/9 Pkt — mit dem Nachholspiel 12 → vorläufig.
+    // x: 2 Spiele/3 Pkt käme höchstens auf 9 → keine Gefahr. g (Gast) 4 Spiele, niemand dahinter mit weniger Spielen.
+    const nachher = [z('h', 1, 4, 12), z('i', 2, 3, 9), z('g', 3, 4, 5), z('x', 4, 2, 3)];
+    const f = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'A', datum: null, bestOf: 3, tabelleNachher: nachher, namen: id => id.toUpperCase() });
+    expect(f.tabelle?.heim).toMatchObject({ platzNachher: 1, vorlaeufig: true, verfolgerMitWenigerSpielen: [{ team: 'I', platz: 2, punkte: 9, spiele: 3 }] });
+    expect(f.tabelle?.gast).toMatchObject({ platzNachher: 3, vorlaeufig: true, verfolgerMitWenigerSpielen: [{ team: 'X', platz: 4, punkte: 3, spiele: 2 }] });
+    expect(vorlageText(f).inhalt.join(' ')).toContain('steht danach vorerst auf Platz 1');
+    const sicher = begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'A', datum: null, bestOf: 3, tabelleNachher: [z('h', 1, 4, 12), z('i', 2, 3, 6), z('g', 3, 4, 5)] });
+    expect(sicher.tabelle?.heim).not.toHaveProperty('vorlaeufig');
+  });
   it('Vorlage ohne Claude nennt Sieger und Highlights', () => {
     const t = vorlageText(begegnungFakten({ d, heim: 'Heim', gast: 'Gast', liga: 'B1 Liga', datum: null, bestOf: 3 }));
     expect(t.titel).toBe('Heim gewinnt 2:1 gegen Gast');
