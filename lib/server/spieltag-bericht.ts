@@ -96,8 +96,11 @@ export async function sammeln(fri: string, nachtragBis?: string): Promise<Fakten
   const f = nachtragBis ? { von: tagDanach(w.sun), bis: nachtragBis } : plan;
   const heute = heuteMuenchen();
   const { byKey } = await ladeErgebnisse27();
-  const { data: frueher } = await db.from('spieltag_berichte').select('wochenende, keys').neq('wochenende', nachtragBis ?? fri);
-  const schonDrin = new Set(((frueher ?? []) as { keys: string[] }[]).flatMap(r => r.keys));
+  const { data: frueher } = await db.from('spieltag_berichte').select('wochenende, keys, social, push_at').neq('wochenende', nachtragBis ?? fri);
+  // Nachgereichte Spielberichte eines VERÖFFENTLICHTEN Berichts sind dort ergänzt worden (Nachtrag) — sie kommen
+  // nicht noch einmal als „nachgereicht“ in den nächsten (Betreiber 06.12.2026, Desaster Mädels – Würmtal Bazis).
+  const schonDrin = new Set(((frueher ?? []) as { keys: string[]; social: { nachgereicht?: string[] } | null; push_at: string | null }[])
+    .flatMap(r => [...r.keys, ...(r.push_at ? r.social?.nachgereicht ?? [] : [])]));
 
   const eintraege: Eintrag[] = [], vorab: Eintrag[] = [], offen: Offen[] = [];
   for (const b of alleBegegnungen27()) {
