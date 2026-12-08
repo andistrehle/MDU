@@ -258,7 +258,12 @@ function Rangliste({ stand }: { stand: Stand }) {
 // ── Regeln & Preise ───────────────────────────────────────
 
 /** Sachpreise: trägt der Betreiber ein, sobald sie feststehen. Kein Geld (Betreiber, 25.11.2026). */
-export const WM_PREISE: string[] = [];
+// Betreiber 08.12.2026: kostenlos mitmachen, die besten 20 % der MDU-Gesamtwertung bekommen Amazon-Gutscheine, nach Platz
+// gestaffelt (Beträge folgen). Bewusst KEIN Einsatz — mit Einsatz und Ausschüttung wäre es eine Sportwette.
+export const WM_PREISE: string[] = [
+  'Amazon-Gutscheine für die besten 20 % der MDU-Gesamtwertung',
+  'Gestaffelt nach Platz – je weiter vorn, desto höher der Gutschein (Beträge geben wir noch bekannt)',
+];
 
 function Regeln() {
   const zeile = (a: string, b: string) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--th-line-4)' }}><span>{a}</span><strong>{b}</strong></div>;
