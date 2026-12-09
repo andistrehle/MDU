@@ -29,7 +29,8 @@ export async function POST(request: Request) {
   // Nebenbei (nach der Antwort): fehlende/veraltete Einzelberichte je Begegnung nachziehen (Migration 0076) —
   // holt Fehlgeschlagenes und die älteren Begegnungen nach, höchstens 4 je Stunde.
   after(async () => { try { await nachziehen(4); } catch (e) { console.error('Einzelberichte nachziehen fehlgeschlagen', e); } });
-  // WM-Tipp: Spielplan + Ergebnisse von Sport1 (Betreiber 09.12.2026), nur im WM-Zeitraum.
+  // WM-Tipp: Spielplan + Ergebnisse von Sport1 (Betreiber 09.12.2026), nur im WM-Zeitraum. Rückfall, falls der
+  // 5-Minuten-Lauf (/api/cron/wm-abgleich, Migration 0078) noch nicht eingerichtet ist.
   if (wmZeitraum()) after(async () => {
     try { const r = await wmAbgleich(); if (!r.ok) console.error('WM-Abgleich:', r.fehler); }
     catch (e) { console.error('WM-Abgleich fehlgeschlagen', e); }
