@@ -9,6 +9,7 @@ import { NextResponse, after } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { abholen } from '@/lib/server/postfach';
 import { nachziehen } from '@/lib/server/begegnung-bericht';
+import { wmAbgleich, wmZeitraum } from '@/lib/server/wm-sport1';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,11 @@ export async function POST(request: Request) {
   // Nebenbei (nach der Antwort): fehlende/veraltete Einzelberichte je Begegnung nachziehen (Migration 0076) —
   // holt Fehlgeschlagenes und die älteren Begegnungen nach, höchstens 4 je Stunde.
   after(async () => { try { await nachziehen(4); } catch (e) { console.error('Einzelberichte nachziehen fehlgeschlagen', e); } });
+  // WM-Tipp: Spielplan + Ergebnisse von Sport1 (Betreiber 09.12.2026), nur im WM-Zeitraum.
+  if (wmZeitraum()) after(async () => {
+    try { const r = await wmAbgleich(); if (!r.ok) console.error('WM-Abgleich:', r.fehler); }
+    catch (e) { console.error('WM-Abgleich fehlgeschlagen', e); }
+  });
   const r = await abholen();
   // Nur Zahlen und Zustand zurück — nie Inhalte.
   return NextResponse.json({ status: r.status, neu: r.neu }, { status: r.status === 'fehler' ? 500 : 200 });

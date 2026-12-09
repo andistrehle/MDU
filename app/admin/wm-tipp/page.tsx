@@ -68,6 +68,19 @@ export default function AdminWmTippPage() {
     if (error) setMsg(error.message); else void laden();
   }
 
+  const [abgl, setAbgl] = useState<{ ok: boolean; fehler?: string; neu: number; geaendert: number; ergebnisse: number; abweichungen: string[]; details: string[] } | null>(null);
+  async function abgleich() {
+    if (!supabase) return;
+    setBusy(true); setAbgl(null);
+    try {
+      const token = (await supabase.auth.getSession()).data.session?.access_token;
+      const r = await fetch('/api/admin/wm-abgleich', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      const d = await r.json().catch(() => null);
+      setAbgl(d && typeof d.ok === 'boolean' ? d : { ok: false, fehler: d?.error ?? `Fehler ${r.status}`, neu: 0, geaendert: 0, ergebnisse: 0, abweichungen: [], details: [] });
+      void laden();
+    } finally { setBusy(false); }
+  }
+
   async function auswertungSpeichern() {
     if (!supabase) return;
     setBusy(true);
@@ -86,7 +99,21 @@ export default function AdminWmTippPage() {
         {msg && <div role="status" style={{ ...karte, ...leise }}>{msg}</div>}
 
         <section style={karte}>
-          <h2 style={h2}>Spielplan einfügen</h2>
+          <h2 style={h2}>Abgleich mit Sport1</h2>
+          <p style={{ ...leise, margin: '0 0 8px' }}>Läuft während der WM stündlich von selbst: neue Paarungen kommen dazu, Ergebnisse zählen sofort, Namen und Anfangszeiten folgen Sport1 (Tippschluss = Beginn der Session). Ein schon eingetragenes Ergebnis wird nie überschrieben – weicht Sport1 ab, steht es hier.</p>
+          <button type="button" disabled={busy} onClick={abgleich} style={knopf}>Jetzt abgleichen</button>
+          {abgl && (
+            <div style={{ marginTop: 10, ...leise }}>
+              {!abgl.ok ? <span style={{ color: 'var(--th-loss)', fontWeight: 700 }}>Hat nicht geklappt: {abgl.fehler}</span>
+                : <><strong>{abgl.neu} neu · {abgl.geaendert} geändert · {abgl.ergebnisse} Ergebnisse</strong>{!abgl.neu && !abgl.geaendert ? ' – alles aktuell.' : ''}</>}
+              {!!abgl.abweichungen.length && <ul style={{ color: 'var(--th-loss)', margin: '6px 0 0', paddingLeft: 18 }}>{abgl.abweichungen.map(x => <li key={x}>{x}</li>)}</ul>}
+              {!!abgl.details.length && <details style={{ marginTop: 6 }}><summary>Einzelheiten ({abgl.details.length})</summary><ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{abgl.details.map((x, i) => <li key={i}>{x}</li>)}</ul></details>}
+            </div>
+          )}
+        </section>
+
+        <section style={karte}>
+          <h2 style={h2}>Spielplan von Hand einfügen</h2>
           <p style={leise}>Je Zeile: <code>Runde; Datum Uhrzeit; Spieler A; Spieler B</code> – optional dahinter die Sätze zum Sieg (sonst R1/R2 = 3, R3/AF = 4, VF 5, HF 6, Finale 7). Runden: {RUNDEN.map(r => r.key).join(', ')}. Trenner ; oder Tab (aus Excel kopieren geht).</p>
           <textarea value={text} onChange={e => setText(e.target.value)} rows={6} placeholder={'r1; 11.12.2026 20:00; Spieler A; Spieler B'} style={{ ...inp, fontFamily: 'var(--font-jetbrains-mono)', fontSize: 13 }} />
           {vorschau && (

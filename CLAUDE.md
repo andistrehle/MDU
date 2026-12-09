@@ -567,8 +567,12 @@ Neun-Darter 5, bester Deutscher 5; Gleichstand → mehr genaue, mehr Sieger, son
 Gesamt aus EINEM Tipp (`ausschnitt`). KEIN Geld (rechtlich heikel) — Sachpreise in `WM_PREISE` (components/mdu/wm-tipp.tsx). Tipps
 schreibt der Browser per RLS (nur eigene, nur bis Spielbeginn `wm_spiel_offen`, Vorab bis `wm_vorab_offen()` — WM-Start steht in
 SQL UND `WM_START`), Rangliste rechnet der Server (`lib/server/wm-tipp.ts`, `/api/wm-tipp`, nur mit Konto). Admin → Spielbetrieb →
-WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse, Bonusfragen auflösen. Automatischer Abgleich mit
-einer Quelle erst nach der Auslosung (Wikipedia war aus der Cloud-Session rate-limitiert). Freischalten: `WM_TIPP_LIVE` (bis dahin
+WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse, Bonusfragen auflösen.
+**Abgleich mit Sport1** (Betreiber 09.12.2026, Klick-Umfrage): `lib/wm-sport1.ts` (getestet) liest die Daten hinter sport1.de/daten/darts-sport/
+pdc-darts-wm/spielplan (POST an deren remote-data-Schnittstelle, ganze WM in einer Antwort), `lib/server/wm-sport1.ts` schreibt: neue Paarungen
+automatisch, Ergebnisse zählen sofort, ein eingetragenes Ergebnis wird NIE überschrieben (Abweichung nur gemeldet), Namen/Zeiten folgen Sport1
+(Heim/Gast der DB bleiben), Tippschluss = Beginn der Session. Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
+Vorab-Tipps aufbauend: VF aus allen, HF nur aus den eigenen VF, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
 nur Ligaleitung), dann Link in Navigation/Startseite + FAQ ergänzen.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
 bis 01.12.): Bock? → bei Ja Konto (Tipp je Antwort, `tippFuer`), Einsatz (10/15/ohne), Wertung (alle/Liga/Team). Wer die Website-Umfrage

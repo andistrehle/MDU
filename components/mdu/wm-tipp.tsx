@@ -182,16 +182,40 @@ function Vorab({ spiele, vorab, setVorab, ich }: { spiele: WmSpiel[]; vorab: WmV
   const feld = (wert: string, aendern: (x: string) => void, ph: string) => (
     <input list="wm-spieler" value={wert} disabled={!offen} onChange={e => aendern(e.target.value)} placeholder={ph} style={eingabe} />
   );
-  const setL = (k: 'vf' | 'hf' | 'finale', i: number, x: string) => setV(o => { const l = [...o[k]]; l[i] = x; return { ...o, [k]: l }; });
+  // Aufbauende Auswahl (Betreiber 09.12.2026, Klick-Umfrage): VF aus allen Spielern, HF nur aus den eigenen VF-Tipps,
+  // Finale aus den HF-Tipps, Weltmeister aus den Finalisten. Fällt jemand weiter vorn heraus, wird er dahinter geleert.
+  const aufraeumen = (o: WmVorab): WmVorab => {
+    const drin = (l: string[], erlaubt: string[]) => l.map(n => (n && erlaubt.includes(n) ? n : ''));
+    const hf = drin(o.hf, o.vf), finale = drin(o.finale, hf);
+    return { ...o, hf, finale, weltmeister: o.weltmeister && finale.includes(o.weltmeister) ? o.weltmeister : '' };
+  };
+  const setL = (k: 'vf' | 'hf' | 'finale', i: number, x: string) => setV(o => { const l = [...o[k]]; l[i] = x; return aufraeumen({ ...o, [k]: l }); });
+  const auswahl = (liste: string[], wert: string, optionen: string[], aendern: (x: string) => void, ph: string, leerText: string) => {
+    const frei = optionen.filter(n => n && (n === wert || !liste.includes(n)));
+    return (
+      <select value={wert} disabled={!offen || !frei.length} onChange={e => aendern(e.target.value)} style={eingabe} aria-label={ph}>
+        <option value="">{frei.length ? `${ph} wählen …` : leerText}</option>
+        {wert && !frei.includes(wert) && <option value={wert}>{wert}</option>}
+        {frei.map(n => <option key={n} value={n}>{n}</option>)}
+      </select>
+    );
+  };
+  const vfGewaehlt = v.vf.filter(Boolean), hfGewaehlt = v.hf.filter(Boolean), finaleGewaehlt = v.finale.filter(Boolean);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <datalist id="wm-spieler">{namen.map(n => <option key={n} value={n} />)}</datalist>
       <p style={{ ...leise, margin: 0 }}>{offen ? `Abgabe bis zum WM-Start am ${tagText(WM_START)} um ${zeitText(WM_START)} Uhr. Bis dahin kannst du alles ändern.` : 'Die WM läuft – die Vorab-Tipps sind gesperrt.'}</p>
-      <Block titel={`Viertelfinalisten · je ${PUNKTE.vf} Punkte`}>{v.vf.map((n, i) => <div key={i}>{feld(n, x => setL('vf', i, x), `Spieler ${i + 1}`)}</div>)}</Block>
-      <Block titel={`Halbfinalisten · je ${PUNKTE.hf} Punkte`}>{v.hf.map((n, i) => <div key={i}>{feld(n, x => setL('hf', i, x), `Spieler ${i + 1}`)}</div>)}</Block>
-      <Block titel={`Finalisten · je ${PUNKTE.finale} Punkte`}>{v.finale.map((n, i) => <div key={i}>{feld(n, x => setL('finale', i, x), `Spieler ${i + 1}`)}</div>)}</Block>
-      <Block titel={`Weltmeister · ${PUNKTE.weltmeister} Punkte`}>{feld(v.weltmeister ?? '', x => setV(o => ({ ...o, weltmeister: x })), 'Weltmeister')}</Block>
+      <Block titel={`Viertelfinalisten · je ${PUNKTE.vf} Punkte`}>{v.vf.map((n, i) => <div key={i}>{auswahl(v.vf, n, namen, x => setL('vf', i, x), `Viertelfinalist ${i + 1}`, 'Noch kein Spielplan')}</div>)}</Block>
+      <Block titel={`Halbfinalisten · je ${PUNKTE.hf} Punkte`}>
+        <p style={{ ...leise, margin: 0 }}>Aus deinen Viertelfinalisten.</p>
+        {v.hf.map((n, i) => <div key={i}>{auswahl(v.hf, n, vfGewaehlt, x => setL('hf', i, x), `Halbfinalist ${i + 1}`, 'Erst die Viertelfinalisten wählen')}</div>)}
+      </Block>
+      <Block titel={`Finalisten · je ${PUNKTE.finale} Punkte`}>
+        <p style={{ ...leise, margin: 0 }}>Aus deinen Halbfinalisten.</p>
+        {v.finale.map((n, i) => <div key={i}>{auswahl(v.finale, n, hfGewaehlt, x => setL('finale', i, x), `Finalist ${i + 1}`, 'Erst die Halbfinalisten wählen')}</div>)}
+      </Block>
+      <Block titel={`Weltmeister · ${PUNKTE.weltmeister} Punkte`}>{auswahl([], v.weltmeister ?? '', finaleGewaehlt, x => setV(o => ({ ...o, weltmeister: x })), 'Weltmeister', 'Erst die Finalisten wählen')}</Block>
       <Block titel={`Bonusfragen`}>
         <label style={leise}>Wie viele 180er fallen im ganzen Turnier? <span style={{ color: 'var(--th-text-faint)' }}>(am nächsten dran {PUNKTE.n180[0]}, Platz 2 und 3 je {PUNKTE.n180[1]})</span>
           <input type="number" min={0} inputMode="numeric" value={v.n180 ?? ''} disabled={!offen} onChange={e => setV(o => ({ ...o, n180: e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0) }))} style={{ ...eingabe, marginTop: 6 }} />
