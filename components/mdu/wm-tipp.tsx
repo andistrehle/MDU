@@ -282,13 +282,14 @@ function Rangliste({ stand }: { stand: Stand }) {
 
 // ── Regeln & Preise ───────────────────────────────────────
 
-/** Sachpreise: trägt der Betreiber ein, sobald sie feststehen. Kein Geld (Betreiber, 25.11.2026). */
-// Betreiber 08.12.2026: kostenlos mitmachen, die besten 20 % der MDU-Gesamtwertung bekommen Amazon-Gutscheine, nach Platz
-// gestaffelt (Beträge folgen). Bewusst KEIN Einsatz — mit Einsatz und Ausschüttung wäre es eine Sportwette.
+/** Preise (Betreiber 09.12.2026, Klick-Umfrage): KEIN Einsatz, KEINE Sachpreise — die MDU hat kein Geld dafür, und mit Einsatz
+ *  und Ausschüttung wäre es eine Sportwette. Es geht nur um die Ehre. Ob die Krone MDU-weit oder je Liga vergeben wird, entscheidet
+ *  der Betreiber nach der Zahl der Anmeldungen (die Seite rechnet ohnehin alle drei Wertungen). */
 export const WM_PREISE: string[] = [
-  'Amazon-Gutscheine für die besten 20 % der MDU-Gesamtwertung',
-  'Gestaffelt nach Platz – je weiter vorn, desto höher der Gutschein (Beträge geben wir noch bekannt)',
-];
+  'Den Titel „WM-Tippkönig 2027“ – je nach Teilnehmerzahl über die ganze MDU oder je Liga',
+  'Einen Ehrenplatz in den News',
+  'In eurem Team spielt ihr eure eigene Wertung aus – mit einem Tipp zählt ihr überall mit',
+]
 
 function Regeln() {
   const zeile = (a: string, b: string) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--th-line-4)' }}><span>{a}</span><strong>{b}</strong></div>;
@@ -313,7 +314,7 @@ function Regeln() {
       </div>
       <div style={karte}>
         <div style={{ fontWeight: 800, marginBottom: 6, color: 'var(--th-text-strong)' }}>Wertungen und Preise</div>
-        <p style={{ margin: 0 }}>Gewertet wird in deinem Team, in deiner Liga und über die ganze MDU – mit einem Tipp für alle drei. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger. Mitmachen ist kostenlos{WM_PREISE.length ? '; zu gewinnen gibt es:' : ', die Preise geben wir noch bekannt.'}</p>
+        <p style={{ margin: 0 }}>Gewertet wird in deinem Team, in deiner Liga und über die ganze MDU – mit einem Tipp für alle drei. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger. Mitmachen ist kostenlos{WM_PREISE.length ? ', es geht um die Ehre:' : '.'}</p>
         {WM_PREISE.length > 0 && <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{WM_PREISE.map(p => <li key={p}>{p}</li>)}</ul>}
       </div>
       <p style={{ ...leise, margin: 0 }}>Die Runden: {RUNDEN.map(r => r.name).join(' · ')}.</p>

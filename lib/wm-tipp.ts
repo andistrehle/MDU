@@ -7,7 +7,7 @@
 //  · Vorab bis zum ersten Spiel: je richtiger Viertelfinalist 3, Halbfinalist 5, Finalist 8, Weltmeister 15.
 //  · Bonusfragen: Anzahl 180er im Turnier (nächster dran 10, Platz 2 und 3 je 5), Neun-Darter ja/nein 5,
 //    bester Deutscher 5.
-//  · Wertungen: Gesamt-MDU, je Liga, je Mannschaft — nur mit MDU-Konto. KEIN Geld: Sachpreise.
+//  · Wertungen: Gesamt-MDU, je Liga, je Mannschaft — nur mit MDU-Konto. KEIN Geld, keine Sachpreise: nur Ehre (Betreiber 09.12.2026).
 // Diese Datei rechnet nur; Laden/Speichern in lib/server/wm-tipp.ts bzw. im Browser (RLS).
 // ============================================================
 
