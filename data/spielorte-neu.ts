@@ -39,5 +39,20 @@ export const NEUE_SPIELORTE: Venue[] = [
       "0152 196 34 904"
     ],
     "boards": 2
+  },
+  {
+    "id": "machete-2",
+    "name": "MACHETE 2",
+    "street": "BRUDERMÜHLSTR: 16",
+    "zip": "81371",
+    "city": "München",
+    "weekdays": [
+      1
+    ],
+    "time": "19:30",
+    "phones": [
+      "01523 801 0210"
+    ],
+    "boards": 2
   }
 ];
