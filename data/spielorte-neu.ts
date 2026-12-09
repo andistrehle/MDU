@@ -24,4 +24,20 @@
 
 import type { Venue } from './types';
 
-export const NEUE_SPIELORTE: Venue[] = [];
+export const NEUE_SPIELORTE: Venue[] = [
+  {
+    "id": "bar-suavis",
+    "name": "BAR SUAVIS",
+    "street": "PFEUFERSTR. 14",
+    "zip": "81373",
+    "city": "München",
+    "weekdays": [
+      2
+    ],
+    "time": "20:00",
+    "phones": [
+      "0152 196 34 904"
+    ],
+    "boards": 2
+  }
+];
