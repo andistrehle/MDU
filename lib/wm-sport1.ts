@@ -9,8 +9,10 @@
 //  · Neue Paarungen kommen automatisch dazu.
 //  · Namen und Zeiten folgen Sport1 (die Vorab-Tipps vergleichen Namen — es darf nur EINE Schreibweise geben).
 //    Heim/Gast bleiben, wie sie in der DB stehen (sonst drehten sich die Tipps um).
-//  · Tippschluss = Beginn der SESSION (erstes Spiel desselben Nachmittags bzw. Abends), nicht des einzelnen
-//    Spiels: die Zeiten der späteren Spiele sind nur geschätzt, die Spiele beginnen oft früher.
+//  · Tippschluss = Anpfiff des einzelnen Spiels (Betreiber 09.12.2026). Weil die Zeiten der späteren Spiele einer
+//    Session nur geschätzt sind und oft früher losgeht, schließt der Abgleich ein Spiel SOFORT, sobald Sport1 es als
+//    laufend (oder fertig) meldet — Beginn = jetzt. Ein Beginn, der schon vorbei ist, wird nie mehr nach hinten
+//    verschoben (sonst ginge ein laufendes Spiel wieder auf).
 // ============================================================
 
 import { ZIEL_JE_RUNDE, type Runde, type WmSpiel } from './wm-tipp';
@@ -28,7 +30,7 @@ const RUNDE: Record<string, Runde> = {
   ROUND_OF_128: 'r1', ROUND_OF_64: 'r2', ROUND_OF_32: 'r3', ROUND_OF_16: 'r4', QUARTER_FINALS: 'vf', SEMI_FINALS: 'hf', FINAL: 'f',
 };
 
-export interface Sport1Spiel { id: string; runde: Runde; start: string | null; a: string; b: string; setsA: number | null; setsB: number | null; fertig: boolean }
+export interface Sport1Spiel { id: string; runde: Runde; start: string | null; a: string; b: string; setsA: number | null; setsB: number | null; fertig: boolean; laeuft?: boolean }
 
 /** „de Zwaan, Jeffrey“ → „Jeffrey de Zwaan“. Platzhalter (leer, TBD) → ''. */
 export function nameAusSport1(roh: string | null | undefined): string {
@@ -39,7 +41,7 @@ export function nameAusSport1(roh: string | null | undefined): string {
 }
 
 type Roh = {
-  id?: string; scheduledStartTime?: string | null; roundType?: string | null; period?: string | null;
+  id?: string; scheduledStartTime?: string | null; roundType?: string | null; period?: string | null; isLive?: boolean | null;
   homeScore?: number | null; awayScore?: number | null; homeTeam?: { name?: string } | null; awayTeam?: { name?: string } | null;
 };
 
@@ -58,6 +60,7 @@ export function sport1Lesen(antwort: unknown): Sport1Spiel[] {
       id: m.id, runde, start: m.scheduledStartTime ?? null,
       a: nameAusSport1(m.homeTeam?.name), b: nameAusSport1(m.awayTeam?.name),
       setsA: fertig ? m.homeScore! : null, setsB: fertig ? m.awayScore! : null, fertig,
+      laeuft: !fertig && (m.isLive === true || (!!m.period && !['PRE_MATCH', 'NOT_STARTED', 'FULL_TIME'].includes(m.period))),
     });
   }
   return out;
@@ -67,25 +70,6 @@ const norm = (n: string) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** Nachname = letztes Wort (reicht zum Zuordnen; „Rob Owen“ ↔ „Robert Owen“). */
 const nachname = (n: string) => norm(n.trim().split(/\s+/).pop() ?? '');
 const gleich = (x: string, y: string) => !!x && !!y && (norm(x) === norm(y) || nachname(x) === nachname(y));
-
-/** Berliner Datum + Session (Nachmittag < 17 Uhr ≤ Abend) eines Zeitpunkts. */
-function session(iso: string): string {
-  const f = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
-  const t = Object.fromEntries(f.formatToParts(new Date(iso)).map(p => [p.type, p.value]));
-  return `${t.year}-${t.month}-${t.day}|${Number(t.hour) < 17 ? 'n' : 'a'}`;
-}
-
-/** Tippschluss je Sport1-Spiel: erstes Spiel derselben Session (gleiche Runde). */
-export function tippschluss(spiele: Sport1Spiel[]): Map<string, string | null> {
-  const erstes = new Map<string, string>();
-  for (const s of spiele) {
-    if (!s.start) continue;
-    const k = session(s.start);
-    const alt = erstes.get(k);
-    if (!alt || new Date(s.start) < new Date(alt)) erstes.set(k, s.start);
-  }
-  return new Map(spiele.map(s => [s.id, s.start ? erstes.get(session(s.start)) ?? s.start : null]));
-}
 
 export interface Aenderung { id: string; felder: Partial<Pick<WmSpiel, 'beginn' | 'spieler_a' | 'spieler_b' | 'sets_a' | 'sets_b'>>; text: string[] }
 export interface Abgleich {
@@ -98,8 +82,9 @@ export interface Abgleich {
 const zeitGleich = (x: string | null, y: string | null) => (x && y ? new Date(x).getTime() === new Date(y).getTime() : x === y);
 
 /** Vergleicht die DB mit Sport1. Paarungen ohne beide Spieler werden übersprungen. */
-export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[]): Abgleich {
-  const schluss = tippschluss(quelle);
+export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Date()): Abgleich {
+  const jetztIso = jetzt.toISOString();
+  const vorbei = (iso: string | null) => !!iso && new Date(iso).getTime() <= jetzt.getTime();
   const aendern: Aenderung[] = [], neu: Abgleich['neu'] = [], abweichungen: string[] = [];
   let ergebnisse = 0;
   const vergeben = new Set<string>();
@@ -109,7 +94,8 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[]): Abgleich {
   const sortiert = [...quelle].sort((x, y) => (x.start ?? '').localeCompare(y.start ?? ''));
   for (const q of sortiert) {
     if (!q.a || !q.b) continue;
-    const beginn = schluss.get(q.id) ?? null;
+    // Anpfiff dieses Spiels; meldet Sport1 es schon als laufend/fertig, ist jetzt Schluss.
+    const beginn = (q.laeuft || q.fertig) && (!q.start || !vorbei(q.start)) ? jetztIso : q.start;
     const treffer = db.find(s => !vergeben.has(s.id) && s.runde === q.runde
       && ((gleich(s.spieler_a, q.a) && gleich(s.spieler_b, q.b)) || (gleich(s.spieler_a, q.b) && gleich(s.spieler_b, q.a))));
     if (!treffer) {
@@ -124,7 +110,8 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[]): Abgleich {
     const felder: Aenderung['felder'] = {}, text: string[] = [];
     if (treffer.spieler_a !== a) { felder.spieler_a = a; text.push(`${treffer.spieler_a} → ${a}`); }
     if (treffer.spieler_b !== b) { felder.spieler_b = b; text.push(`${treffer.spieler_b} → ${b}`); }
-    if (beginn && !zeitGleich(treffer.beginn, beginn)) { felder.beginn = beginn; text.push('Termin'); }
+    // Ein schon vorbeigegangener Beginn bleibt (nie wieder aufmachen); sonst folgt er Sport1.
+    if (beginn && !vorbei(treffer.beginn) && !zeitGleich(treffer.beginn, beginn)) { felder.beginn = beginn; text.push((q.laeuft || q.fertig) && beginn === jetztIso ? 'läuft schon – Tipps zu' : 'Termin'); }
     if (q.fertig) {
       if (treffer.sets_a == null || treffer.sets_b == null) { felder.sets_a = sa; felder.sets_b = sb; text.push(`Ergebnis ${sa}:${sb}`); ergebnisse++; }
       else if (treffer.sets_a !== sa || treffer.sets_b !== sb) abweichungen.push(`${a} – ${b}: eingetragen ${treffer.sets_a}:${treffer.sets_b}, Sport1 ${sa}:${sb}`);

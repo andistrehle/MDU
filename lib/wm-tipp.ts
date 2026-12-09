@@ -14,6 +14,7 @@
 /** Not-Aus / Freischalter: solange false, sieht nur die Ligaleitung die Seite (Betreiber: „erst sauber vorbereiten“). */
 export const WM_TIPP_LIVE = false;
 
+/** Rückfall für den Vorab-Schluss, solange kein Spiel mit Beginn eingetragen ist. Sonst gilt das erste Spiel (`vorabSchluss`). */
 export const WM_START = '2026-12-11T19:30:00+01:00';
 export const WM_NAME = 'Darts-WM 2027';
 
@@ -194,4 +195,9 @@ function berlinIso(j: number, mo: number, t: number, h: number, mi: number): str
 
 /** Tipp noch änderbar? Bis zum Beginn des Spiels (ohne Beginn: offen). */
 export const tippOffen = (s: Pick<WmSpiel, 'beginn'>, jetzt: Date) => !s.beginn || new Date(s.beginn).getTime() > jetzt.getTime();
-export const vorabOffen = (jetzt: Date) => new Date(WM_START).getTime() > jetzt.getTime();
+/** Vorab-Tipps schließen mit dem Anpfiff des ERSTEN Spiels (Betreiber 09.12.2026; SQL wm_vorab_offen() rechnet genauso). */
+export function vorabSchluss(spiele: Pick<WmSpiel, 'beginn'>[]): string {
+  const zeiten = spiele.map(s => s.beginn).filter((b): b is string => !!b).map(b => new Date(b).getTime());
+  return zeiten.length ? new Date(Math.min(...zeiten)).toISOString() : WM_START;
+}
+export const vorabOffen = (jetzt: Date, spiele: Pick<WmSpiel, 'beginn'>[] = []) => new Date(vorabSchluss(spiele)).getTime() > jetzt.getTime();

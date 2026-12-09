@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, type WmSpiel, type WmVorab } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, type WmSpiel, type WmVorab } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -97,5 +97,17 @@ describe('Spielplan einfügen', () => {
     const { fehler } = spielplanLesen('xx; 11.12.2026; A; B\nr1; 11/12/2026; A; B\nr1; 11.12.2026; A');
     expect(fehler).toHaveLength(3);
     expect(fehler[0]).toMatch(/^Zeile 1/);
+  });
+});
+
+describe('Vorab-Schluss = Anpfiff des ersten Spiels', () => {
+  const sp = (beginn: string | null) => ({ beginn });
+  it('nimmt das früheste Spiel', () => {
+    expect(vorabSchluss([sp('2026-12-12T13:00:00Z'), sp(null), sp('2026-12-11T19:15:00Z')])).toBe('2026-12-11T19:15:00.000Z');
+    expect(vorabOffen(new Date('2026-12-11T19:14:59Z'), [sp('2026-12-11T19:15:00Z')])).toBe(true);
+    expect(vorabOffen(new Date('2026-12-11T19:15:00Z'), [sp('2026-12-11T19:15:00Z')])).toBe(false);
+  });
+  it('ohne Spielplan gilt WM_START', () => {
+    expect(vorabSchluss([sp(null)])).toBe(WM_START);
   });
 });

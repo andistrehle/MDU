@@ -30,7 +30,7 @@ export async function wmAbgleich(): Promise<WmAbgleichErgebnis> {
   const { data, error } = await db.from('wm_spiele').select('id, runde, nr, beginn, spieler_a, spieler_b, ziel, sets_a, sets_b');
   if (error) return { ok: false, fehler: error.message, ...leer };
   const vorher = (data ?? []) as WmSpiel[];
-  const plan = abgleichen(vorher, quelle);
+  const plan = abgleichen(vorher, quelle, new Date());
   const jetzt = new Date().toISOString();
   const details: string[] = [];
   let geaendert = 0;

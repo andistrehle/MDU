@@ -13,7 +13,7 @@ import { canManageLeague } from '@/lib/auth/roles';
 import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
-  WM_TIPP_LIVE, WM_START, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, ausschnitt, punkteVorab,
+  WM_TIPP_LIVE, WM_START, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, ausschnitt, punkteVorab,
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung,
 } from '@/lib/wm-tipp';
 
@@ -158,7 +158,8 @@ function Spiele({ spiele, tipps, setTipps, ich }: { spiele: WmSpiel[]; tipps: Ma
 
 function Vorab({ spiele, vorab, setVorab, ich }: { spiele: WmSpiel[]; vorab: WmVorab | null; setVorab: (v: WmVorab) => void; ich: string }) {
   const [jetzt] = useState(() => new Date());
-  const offen = vorabOffen(jetzt);
+  const offen = vorabOffen(jetzt, spiele);
+  const schluss = vorabSchluss(spiele);
   const leer: WmVorab = { user_id: ich, vf: Array(8).fill(''), hf: Array(4).fill(''), finale: ['', ''], weltmeister: '', n180: null, neun_darter: null, bester_deutscher: '' };
   const [v, setV] = useState<WmVorab>(() => vorab ? { ...leer, ...vorab, vf: fuellen(vorab.vf, 8), hf: fuellen(vorab.hf, 4), finale: fuellen(vorab.finale, 2) } : leer);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -205,7 +206,7 @@ function Vorab({ spiele, vorab, setVorab, ich }: { spiele: WmSpiel[]; vorab: WmV
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <datalist id="wm-spieler">{namen.map(n => <option key={n} value={n} />)}</datalist>
-      <p style={{ ...leise, margin: 0 }}>{offen ? `Abgabe bis zum WM-Start am ${tagText(WM_START)} um ${zeitText(WM_START)} Uhr. Bis dahin kannst du alles ändern.` : 'Die WM läuft – die Vorab-Tipps sind gesperrt.'}</p>
+      <p style={{ ...leise, margin: 0 }}>{offen ? `Abgabe bis zum Anpfiff des ersten Spiels am ${tagText(schluss)} um ${zeitText(schluss)} Uhr. Bis dahin kannst du alles ändern.` : 'Die WM läuft – die Vorab-Tipps sind gesperrt.'}</p>
       <Block titel={`Viertelfinalisten · je ${PUNKTE.vf} Punkte`}>{v.vf.map((n, i) => <div key={i}>{auswahl(v.vf, n, namen, x => setL('vf', i, x), `Viertelfinalist ${i + 1}`, 'Noch kein Spielplan')}</div>)}</Block>
       <Block titel={`Halbfinalisten · je ${PUNKTE.hf} Punkte`}>
         <p style={{ ...leise, margin: 0 }}>Aus deinen Viertelfinalisten.</p>

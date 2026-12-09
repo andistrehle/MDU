@@ -100,7 +100,7 @@ export default function AdminWmTippPage() {
 
         <section style={karte}>
           <h2 style={h2}>Abgleich mit Sport1</h2>
-          <p style={{ ...leise, margin: '0 0 8px' }}>Läuft während der WM stündlich von selbst: neue Paarungen kommen dazu, Ergebnisse zählen sofort, Namen und Anfangszeiten folgen Sport1 (Tippschluss = Beginn der Session). Ein schon eingetragenes Ergebnis wird nie überschrieben – weicht Sport1 ab, steht es hier.</p>
+          <p style={{ ...leise, margin: '0 0 8px' }}>Läuft während der WM alle 5 Minuten von selbst: neue Paarungen kommen dazu, Ergebnisse zählen sofort, Namen und Anfangszeiten folgen Sport1 (Tippschluss = Anpfiff des Spiels; meldet Sport1 ein Spiel schon als laufend, ist sofort zu). Ein schon eingetragenes Ergebnis wird nie überschrieben – weicht Sport1 ab, steht es hier.</p>
           <button type="button" disabled={busy} onClick={abgleich} style={knopf}>Jetzt abgleichen</button>
           {abgl && (
             <div style={{ marginTop: 10, ...leise }}>

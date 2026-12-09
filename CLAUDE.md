@@ -571,7 +571,7 @@ WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse,
 **Abgleich mit Sport1** (Betreiber 09.12.2026, Klick-Umfrage): `lib/wm-sport1.ts` (getestet) liest die Daten hinter sport1.de/daten/darts-sport/
 pdc-darts-wm/spielplan (POST an deren remote-data-Schnittstelle, ganze WM in einer Antwort), `lib/server/wm-sport1.ts` schreibt: neue Paarungen
 automatisch, Ergebnisse zählen sofort, ein eingetragenes Ergebnis wird NIE überschrieben (Abweichung nur gemeldet), Namen/Zeiten folgen Sport1
-(Heim/Gast der DB bleiben), Tippschluss = Beginn der Session. Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
+(Heim/Gast der DB bleiben), Tippschluss = Anpfiff des Spiels (läuft es laut Sport1 schon, sofort zu; ein vorbeigegangener Beginn geht nie wieder auf), Vorab bis zum Anpfiff des ersten Spiels (`vorabSchluss`, SQL `wm_vorab_offen()` Migration 0079). Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
 Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: VF aus allen, HF nur aus den eigenen VF, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
 nur Ligaleitung), dann Link in Navigation/Startseite + FAQ ergänzen.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
