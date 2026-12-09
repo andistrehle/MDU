@@ -201,3 +201,76 @@ export function vorabSchluss(spiele: Pick<WmSpiel, 'beginn'>[]): string {
   return zeiten.length ? new Date(Math.min(...zeiten)).toISOString() : WM_START;
 }
 export const vorabOffen = (jetzt: Date, spiele: Pick<WmSpiel, 'beginn'>[] = []) => new Date(vorabSchluss(spiele)).getTime() > jetzt.getTime();
+
+// ── Spieltage, Tippübersicht, Tagessieger, Erinnerung (Betreiber 09.12.2026, Klick-Umfrage „wie Kicktipp“) ──
+// Spieltag = jeder WM-Tag (Berliner Datum). Spiele ohne Beginn bilden am Ende einen eigenen „Termin offen“-Tag.
+
+/** Berliner Kalendertag als JJJJ-MM-TT. */
+export const berlinTag = (iso: string | Date) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+
+export interface WmSpieltag { nr: number; datum: string | null; spiele: WmSpiel[] }
+
+export function spieltage(spiele: WmSpiel[]): WmSpieltag[] {
+  const map = new Map<string | null, WmSpiel[]>();
+  for (const s of spiele) { const k = s.beginn ? berlinTag(s.beginn) : null; (map.get(k) ?? map.set(k, []).get(k)!).push(s); }
+  const keys = [...map.keys()].sort((a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)));
+  const zeit = (s: WmSpiel) => (s.beginn ? new Date(s.beginn).getTime() : Infinity);
+  return keys.map((k, i) => ({ nr: i + 1, datum: k, spiele: [...map.get(k)!].sort((a, b) => zeit(a) - zeit(b) || a.nr - b.nr) }));
+}
+
+/** Welcher Spieltag steht beim Öffnen vorn? Heute bzw. der nächste WM-Tag (bis Mitternacht bleibt der heutige vorn), danach der letzte. */
+export function aktuellerSpieltag(tage: WmSpieltag[], jetzt: Date): number {
+  const heute = berlinTag(jetzt);
+  const i = tage.findIndex(t => t.datum === null || t.datum >= heute);
+  return i >= 0 ? i : Math.max(0, tage.length - 1);
+}
+
+/** Vorab-Tipps komplett? (8 VF, 4 HF, 2 Finalisten, Weltmeister, alle drei Bonusfragen) */
+export function vorabVollstaendig(v: WmVorab | null): boolean {
+  if (!v) return false;
+  const voll = (l: string[], n: number) => l.filter(x => x && x.trim()).length >= n;
+  return voll(v.vf, 8) && voll(v.hf, 4) && voll(v.finale, 2) && !!v.weltmeister?.trim() && v.n180 != null && v.neun_darter != null && !!v.bester_deutscher?.trim();
+}
+
+/** Spieltagswertung („Tagessieger“): nur Spielpunkte der Spiele dieses Tages; alle, die an dem Tag etwas getippt haben.
+ *  Gleiche Reihenfolge-Regeln wie die Gesamtwertung. `zeilen` liefert Name/Team/Liga. */
+export function spieltagZeilen(zeilen: WmZeile[], spieleDesTages: WmSpiel[], tipps: WmTipp[]): WmZeile[] {
+  const ids = new Map(spieleDesTages.map(s => [s.id, s]));
+  const je = new Map<string, { p: number; g: number; s: number }>();
+  for (const t of tipps) {
+    const s = ids.get(t.spiel_id);
+    if (!s) continue;
+    const x = je.get(t.user_id) ?? { p: 0, g: 0, s: 0 };
+    const p = punkteSpiel(t, s);
+    x.p += p; if (p === PUNKTE.genau) x.g++; if (p > 0) x.s++;
+    je.set(t.user_id, x);
+  }
+  const out = zeilen.filter(z => je.has(z.user_id)).map(z => {
+    const x = je.get(z.user_id)!;
+    return { ...z, spiele: x.p, genau: x.g, sieger: x.s, vorab: 0, bonus: 0, punkte: x.p, platz: 0 };
+  });
+  out.sort((a, b) => b.punkte - a.punkte || b.genau - a.genau || b.sieger - a.sieger || a.name.localeCompare(b.name, 'de'));
+  return ausschnitt(out, () => true);
+}
+
+/** Erinnerung „Tipps fehlen“: fällig, wenn das ERSTE Spiel eines Tages in höchstens `vorlaufMin` Minuten beginnt
+ *  (und noch nicht begonnen hat). Liefert den Tag (JJJJ-MM-TT) und seine noch offenen Spiele, sonst null. */
+export function erinnerungFaellig(spiele: WmSpiel[], jetzt: Date, vorlaufMin = 60): { datum: string; spiele: WmSpiel[] } | null {
+  for (const t of spieltage(spiele)) {
+    if (!t.datum) continue;
+    const erstes = new Date(t.spiele[0].beginn!).getTime();
+    const bis = erstes - jetzt.getTime();
+    if (bis > 0 && bis <= vorlaufMin * 60_000) return { datum: t.datum, spiele: t.spiele.filter(s => tippOffen(s, jetzt)) };
+  }
+  return null;
+}
+
+/** Wer hat für diese Spiele noch nicht alles getippt? → Map Konto → Zahl fehlender Tipps. */
+export function fehlendeTipps(nutzer: string[], spiele: WmSpiel[], tipps: Pick<WmTipp, 'user_id' | 'spiel_id'>[]): Map<string, number> {
+  const ids = new Set(spiele.map(s => s.id));
+  const hat = new Map<string, number>();
+  for (const t of tipps) if (ids.has(t.spiel_id)) hat.set(t.user_id, (hat.get(t.user_id) ?? 0) + 1);
+  const out = new Map<string, number>();
+  for (const u of nutzer) { const f = ids.size - (hat.get(u) ?? 0); if (f > 0) out.set(u, f); }
+  return out;
+}

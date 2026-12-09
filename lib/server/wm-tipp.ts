@@ -3,20 +3,25 @@
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
-import { rangliste, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { alleZeilen } from '@/lib/supabase/alle-zeilen';
+import { rangliste, tippOffen, erinnerungFaellig, fehlendeTipps, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
-export interface WmStand { spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number }
+/** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
+ *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
+export interface WmStand { spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: [string, string, number, number][] }
 
 export async function ladeWmStand(): Promise<WmStand | null> {
   const db = supabaseAdmin;
   if (!db) return null;
   const [sp, ti, vo, au] = await Promise.all([
     db.from('wm_spiele').select('id, runde, nr, beginn, spieler_a, spieler_b, ziel, sets_a, sets_b').order('beginn', { ascending: true, nullsFirst: false }).order('nr'),
-    db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b'),
-    db.from('wm_vorab').select('user_id, vf, hf, finale, weltmeister, n180, neun_darter, bester_deutscher'),
+    alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis)),
+    alleZeilen<WmVorab>((von, bis) => db.from('wm_vorab').select('user_id, vf, hf, finale, weltmeister, n180, neun_darter, bester_deutscher').order('user_id').range(von, bis)),
     db.from('wm_auswertung').select('n180, neun_darter, bester_deutscher').eq('id', 1).maybeSingle(),
   ]);
   if (sp.error) throw new Error(sp.error.message);
+  if (ti.error) throw new Error(ti.error.message);
+  if (vo.error) throw new Error(vo.error.message);
   const spiele = (sp.data ?? []) as WmSpiel[];
   const tipps = (ti.data ?? []) as WmTipp[];
   const vorab = (vo.data ?? []) as WmVorab[];
@@ -33,5 +38,44 @@ export async function ladeWmStand(): Promise<WmStand | null> {
     const teamId = p?.team_id ?? null;
     return { user_id: id, name: p?.display_name?.trim() || 'Ohne Namen', teamId, liga: teamId ? team27(teamId)?.league ?? null : null };
   });
-  return { spiele, auswertung, zeilen: rangliste(teilnehmer, spiele, tipps, vorab, auswertung), teilnehmer: teilnehmer.length };
+  const jetzt = new Date();
+  const begonnen = new Set(spiele.filter(s => !tippOffen(s, jetzt)).map(s => s.id));
+  const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
+  return { spiele, auswertung, zeilen: rangliste(teilnehmer, spiele, tipps, vorab, auswertung), teilnehmer: teilnehmer.length, sichtbar };
+}
+
+/**
+ * Erinnerung „Tipps fehlen“ (Betreiber 09.12.2026, Klick-Umfrage): eine Stunde vor dem ersten Spiel eines WM-Tages bekommt
+ * jeder Mitspieler (wer schon etwas getippt hat), dem für diesen Tag noch Tipps fehlen, EINE Glocke (+ Push über den Trigger
+ * aus 0056). Einmal je Tag und Konto: gemerkt über die Glocke selbst (type 'wm_tipp', Link mit dem Tag). Läuft im
+ * 5-Minuten-Abgleich; solange WM_TIPP_LIVE aus ist, passiert nichts.
+ */
+export async function wmErinnerung(jetzt = new Date()): Promise<{ gesendet: number; datum?: string }> {
+  const db = supabaseAdmin;
+  if (!WM_TIPP_LIVE || !db) return { gesendet: 0 };
+  const { data: sp, error } = await db.from('wm_spiele').select('id, runde, nr, beginn, spieler_a, spieler_b, ziel, sets_a, sets_b');
+  if (error) throw new Error(error.message);
+  const f = erinnerungFaellig((sp ?? []) as WmSpiel[], jetzt);
+  if (!f || !f.spiele.length) return { gesendet: 0 };
+  const link = `/wm-tipp?tag=${f.datum}`;
+
+  const [ti, vo, schon] = await Promise.all([
+    alleZeilen<{ user_id: string; spiel_id: string }>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id').order('user_id').order('spiel_id').range(von, bis)),
+    alleZeilen<{ user_id: string }>((von, bis) => db.from('wm_vorab').select('user_id').order('user_id').range(von, bis)),
+    alleZeilen<{ id: string; recipient_user_id: string }>((von, bis) => db.from('notifications').select('id, recipient_user_id').eq('type', 'wm_tipp').eq('action_url', link).order('id').range(von, bis)),
+  ]);
+  if (ti.error || vo.error || schon.error) throw new Error((ti.error ?? vo.error ?? schon.error)!.message);
+  const gemeldet = new Set(schon.data.map(x => x.recipient_user_id));
+  const mitspieler = [...new Set([...ti.data.map(t => t.user_id), ...vo.data.map(v => v.user_id)])].filter(u => !gemeldet.has(u));
+  const fehlt = fehlendeTipps(mitspieler, f.spiele, ti.data);
+  const erstes = new Date(f.spiele[0].beginn!).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+  const zeilen = [...fehlt].map(([id, n]) => {
+    const text = `Dir fehlen für heute noch ${n} Tipp${n === 1 ? '' : 's'} – das erste Spiel beginnt um ${erstes} Uhr.`;
+    return { recipient_user_id: id, type: 'wm_tipp', title: 'WM-Tipp: Tipps fehlen noch', message: text, short_text: text, related_entity_type: 'wm_tipp', action_url: link };
+  });
+  for (let i = 0; i < zeilen.length; i += 500) {
+    const { error: e } = await db.from('notifications').insert(zeilen.slice(i, i + 500));
+    if (e) throw new Error(e.message);
+  }
+  return { gesendet: zeilen.length, datum: f.datum };
 }

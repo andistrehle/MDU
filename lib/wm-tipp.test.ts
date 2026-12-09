@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, type WmSpiel, type WmVorab } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -109,5 +109,59 @@ describe('Vorab-Schluss = Anpfiff des ersten Spiels', () => {
   });
   it('ohne Spielplan gilt WM_START', () => {
     expect(vorabSchluss([sp(null)])).toBe(WM_START);
+  });
+});
+
+describe('Spieltage, Tagessieger, Erinnerung', () => {
+  const mit = (id: string, beginn: string | null, sa: number | null = null, sb: number | null = null): WmSpiel =>
+    ({ id, runde: 'r1', nr: Number(id.replace(/\D/g, '')) || 1, beginn, spieler_a: 'A' + id, spieler_b: 'B' + id, ziel: 3, sets_a: sa, sets_b: sb });
+  // 11.12. 20:15 und 23:30 Berlin (= 22:30Z) → beides Freitag; 12.12. 00:30 Berlin (= 11.12. 23:30Z) → Samstag
+  const plan = [mit('s2', '2026-12-11T22:30:00Z'), mit('s1', '2026-12-11T19:15:00Z', 3, 1), mit('s3', '2026-12-11T23:30:00Z'), mit('s4', null)];
+
+  it('ein Spieltag je Berliner Datum, ohne Beginn am Ende', () => {
+    const t = spieltage(plan);
+    expect(t.map(x => [x.nr, x.datum, x.spiele.map(s => s.id)])).toEqual([
+      [1, '2026-12-11', ['s1', 's2']], [2, '2026-12-12', ['s3']], [3, null, ['s4']],
+    ]);
+  });
+  it('vorn steht heute bzw. der nächste Tag', () => {
+    const t = spieltage(plan);
+    expect(aktuellerSpieltag(t, new Date('2026-12-10T12:00:00Z'))).toBe(0);
+    expect(aktuellerSpieltag(t, new Date('2026-12-11T22:59:00Z'))).toBe(0); // 23:59 Berlin
+    expect(aktuellerSpieltag(t, new Date('2026-12-11T23:01:00Z'))).toBe(1); // 00:01 Berlin
+    expect(aktuellerSpieltag(spieltage(plan.slice(0, 3)), new Date('2027-01-10T12:00:00Z'))).toBe(1);
+  });
+  it('Vorab komplett erst mit allen Feldern', () => {
+    const voll = vorab('u', { vf: 'abcdefgh'.split(''), hf: ['a', 'b', 'c', 'd'], finale: ['a', 'b'], weltmeister: 'a', n180: 900, neun_darter: false, bester_deutscher: 'X' });
+    expect(vorabVollstaendig(voll)).toBe(true);
+    expect(vorabVollstaendig({ ...voll, neun_darter: null })).toBe(false);
+    expect(vorabVollstaendig({ ...voll, hf: ['a', 'b', 'c', ''] })).toBe(false);
+    expect(vorabVollstaendig(null)).toBe(false);
+  });
+  it('Tagessieger zählt nur die Spiele des Tages', () => {
+    const z = (user_id: string, name: string): WmZeile => ({ user_id, name, teamId: null, liga: null, spiele: 99, genau: 9, sieger: 9, vorab: 15, bonus: 10, punkte: 124, platz: 1 });
+    const tag = [mit('a1', '2026-12-12T19:00:00Z', 3, 1), mit('a2', '2026-12-12T20:00:00Z', 0, 3)];
+    const tipps = [
+      { user_id: 'x', spiel_id: 'a1', sets_a: 3, sets_b: 1 }, // 5
+      { user_id: 'x', spiel_id: 'a2', sets_a: 3, sets_b: 0 }, // 0
+      { user_id: 'y', spiel_id: 'a1', sets_a: 3, sets_b: 2 }, // 3
+      { user_id: 'y', spiel_id: 'a2', sets_a: 1, sets_b: 3 }, // 3
+      { user_id: 'w', spiel_id: 'anderes', sets_a: 3, sets_b: 0 },
+    ];
+    const r = spieltagZeilen([z('x', 'Xaver'), z('y', 'Yvonne'), z('w', 'Wastl')], tag, tipps);
+    // x = 5, y = 6 → Yvonne vorn; Wastl hat an dem Tag nichts getippt
+    expect(r.map(x => [x.name, x.punkte, x.platz])).toEqual([['Yvonne', 6, 1], ['Xaver', 5, 2]]);
+  });
+  it('Erinnerung höchstens 60 Minuten vor dem ersten Spiel des Tages', () => {
+    const p = [mit('e1', '2026-12-12T19:00:00Z'), mit('e2', '2026-12-12T20:00:00Z')];
+    expect(erinnerungFaellig(p, new Date('2026-12-12T17:55:00Z'))).toBeNull();
+    expect(erinnerungFaellig(p, new Date('2026-12-12T18:00:00Z'))?.datum).toBe('2026-12-12');
+    expect(erinnerungFaellig(p, new Date('2026-12-12T18:58:00Z'))?.spiele.map(s => s.id)).toEqual(['e1', 'e2']);
+    expect(erinnerungFaellig(p, new Date('2026-12-12T19:00:00Z'))).toBeNull(); // erstes Spiel läuft
+  });
+  it('fehlende Tipps je Konto', () => {
+    const p = [mit('f1', '2026-12-12T19:00:00Z'), mit('f2', '2026-12-12T20:00:00Z')];
+    const m = fehlendeTipps(['u1', 'u2', 'u3'], p, [{ user_id: 'u1', spiel_id: 'f1' }, { user_id: 'u1', spiel_id: 'f2' }, { user_id: 'u2', spiel_id: 'f2' }, { user_id: 'u2', spiel_id: 'zz' }]);
+    expect([...m]).toEqual([['u2', 1], ['u3', 2]]);
   });
 });

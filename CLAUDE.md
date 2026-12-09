@@ -572,6 +572,13 @@ WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse,
 pdc-darts-wm/spielplan (POST an deren remote-data-Schnittstelle, ganze WM in einer Antwort), `lib/server/wm-sport1.ts` schreibt: neue Paarungen
 automatisch, Ergebnisse zählen sofort, ein eingetragenes Ergebnis wird NIE überschrieben (Abweichung nur gemeldet), Namen/Zeiten folgen Sport1
 (Heim/Gast der DB bleiben), Tippschluss = Anpfiff des Spiels (läuft es laut Sport1 schon, sofort zu; ein vorbeigegangener Beginn geht nie wieder auf), Vorab bis zum Anpfiff des ersten Spiels (`vorabSchluss`, SQL `wm_vorab_offen()` Migration 0079). Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
+**Aufbau wie Kicktipp** (Betreiber 09.12.2026, Klick-Umfrage): Spieltag = jeder WM-Tag (Berliner Datum, `spieltage`), Leiste ‹ n. Spieltag › + alle Tage
+(Punkt = Tipps offen, ✓ = alles getippt), vorn heute bzw. der nächste Tag (`aktuellerSpieltag`), `?tag=JJJJ-MM-TT` springt hin. Solange Vorab offen und
+nicht vollständig (`vorabVollstaendig`), öffnet die Seite ZUERST die Vorab-Tipps (Countdown, danach „Weiter zu den Spielen“). Reiter Tippübersicht =
+Tipps ALLER ab Anpfiff des Spiels (Server liefert nur `sichtbar` = Tipps begonnener Spiele, nie offene), Rangliste mit „Spieltagssieger“
+(`spieltagZeilen`), beides Team/Liga/Gesamt. Erinnerung „Tipps fehlen“: im 5-Minuten-Cron `wmErinnerung` (lib/server/wm-tipp.ts) — 1 h vor dem ersten
+Spiel eines Tages Glocke + Push an jeden Mitspieler (wer schon etwas getippt hat) mit fehlenden Tipps für den Tag, einmal je Konto und Tag (gemerkt
+über die Glocke `type 'wm_tipp'`, Link `/wm-tipp?tag=…`); nur mit `WM_TIPP_LIVE`.
 Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: VF aus allen, HF nur aus den eigenen VF, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
 nur Ligaleitung), dann Link in Navigation/Startseite + FAQ ergänzen.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
