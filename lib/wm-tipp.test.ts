@@ -35,7 +35,7 @@ describe('Vorab und Bonus', () => {
   it('VF 3 je Treffer, HF 5, Finale 8, Weltmeister 15', () => {
     const v = vorab('u', { vf: ['Littler', 'Clemens', 'Aspinall'], hf: ['littler', 'Humphries'], finale: ['Littler', 'Price'], weltmeister: 'Littler' });
     // VF: Littler + Clemens = 2×3 = 6 · HF: Littler (Groß/klein egal) = 5 · Finale: Littler = 8 · WM 15 → 34
-    expect(punkteVorab(v, plan)).toEqual({ vf: 6, hf: 5, finale: 8, weltmeister: 15, summe: 34 });
+    expect(punkteVorab(v, plan)).toEqual({ hf: 5, finale: 8, weltmeister: 15, summe: 28 });
   });
   it('180er: nächster 10, Platz 2 und 3 je 5, gleicher Abstand = gleicher Platz', () => {
     const b = punkteBonus([vorab('a', { n180: 1000 }), vorab('b', { n180: 980 }), vorab('c', { n180: 1020 }), vorab('d', { n180: 900 }), vorab('e', { n180: 1100 })],
@@ -132,7 +132,7 @@ describe('Spieltage, Tagessieger, Erinnerung', () => {
     expect(aktuellerSpieltag(spieltage(plan.slice(0, 3)), new Date('2027-01-10T12:00:00Z'))).toBe(1);
   });
   it('Vorab komplett erst mit allen Feldern', () => {
-    const voll = vorab('u', { vf: 'abcdefgh'.split(''), hf: ['a', 'b', 'c', 'd'], finale: ['a', 'b'], weltmeister: 'a', n180: 900, neun_darter: false, bester_deutscher: 'X' });
+    const voll = vorab('u', { hf: ['a', 'b', 'c', 'd'], finale: ['a', 'b'], weltmeister: 'a', n180: 900, neun_darter: false, bester_deutscher: 'X' });
     expect(vorabVollstaendig(voll)).toBe(true);
     expect(vorabVollstaendig({ ...voll, neun_darter: null })).toBe(false);
     expect(vorabVollstaendig({ ...voll, hf: ['a', 'b', 'c', ''] })).toBe(false);

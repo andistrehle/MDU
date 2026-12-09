@@ -4,7 +4,7 @@
 // Betreiber, 25.11.2026, per Klick-Umfrage:
 //  · Jedes Spiel tippen: Sieger richtig 3 Punkte, genaues Ergebnis 5. (Bei „first to n Sätze“ ist das genaue
 //    Ergebnis dasselbe wie die richtige Satzdifferenz — eine eigene Stufe dafür gibt es deshalb nicht.)
-//  · Vorab bis zum ersten Spiel: je richtiger Viertelfinalist 3, Halbfinalist 5, Finalist 8, Weltmeister 15.
+//  · Vorab bis zum ersten Spiel: je richtiger Halbfinalist 5, Finalist 8, Weltmeister 15 (Viertelfinalisten gestrichen, Betreiber 09.12.2026).
 //  · Bonusfragen: Anzahl 180er im Turnier (nächster dran 10, Platz 2 und 3 je 5), Neun-Darter ja/nein 5,
 //    bester Deutscher 5.
 //  · Wertungen: Gesamt-MDU, je Liga, je Mannschaft — nur mit MDU-Konto. KEIN Geld, keine Sachpreise: nur Ehre (Betreiber 09.12.2026).
@@ -18,6 +18,10 @@ export const WM_TIPP_LIVE = false;
 export const WM_START = '2026-12-11T19:30:00+01:00';
 export const WM_NAME = 'Darts-WM 2027';
 
+/** Die neun deutschen Starter der WM 2026/27 (Betreiber 09.12.2026: Bonusfrage „bester Deutscher“ als Auswahl). Schreibweise wie im
+ *  Spielplan (Sport1), sonst zählt der Treffer nicht. */
+export const WM_DEUTSCHE = ['Gabriel Clemens', 'Max Hopp', 'Daniel Klose', 'Paul Krohne', 'Ricardo Pietreczko', 'Martin Schindler', 'Niko Springer', 'Leon Weber', 'Lukas Wenig'];
+
 export type Runde = 'r1' | 'r2' | 'r3' | 'r4' | 'vf' | 'hf' | 'f';
 export const RUNDEN: { key: Runde; name: string; kurz: string }[] = [
   { key: 'r1', name: '1. Runde', kurz: 'R1' },
@@ -30,7 +34,7 @@ export const RUNDEN: { key: Runde; name: string; kurz: string }[] = [
 ];
 export const rundenName = (r: string) => RUNDEN.find(x => x.key === r)?.name ?? r;
 
-export const PUNKTE = { sieger: 3, genau: 5, vf: 3, hf: 5, finale: 8, weltmeister: 15, n180: [10, 5, 5], neunDarter: 5, besterDeutscher: 5 } as const;
+export const PUNKTE = { sieger: 3, genau: 5, hf: 5, finale: 8, weltmeister: 15, n180: [10, 5, 5], neunDarter: 5, besterDeutscher: 5 } as const;
 
 export interface WmSpiel {
   id: string; runde: Runde; nr: number; beginn: string | null;
@@ -84,11 +88,10 @@ export function punkteVorab(v: WmVorab, spiele: WmSpiel[]) {
     const set = new Set(echt.map(norm));
     return new Set(tipps.map(norm).filter(n => n && set.has(n))).size;
   };
-  const vf = trifft(v.vf, e.vf) * PUNKTE.vf;
   const hf = trifft(v.hf, e.hf) * PUNKTE.hf;
   const finale = trifft(v.finale, e.finale) * PUNKTE.finale;
   const wm = v.weltmeister && e.weltmeister && norm(v.weltmeister) === norm(e.weltmeister) ? PUNKTE.weltmeister : 0;
-  return { vf, hf, finale, weltmeister: wm, summe: vf + hf + finale + wm };
+  return { hf, finale, weltmeister: wm, summe: hf + finale + wm };
 }
 
 /** Bonusfragen. 180er: nach Abstand gerankt, gleicher Abstand = gleicher Platz (alle bekommen die Punkte dieses Platzes). */
@@ -225,11 +228,11 @@ export function aktuellerSpieltag(tage: WmSpieltag[], jetzt: Date): number {
   return i >= 0 ? i : Math.max(0, tage.length - 1);
 }
 
-/** Vorab-Tipps komplett? (8 VF, 4 HF, 2 Finalisten, Weltmeister, alle drei Bonusfragen) */
+/** Vorab-Tipps komplett? (4 HF, 2 Finalisten, Weltmeister, alle drei Bonusfragen) */
 export function vorabVollstaendig(v: WmVorab | null): boolean {
   if (!v) return false;
   const voll = (l: string[], n: number) => l.filter(x => x && x.trim()).length >= n;
-  return voll(v.vf, 8) && voll(v.hf, 4) && voll(v.finale, 2) && !!v.weltmeister?.trim() && v.n180 != null && v.neun_darter != null && !!v.bester_deutscher?.trim();
+  return voll(v.hf, 4) && voll(v.finale, 2) && !!v.weltmeister?.trim() && v.n180 != null && v.neun_darter != null && !!v.bester_deutscher?.trim();
 }
 
 /** Spieltagswertung („Tagessieger“): nur Spielpunkte der Spiele dieses Tages; alle, die an dem Tag etwas getippt haben.

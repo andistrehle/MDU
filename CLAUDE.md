@@ -562,8 +562,8 @@ mit Link `/live?spiel=<Heim|Gast>` (Seite klappt das Spiel auf und springt hin).
 
 **WM-Tipp** (Migration 0075, Betreiber 25.11.2026 per Klick-Umfrage, Darts-WM ab 11.12.2026): `/wm-tipp` (noindex), Rechnung rein in
 `lib/wm-tipp.ts` (getestet): jedes Spiel Sieger 3 / genaues Ergebnis 5 (genau = Satzdifferenz, keine eigene Stufe), Vorab bis `WM_START`
-VF 3 · HF 5 · Finale 8 · Weltmeister 15 je Treffer, Bonus 180er (nächster 10, Platz 2/3 je 5, gleicher Abstand = gleicher Platz),
-Neun-Darter 5, bester Deutscher 5; Gleichstand → mehr genaue, mehr Sieger, sonst geteilt. Nur mit MDU-Konto; Wertung Team · Liga ·
+HF 5 · Finale 8 · Weltmeister 15 je Treffer (Viertelfinalisten gestrichen, Betreiber 09.12.2026), Bonus 180er (nächster 10, Platz 2/3 je 5, gleicher Abstand = gleicher Platz),
+Neun-Darter 5, bester Deutscher 5 (Auswahl aus den neun deutschen Startern `WM_DEUTSCHE`); Gleichstand → mehr genaue, mehr Sieger, sonst geteilt. Nur mit MDU-Konto; Wertung Team · Liga ·
 Gesamt aus EINEM Tipp (`ausschnitt`). KEIN Geld/Einsatz (Sportwette) und KEINE Sachpreise (MDU hat kein Budget, Betreiber 09.12.2026) — nur Ehre: Titel „WM-Tippkönig 2027“ (MDU-weit oder je Liga, entscheidet der Betreiber nach Anmeldungen), News; `WM_PREISE` (components/mdu/wm-tipp.tsx). Team-intern machen die Teams selbst etwas aus — die Plattform sammelt/verwaltet dafür nichts. Tipps
 schreibt der Browser per RLS (nur eigene, nur bis Spielbeginn `wm_spiel_offen`, Vorab bis `wm_vorab_offen()` — WM-Start steht in
 SQL UND `WM_START`), Rangliste rechnet der Server (`lib/server/wm-tipp.ts`, `/api/wm-tipp`, nur mit Konto). Admin → Spielbetrieb →
@@ -579,7 +579,7 @@ Tipps ALLER ab Anpfiff des Spiels (Server liefert nur `sichtbar` = Tipps begonne
 (`spieltagZeilen`), beides Team/Liga/Gesamt. Erinnerung „Tipps fehlen“: im 5-Minuten-Cron `wmErinnerung` (lib/server/wm-tipp.ts) — 1 h vor dem ersten
 Spiel eines Tages Glocke + Push an jeden Mitspieler (wer schon etwas getippt hat) mit fehlenden Tipps für den Tag, einmal je Konto und Tag (gemerkt
 über die Glocke `type 'wm_tipp'`, Link `/wm-tipp?tag=…`); nur mit `WM_TIPP_LIVE`.
-Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: VF aus allen, HF nur aus den eigenen VF, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
+Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: HF aus allen, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
 nur Ligaleitung), dann Link in Navigation/Startseite + FAQ ergänzen.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
 bis 01.12.): Bock? → bei Ja Konto (Tipp je Antwort, `tippFuer`), Einsatz (10/15/ohne), Wertung (alle/Liga/Team). Wer die Website-Umfrage
