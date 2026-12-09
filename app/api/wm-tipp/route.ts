@@ -23,10 +23,11 @@ export async function GET(request: Request) {
     after(async () => { try { await wmAbgleich(); } catch (e) { console.error('WM-Abgleich fehlgeschlagen', e); } });
   }
   try {
-    const stand = await ladeWmStand();
-    if (!stand) return NextResponse.json({ error: 'Server-Datenbank ist nicht konfiguriert.' }, { status: 500 });
     const teamId = auth.user.teamId;
-    return NextResponse.json({ ...stand, ich: { id: auth.user.id, teamId, liga: teamId ? team27(teamId)?.league ?? null : null } });
+    const liga = teamId ? team27(teamId)?.league ?? null : null;
+    const stand = await ladeWmStand({ teamId, liga });
+    if (!stand) return NextResponse.json({ error: 'Server-Datenbank ist nicht konfiguriert.' }, { status: 500 });
+    return NextResponse.json({ ...stand, ich: { id: auth.user.id, teamId, liga } });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ error: /wm_spiele/.test(msg) ? 'Migration 0075 fehlt noch.' : msg }, { status: 500 });

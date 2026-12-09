@@ -153,6 +153,18 @@ export function rangliste(
   return zeilen;
 }
 
+/** Rangliste NUR innerhalb einer Gruppe (Team bzw. Liga, Betreiber 09.12.2026): Die 180er-Frage („am nächsten dran“) wird in der Gruppe
+ *  neu vergeben — im Team bekommt der Teambeste die 10 Punkte, auch wenn MDU-weit jemand näher dran war. Alles andere ist gleich. */
+export function gruppenRangliste(
+  teilnehmer: { user_id: string; name: string; teamId: string | null; liga: string | null }[],
+  passt: (t: { teamId: string | null; liga: string | null }) => boolean,
+  spiele: WmSpiel[], tipps: WmTipp[], vorab: WmVorab[], auswertung: WmAuswertung,
+): WmZeile[] {
+  const drin = teilnehmer.filter(passt);
+  const ids = new Set(drin.map(t => t.user_id));
+  return rangliste(drin, spiele, tipps.filter(t => ids.has(t.user_id)), vorab.filter(v => ids.has(v.user_id)), auswertung);
+}
+
 /** Gibt die Rangliste einer Gruppe mit neu vergebenen Plätzen zurück (Liga/Team = Ausschnitt der Gesamtwertung). */
 export function ausschnitt(alle: WmZeile[], passt: (z: WmZeile) => boolean): WmZeile[] {
   const z = alle.filter(passt).map(x => ({ ...x }));

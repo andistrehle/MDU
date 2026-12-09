@@ -562,9 +562,9 @@ mit Link `/live?spiel=<Heim|Gast>` (Seite klappt das Spiel auf und springt hin).
 
 **WM-Tipp** (Migration 0075, Betreiber 25.11.2026 per Klick-Umfrage, Darts-WM ab 11.12.2026): `/wm-tipp` (noindex), Rechnung rein in
 `lib/wm-tipp.ts` (getestet): jedes Spiel Sieger 3 / genaues Ergebnis 5 (genau = Satzdifferenz, keine eigene Stufe), Vorab bis `WM_START`
-HF 5 · Finale 8 · Weltmeister 15 je Treffer (Viertelfinalisten gestrichen, Betreiber 09.12.2026), Bonus 180er (nächster 10, Platz 2/3 je 5, gleicher Abstand = gleicher Platz),
+HF 5 · Finale 8 · Weltmeister 15 je Treffer (Viertelfinalisten gestrichen, Betreiber 09.12.2026), Bonus 180er (nächster 10, Platz 2/3 je 5, gleicher Abstand = gleicher Platz; in Team-/Liga-Wertung je Gruppe NEU vergeben — `gruppenRangliste`, Server liefert `zeilenTeam`/`zeilenLiga`, Betreiber 09.12.2026),
 Neun-Darter 5, bester Deutscher 5 (Auswahl aus den neun deutschen Startern `WM_DEUTSCHE`); Gleichstand → mehr genaue, mehr Sieger, sonst geteilt. Nur mit MDU-Konto; Wertung Team · Liga ·
-Gesamt aus EINEM Tipp (`ausschnitt`). KEIN Geld/Einsatz (Sportwette) und KEINE Sachpreise (MDU hat kein Budget, Betreiber 09.12.2026) — nur Ehre: Titel „WM-Tippkönig 2027“ (MDU-weit oder je Liga, entscheidet der Betreiber nach Anmeldungen), News; `WM_PREISE` (components/mdu/wm-tipp.tsx). Team-intern machen die Teams selbst etwas aus — die Plattform sammelt/verwaltet dafür nichts. Tipps
+Gesamt aus EINEM Tipp (`ausschnitt`). KEIN Geld/Einsatz (Sportwette) und KEINE Sachpreise (MDU hat kein Budget, Betreiber 09.12.2026) — nur Ehre: übergreifend NUR die Gesamtwertung mit Titel „WM-Tippkönig 2027“ (Betreiber 09.12.2026), News; mannschaftsintern machen die Teams aus, was sie wollen (Filter Team, `WM_TEAM_HINWEIS`), die Plattform sammelt/verwaltet dafür nichts; `WM_PREISE` (components/mdu/wm-tipp.tsx). Team-intern machen die Teams selbst etwas aus — die Plattform sammelt/verwaltet dafür nichts. Tipps
 schreibt der Browser per RLS (nur eigene, nur bis Spielbeginn `wm_spiel_offen`, Vorab bis `wm_vorab_offen()` — WM-Start steht in
 SQL UND `WM_START`), Rangliste rechnet der Server (`lib/server/wm-tipp.ts`, `/api/wm-tipp`, nur mit Konto). Admin → Spielbetrieb →
 WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse, Bonusfragen auflösen.

@@ -18,7 +18,7 @@ import {
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -361,7 +361,7 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
       </Block>
       <Block titel={`Weltmeister · ${PUNKTE.weltmeister} Punkte`}>{auswahl([], v.weltmeister ?? '', finaleGewaehlt, x => setV(o => ({ ...o, weltmeister: x })), 'Weltmeister', 'Erst die Finalisten wählen')}</Block>
       <Block titel={`Bonusfragen`}>
-        <label style={leise}>Wie viele 180er fallen im ganzen Turnier? <span style={{ color: 'var(--th-text-faint)' }}>(am nächsten dran {PUNKTE.n180[0]}, Platz 2 und 3 je {PUNKTE.n180[1]})</span>
+        <label style={leise}>Wie viele 180er fallen im ganzen Turnier? <span style={{ color: 'var(--th-text-faint)' }}>(am nächsten dran {PUNKTE.n180[0]}, Platz 2 und 3 je {PUNKTE.n180[1]} – in jeder Wertung eigens: im Team, in der Liga und MDU-weit)</span>
           <input type="number" min={0} inputMode="numeric" value={v.n180 ?? ''} disabled={!offen} onChange={e => setV(o => ({ ...o, n180: e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0) }))} style={{ ...eingabe, marginTop: 6 }} />
         </label>
         <div style={leise}>Gibt es einen Neun-Darter? <span style={{ color: 'var(--th-text-faint)' }}>({PUNKTE.neunDarter} Punkte)</span>
@@ -394,8 +394,9 @@ function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
   const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
   const [art, setArt] = useState<'gesamt' | 'tag'>('gesamt');
   const alle = useMemo(() => tippsAus(stand), [stand]);
-  const basis = art === 'tag' && tag ? spieltagZeilen(stand.zeilen, tag.spiele, alle) : stand.zeilen;
-  const liste = filtern(basis, sicht, ich);
+  // Gesamtwertung: Liga/Team kommen fertig vom Server (180er-Frage dort je Gruppe neu vergeben); Spieltag: nur Spielpunkte, Ausschnitt reicht.
+  const liste = art === 'tag' && tag ? filtern(spieltagZeilen(stand.zeilen, tag.spiele, alle), sicht, ich)
+    : sicht === 'liga' ? stand.zeilenLiga : sicht === 'team' ? stand.zeilenTeam : stand.zeilen;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -406,6 +407,7 @@ function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
       <p style={{ ...leise, margin: 0 }}>{art === 'tag'
         ? 'Nur die Spiele dieses Spieltags (oben umschalten). Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.'
         : `${stand.teilnehmer} tippen mit. Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.`}</p>
+      {sicht === 'team' && <p style={{ ...leise, margin: 0 }}>{WM_TEAM_HINWEIS}</p>}
       {!liste.length ? <p style={leise}>{art === 'tag' ? 'Für diesen Spieltag gibt es noch keine gewerteten Tipps.' : 'Hier tippt noch niemand.'}</p> : (
         <div style={{ ...karte, padding: 0, overflow: 'hidden' }}>
           {liste.map(z => (
@@ -427,14 +429,14 @@ function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
 
 // ── Regeln & Preise ───────────────────────────────────────
 
-/** Preise (Betreiber 09.12.2026, Klick-Umfrage): KEIN Einsatz, KEINE Sachpreise — die MDU hat kein Geld dafür, und mit Einsatz
- *  und Ausschüttung wäre es eine Sportwette. Es geht nur um die Ehre. Ob die Krone MDU-weit oder je Liga vergeben wird, entscheidet
- *  der Betreiber nach der Zahl der Anmeldungen (die Seite rechnet ohnehin alle drei Wertungen). */
+/** Preise (Betreiber 09.12.2026): KEIN Einsatz, KEINE Sachpreise über die Plattform — die MDU hat kein Geld dafür, und mit Einsatz
+ *  und Ausschüttung wäre es eine Sportwette. Die MDU bietet übergreifend NUR die Gesamtwertung mit der Krönung des WM-Tippkönigs;
+ *  was eine Mannschaft intern ausmacht, ist ihre Sache (Filter „Team“ in der Rangliste), die Plattform sammelt/verwaltet dafür nichts. */
 export const WM_PREISE: string[] = [
-  'Den Titel „WM-Tippkönig 2027“ – je nach Teilnehmerzahl über die ganze MDU oder je Liga',
+  'Den Titel „WM-Tippkönig 2027“ – vergeben nach der Gesamtwertung über die ganze MDU',
   'Einen Ehrenplatz in den News',
-  'In eurem Team spielt ihr eure eigene Wertung aus – mit einem Tipp zählt ihr überall mit',
 ]
+export const WM_TEAM_HINWEIS = 'Mannschaftsintern könnt ihr ausmachen, was ihr wollt – in der Rangliste filtert ihr dafür auf euer Team. Das läuft aber komplett unter euch: Über die Plattform wird dafür nichts gesammelt, verwaltet oder ausgezahlt.';
 
 function Regeln() {
   const zeile = (a: string, b: string) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--th-line-4)' }}><span>{a}</span><strong>{b}</strong></div>;
@@ -453,13 +455,16 @@ function Regeln() {
         {zeile('Weltmeister', `${PUNKTE.weltmeister} Punkte`)}
         {zeile('Anzahl 180er: am nächsten dran', `${PUNKTE.n180[0]} Punkte`)}
         {zeile('Anzahl 180er: Platz 2 und 3', `je ${PUNKTE.n180[1]} Punkte`)}
+        <p style={{ ...leise, margin: '6px 0 0' }}>Wer bei den 180ern am nächsten dran ist, wird in jeder Wertung eigens ermittelt – im Team, in der Liga und MDU-weit.</p>
         {zeile('Neun-Darter ja/nein', `${PUNKTE.neunDarter} Punkte`)}
         {zeile('Bester Deutscher', `${PUNKTE.besterDeutscher} Punkte`)}
       </div>
       <div style={karte}>
         <div style={{ fontWeight: 800, marginBottom: 6, color: 'var(--th-text-strong)' }}>Wertungen und Preise</div>
-        <p style={{ margin: 0 }}>Gewertet wird in deinem Team, in deiner Liga und über die ganze MDU – mit einem Tipp für alle drei. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger. Mitmachen ist kostenlos{WM_PREISE.length ? ', es geht um die Ehre:' : '.'}</p>
-        {WM_PREISE.length > 0 && <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{WM_PREISE.map(p => <li key={p}>{p}</li>)}</ul>}
+        <p style={{ margin: 0 }}>Die MDU bietet eine Gesamtwertung über alle Tipper. Mitmachen ist kostenlos, es geht um die Ehre:</p>
+        <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{WM_PREISE.map(p => <li key={p}>{p}</li>)}</ul>
+        <p style={{ margin: '10px 0 0' }}>{WM_TEAM_HINWEIS}</p>
+        <p style={{ ...leise, margin: '8px 0 0' }}>Die Rangliste lässt sich auch auf deine Liga oder dein Team filtern – mit einem Tipp zählst du überall mit. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger.</p>
       </div>
       <p style={{ ...leise, margin: 0 }}>Die Runden: {RUNDEN.map(r => r.name).join(' · ')}.</p>
     </div>

@@ -4,13 +4,17 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
-import { rangliste, tippOffen, erinnerungFaellig, fehlendeTipps, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
 /** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
  *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
-export interface WmStand { spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: [string, string, number, number][] }
+export interface WmStand {
+  spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: [string, string, number, number][];
+  /** Ranglisten nur innerhalb der eigenen Liga bzw. des eigenen Teams — die 180er-Frage wird dort neu vergeben (gruppenRangliste). */
+  zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[];
+}
 
-export async function ladeWmStand(): Promise<WmStand | null> {
+export async function ladeWmStand(ich: { teamId: string | null; liga: string | null } = { teamId: null, liga: null }): Promise<WmStand | null> {
   const db = supabaseAdmin;
   if (!db) return null;
   const [sp, ti, vo, au] = await Promise.all([
@@ -41,7 +45,9 @@ export async function ladeWmStand(): Promise<WmStand | null> {
   const jetzt = new Date();
   const begonnen = new Set(spiele.filter(s => !tippOffen(s, jetzt)).map(s => s.id));
   const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
-  return { spiele, auswertung, zeilen: rangliste(teilnehmer, spiele, tipps, vorab, auswertung), teilnehmer: teilnehmer.length, sichtbar };
+  const zeilenLiga = ich.liga ? gruppenRangliste(teilnehmer, t => t.liga === ich.liga, spiele, tipps, vorab, auswertung) : [];
+  const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
+  return { spiele, auswertung, zeilen: rangliste(teilnehmer, spiele, tipps, vorab, auswertung), teilnehmer: teilnehmer.length, sichtbar, zeilenLiga, zeilenTeam };
 }
 
 /**

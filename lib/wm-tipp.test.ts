@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -163,5 +163,23 @@ describe('Spieltage, Tagessieger, Erinnerung', () => {
     const p = [mit('f1', '2026-12-12T19:00:00Z'), mit('f2', '2026-12-12T20:00:00Z')];
     const m = fehlendeTipps(['u1', 'u2', 'u3'], p, [{ user_id: 'u1', spiel_id: 'f1' }, { user_id: 'u1', spiel_id: 'f2' }, { user_id: 'u2', spiel_id: 'f2' }, { user_id: 'u2', spiel_id: 'zz' }]);
     expect([...m]).toEqual([['u2', 1], ['u3', 2]]);
+  });
+});
+
+describe('180er-Frage je Wertung', () => {
+  it('im Team bekommt der Teambeste die 10 Punkte', () => {
+    const t = [
+      { user_id: 'a', name: 'A', teamId: 'x', liga: 'la' },
+      { user_id: 'b', name: 'B', teamId: 'y', liga: 'la' },
+      { user_id: 'c', name: 'C', teamId: 'y', liga: 'c' },
+    ];
+    const v = [vorab('a', { n180: 1000 }), vorab('b', { n180: 950 }), vorab('c', { n180: 900 })];
+    const aw = { n180: 1001, neun_darter: null, bester_deutscher: null };
+    // gesamt: a 10 (1 daneben), b 5 (51), c 5 (101; Platz 3)
+    expect(rangliste(t, [], [], v, aw).map(z => [z.user_id, z.bonus])).toEqual([['a', 10], ['b', 5], ['c', 5]]);
+    // Team y: b ist am nächsten dran → 10, c Platz 2 → 5
+    expect(gruppenRangliste(t, z => z.teamId === 'y', [], [], v, aw).map(z => [z.user_id, z.bonus])).toEqual([['b', 10], ['c', 5]]);
+    // Liga c: nur c → 10
+    expect(gruppenRangliste(t, z => z.liga === 'c', [], [], v, aw).map(z => [z.user_id, z.bonus])).toEqual([['c', 10]]);
   });
 });
