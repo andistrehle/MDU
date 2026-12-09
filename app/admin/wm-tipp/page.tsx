@@ -105,15 +105,21 @@ export default function AdminWmTippPage() {
                 const [a, b] = eingabe[s.id] ?? [String(s.sets_a ?? ''), String(s.sets_b ?? '')];
                 const setz = (i: 0 | 1, x: string) => setEingabe(e => ({ ...e, [s.id]: i === 0 ? [x, b] : [a, x] }));
                 return (
-                  <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '8px 0', borderTop: '1px solid var(--th-line-4)', fontFamily: font, fontSize: 13 }}>
-                    <span style={{ width: 150, ...leise }}>{rundenName(s.runde)} {s.nr} · {s.beginn ? new Date(s.beginn).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ohne Termin'}</span>
-                    <span style={{ flex: '1 1 220px', fontWeight: 700 }}>{s.spieler_a} – {s.spieler_b}</span>
-                    <input value={a} onChange={e => setz(0, e.target.value)} inputMode="numeric" aria-label="Sätze A" style={zahl} />
-                    <span>:</span>
-                    <input value={b} onChange={e => setz(1, e.target.value)} inputMode="numeric" aria-label="Sätze B" style={zahl} />
-                    <button type="button" disabled={busy} onClick={() => ergebnis(s)} style={knopf}>Speichern</button>
-                    {s.sets_a != null && <button type="button" disabled={busy} onClick={() => ergebnis(s, true)} style={geist}>Leeren</button>}
-                    <button type="button" disabled={busy} onClick={() => loeschen(s)} style={{ ...geist, color: 'var(--th-loss)' }}>Löschen</button>
+                  <div key={s.id} style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 0', borderTop: '1px solid var(--th-line-4)', fontFamily: font, fontSize: 13 }}>
+                    <span style={leise}>{rundenName(s.runde)} · Spiel {s.nr} · {s.beginn ? new Date(s.beginn).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ohne Termin'}</span>
+                    <span style={{ fontWeight: 700 }}>{s.spieler_a} – {s.spieler_b}</span>
+                    <span style={{ ...leise, fontWeight: 700 }}>Best of {s.ziel * 2 - 1} Sätze · {s.ziel} zum Sieg</span>
+                    {/* Ergebnis und Knöpfe in EINER Zeile (Betreiber 09.12.2026: am Handy brach das Feld B um). */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+                      <input value={a} onChange={e => setz(0, e.target.value)} inputMode="numeric" aria-label={`Sätze ${s.spieler_a}`} style={zahl} />
+                      <span>:</span>
+                      <input value={b} onChange={e => setz(1, e.target.value)} inputMode="numeric" aria-label={`Sätze ${s.spieler_b}`} style={zahl} />
+                      </span>
+                      <button type="button" disabled={busy} onClick={() => ergebnis(s)} style={{ ...knopf, marginLeft: 4 }}>Speichern</button>
+                      {s.sets_a != null && <button type="button" disabled={busy} onClick={() => ergebnis(s, true)} style={geist}>Leeren</button>}
+                      <button type="button" disabled={busy} onClick={() => loeschen(s)} style={{ ...geist, color: 'var(--th-loss)' }}>Löschen</button>
+                    </div>
                   </div>
                 );
               })}
