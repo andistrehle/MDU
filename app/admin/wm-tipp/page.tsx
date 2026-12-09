@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { AdminGuard } from '@/components/mdu/admin-guard';
 import { supabase } from '@/lib/supabase/client';
-import { RUNDEN, rundenName, spielplanLesen, tippGueltig, WM_TIPP_LIVE, WM_DEUTSCHE, type WmSpiel, type WmAuswertung } from '@/lib/wm-tipp';
+import { RUNDEN, rundenName, spielplanLesen, tippGueltig, WM_TIPP_LIVE, WM_DEUTSCHE, besteDeutsche, type WmSpiel, type WmAuswertung } from '@/lib/wm-tipp';
 
 const font = 'var(--font-manrope)';
 
@@ -161,7 +161,7 @@ export default function AdminWmTippPage() {
             <div>Neun-Darter gefallen?{' '}
               {([[true, 'Ja'], [false, 'Nein'], [null, 'offen']] as [boolean | null, string][]).map(([w, t]) => <button key={t} type="button" onClick={() => setAw(o => ({ ...o, neun_darter: w }))} style={{ ...geist, ...(aw.neun_darter === w ? { background: 'var(--th-accent)', color: '#fff' } : {}) }}>{t}</button>)}
             </div>
-            <label>Bester Deutscher <select value={aw.bester_deutscher ?? ''} onChange={e => setAw(o => ({ ...o, bester_deutscher: e.target.value || null }))} style={{ ...inp, display: 'block', marginTop: 4 }}><option value="">noch offen</option>{WM_DEUTSCHE.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+            <label>Bester Deutscher <span style={{ fontWeight: 400 }}>– ermittelt die Seite selbst aus dem Spielplan, sobald kein Deutscher mehr drin ist (Gleichstand: alle bekommen die Punkte){(() => { const b = besteDeutsche(spiele ?? []); return b ? ` · jetzt: ${b.join(', ')}` : ' · steht noch nicht fest'; })()}. Nur bei Bedarf von Hand überschreiben:</span> <select value={aw.bester_deutscher ?? ''} onChange={e => setAw(o => ({ ...o, bester_deutscher: e.target.value || null }))} style={{ ...inp, display: 'block', marginTop: 4 }}><option value="">automatisch</option>{WM_DEUTSCHE.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
             <div><button type="button" disabled={busy} onClick={auswertungSpeichern} style={knopf}>Bonusfragen speichern</button></div>
           </div>
         </section>

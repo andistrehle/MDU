@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -181,5 +181,42 @@ describe('180er-Frage je Wertung', () => {
     expect(gruppenRangliste(t, z => z.teamId === 'y', [], [], v, aw).map(z => [z.user_id, z.bonus])).toEqual([['b', 10], ['c', 5]]);
     // Liga c: nur c → 10
     expect(gruppenRangliste(t, z => z.liga === 'c', [], [], v, aw).map(z => [z.user_id, z.bonus])).toEqual([['c', 10]]);
+  });
+});
+
+describe('Bester Deutscher automatisch', () => {
+  const D = ['Clemens', 'Schindler', 'Hopp'];
+  it('erst fest, wenn kein Deutscher mehr drin ist; Gleichstand → beide', () => {
+    const plan = [
+      spiel('1', 'r1', 'Clemens', 'X', 3, 1), spiel('2', 'r1', 'Schindler', 'Y', 3, 2), spiel('3', 'r1', 'Hopp', 'Z', 0, 3),
+      spiel('4', 'r2', 'Clemens', 'Q', null, null), spiel('5', 'r2', 'Schindler', 'R', 1, 3),
+    ];
+    expect(besteDeutsche(plan, D)).toBeNull(); // Clemens spielt noch
+    plan[3] = spiel('4', 'r2', 'Clemens', 'Q', 2, 3);
+    expect(besteDeutsche(plan, D)).toEqual(['Clemens', 'Schindler']); // beide in Runde 2 raus
+  });
+  it('Weltmeister steht fest, auch wenn es weiter oben noch Daten gäbe', () => {
+    const plan = [spiel('1', 'hf', 'Clemens', 'X', 6, 2, 6), spiel('2', 'hf', 'Hopp', 'Y', 2, 6, 6), spiel('3', 'f', 'Clemens', 'Y', 7, 5, 7)];
+    expect(besteDeutsche(plan, D)).toEqual(['Clemens']);
+  });
+  it('Punkte: automatisch für alle Gleichstände, Eintrag der Ligaleitung geht vor', () => {
+    const plan = [spiel('1', 'r1', 'Clemens', 'X', 1, 3), spiel('2', 'r1', 'Hopp', 'Y', 2, 3), spiel('3', 'r1', 'Schindler', 'Z', 0, 3)];
+    const v = [vorab('a', { bester_deutscher: 'Clemens' }), vorab('b', { bester_deutscher: 'hopp' }), vorab('c', { bester_deutscher: 'Schindler' })];
+    const leer = { n180: null, neun_darter: null, bester_deutscher: null };
+    // alle in Runde 1 raus → alle drei gleichauf
+    const auto = besteDeutsche(plan, D);
+    expect(auto).toEqual(['Clemens', 'Hopp', 'Schindler']);
+    expect([...punkteBonus(v, { ...leer, bester_deutscher: 'Clemens' }, plan)].map(([k, x]) => [k, x.besterDeutscher])).toEqual([['a', 5], ['b', 0], ['c', 0]]);
+  });
+});
+
+describe('Bester Deutscher: Punkte ohne Eintrag der Ligaleitung', () => {
+  it('beide Gleichständigen bekommen 5', () => {
+    const alleDeutschen = ['Gabriel Clemens', 'Max Hopp', 'Daniel Klose', 'Paul Krohne', 'Ricardo Pietreczko', 'Martin Schindler', 'Niko Springer', 'Leon Weber', 'Lukas Wenig'];
+    const plan = alleDeutschen.map((n, i) => spiel(`d${i}`, 'r1', n, `X${i}`, i < 2 ? 3 : 0, i < 2 ? 0 : 3));
+    plan.push(spiel('e1', 'r2', 'Gabriel Clemens', 'Y', 1, 3), spiel('e2', 'r2', 'Z', 'Max Hopp', 3, 2));
+    const v = [vorab('a', { bester_deutscher: 'Gabriel Clemens' }), vorab('b', { bester_deutscher: 'Max Hopp' }), vorab('c', { bester_deutscher: 'Leon Weber' })];
+    const b = punkteBonus(v, { n180: null, neun_darter: null, bester_deutscher: null }, plan);
+    expect([...b].map(([k, x]) => [k, x.besterDeutscher])).toEqual([['a', 5], ['b', 5], ['c', 0]]);
   });
 });

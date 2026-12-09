@@ -95,8 +95,41 @@ export function punkteVorab(v: WmVorab, spiele: WmSpiel[]) {
 }
 
 /** Bonusfragen. 180er: nach Abstand gerankt, gleicher Abstand = gleicher Platz (alle bekommen die Punkte dieses Platzes). */
-export function punkteBonus(alle: WmVorab[], a: WmAuswertung): Map<string, { n180: number; neunDarter: number; besterDeutscher: number }> {
+/**
+ * Bester Deutscher AUTOMATISCH aus dem Spielplan (Betreiber 09.12.2026): wer von WM_DEUTSCHE in der spätesten Runde stand (Weltmeister
+ * noch eine Stufe darüber). Gleichstand (zwei scheiden in derselben Runde aus) → alle diese zählen. Fest steht es erst, wenn KEIN Deutscher
+ * mehr im Turnier ist (jeder hat ein beendetes Spiel verloren) oder einer Weltmeister ist — vorher null (keine Punkte).
+ */
+export function besteDeutsche(spiele: WmSpiel[], deutsche: string[] = WM_DEUTSCHE): string[] | null {
+  const stufe = (r: Runde) => RUNDEN.findIndex(x => x.key === r);
+  const info = new Map<string, { stufe: number; raus: boolean }>();
+  for (const s of spiele) {
+    for (const [name, seite] of [[s.spieler_a, 'a'], [s.spieler_b, 'b']] as const) {
+      const d = deutsche.find(n => norm(n) === norm(name));
+      if (!d) continue;
+      const x = info.get(d) ?? { stufe: -1, raus: false };
+      let st = stufe(s.runde);
+      if (fertig(s)) {
+        const gewonnen = seite === 'a' ? s.sets_a! > s.sets_b! : s.sets_b! > s.sets_a!;
+        if (!gewonnen) x.raus = true;
+        else if (s.runde === 'f') st = RUNDEN.length; // Weltmeister
+      }
+      x.stufe = Math.max(x.stufe, st);
+      info.set(d, x);
+    }
+  }
+  if (!info.size) return null;
+  const alle = [...info.entries()];
+  const weltmeister = alle.some(([, x]) => x.stufe === RUNDEN.length);
+  if (!weltmeister && alle.some(([, x]) => !x.raus)) return null;
+  const max = Math.max(...alle.map(([, x]) => x.stufe));
+  return alle.filter(([, x]) => x.stufe === max).map(([n]) => n);
+}
+
+export function punkteBonus(alle: WmVorab[], a: WmAuswertung, spiele: WmSpiel[] = []): Map<string, { n180: number; neunDarter: number; besterDeutscher: number }> {
   const out = new Map<string, { n180: number; neunDarter: number; besterDeutscher: number }>();
+  // Von Hand eingetragen (Admin) geht vor; sonst automatisch aus dem Spielplan, bei Gleichstand zählen alle.
+  const deutsche = a.bester_deutscher ? [a.bester_deutscher] : besteDeutsche(spiele) ?? [];
   for (const v of alle) out.set(v.user_id, { n180: 0, neunDarter: 0, besterDeutscher: 0 });
   if (a.n180 != null) {
     const mit = alle.filter(v => v.n180 != null).map(v => ({ id: v.user_id, d: Math.abs(v.n180! - a.n180!) })).sort((x, y) => x.d - y.d);
@@ -110,7 +143,7 @@ export function punkteBonus(alle: WmVorab[], a: WmAuswertung): Map<string, { n18
   for (const v of alle) {
     const z = out.get(v.user_id)!;
     if (a.neun_darter != null && v.neun_darter === a.neun_darter) z.neunDarter = PUNKTE.neunDarter;
-    if (a.bester_deutscher && v.bester_deutscher && norm(v.bester_deutscher) === norm(a.bester_deutscher)) z.besterDeutscher = PUNKTE.besterDeutscher;
+    if (v.bester_deutscher && deutsche.some(n => norm(n) === norm(v.bester_deutscher!))) z.besterDeutscher = PUNKTE.besterDeutscher;
   }
   return out;
 }
@@ -126,7 +159,7 @@ export function rangliste(
   spiele: WmSpiel[], tipps: WmTipp[], vorab: WmVorab[], auswertung: WmAuswertung,
 ): WmZeile[] {
   const spielById = new Map(spiele.map(s => [s.id, s]));
-  const bonus = punkteBonus(vorab, auswertung);
+  const bonus = punkteBonus(vorab, auswertung, spiele);
   const vorabBy = new Map(vorab.map(v => [v.user_id, v]));
   const zeilen = teilnehmer.map(t => {
     let spielPunkte = 0, genau = 0, sieg = 0;
