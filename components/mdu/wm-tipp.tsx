@@ -18,7 +18,7 @@ import {
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; teilnahmeAn: boolean; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -47,6 +47,8 @@ export function WmTipp() {
   const [fehler, setFehler] = useState<string | null>(null);
   const [tipps, setTipps] = useState<Map<string, [number, number]>>(new Map());
   const [vorab, setVorab] = useState<WmVorab | null>(null);
+  /** Teilnahme (Migration 0080): null = noch nicht gewählt, true = nur im Team, false = Gesamt + Team. */
+  const [nurTeam, setNurTeam] = useState<boolean | null>(null);
   const [reiter, setReiter] = useState<Reiter | null>(null);
   const [tagIdx, setTagIdx] = useState(0);
   const [jetzt] = useState(() => new Date());
@@ -59,11 +61,13 @@ export function WmTipp() {
     const r = await fetch('/api/wm-tipp', { headers: { Authorization: `Bearer ${t}` } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setFehler(j.error ?? 'Laden fehlgeschlagen.'); return; }
-    const [{ data: ti }, { data: vo }] = await Promise.all([
+    const st = j as Stand;
+    const [{ data: ti }, { data: vo }, tn] = await Promise.all([
       supabase.from('wm_tipps').select('spiel_id, sets_a, sets_b'),
       supabase.from('wm_vorab').select('*').maybeSingle(),
+      st.teilnahmeAn ? supabase.from('wm_teilnahme').select('nur_team').maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    const st = j as Stand;
+    setNurTeam((tn.data as { nur_team: boolean } | null)?.nur_team ?? null);
     const v = (vo as WmVorab | null) ?? null;
     setTipps(new Map(((ti ?? []) as { spiel_id: string; sets_a: number; sets_b: number }[]).map(x => [x.spiel_id, [x.sets_a, x.sets_b]])));
     setVorab(v); setStand(st); setFehler(null);
@@ -101,6 +105,16 @@ export function WmTipp() {
     ['regeln', 'Regeln'],
   ];
   const tag = tage[Math.min(tagIdx, Math.max(0, tage.length - 1))] ?? null;
+  const teilnahme = stand && stand.teilnahmeAn && stand.ich.teamId
+    ? { nurTeam, offen: vOffen, setzen: async (wert: boolean) => {
+        if (!supabase) return 'Keine Verbindung.';
+        const { error } = await supabase.from('wm_teilnahme').upsert({ user_id: stand.ich.id, nur_team: wert, updated_at: new Date().toISOString() });
+        if (error) return vOffen ? 'Speichern fehlgeschlagen.' : 'Die Wahl ist seit dem ersten Anpfiff fest.';
+        setNurTeam(wert); await laden(); return null;
+      } }
+    : null;
+  // Startfrage (Betreiber 09.12.2026): einmal, bevor es losgeht — nur mit Team und solange sich die Wahl noch ändern lässt.
+  const frage = !!teilnahme && teilnahme.nurTeam === null && vOffen;
   const mitLeiste = reiter === 'tippen' || reiter === 'uebersicht' || reiter === 'rangliste';
 
   return (
@@ -112,7 +126,7 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
-      {!stand || !reiter ? <p style={leise}>Lade …</p> : (
+      {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <TeilnahmeWahl t={teilnahme} start /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
           {reiter === 'tippen' ? <>
@@ -124,8 +138,8 @@ export function WmTipp() {
             </>
             : reiter === 'vorab' ? <Vorab spiele={stand.spiele} vorab={vorab} setVorab={setVorab} ich={stand.ich.id} jetzt={jetzt} weiter={() => { setReiter('tippen'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
             : reiter === 'uebersicht' ? <Uebersicht stand={stand} tag={tag} jetzt={jetzt} />
-            : reiter === 'rangliste' ? <Rangliste stand={stand} tag={tag} />
-            : <Regeln />}
+            : reiter === 'rangliste' ? <Rangliste stand={stand} tag={tag} teilnahme={teilnahme} />
+            : <Regeln teilnahme={teilnahme} />}
         </>
       )}
     </div>
@@ -249,6 +263,8 @@ function SichtWahl({ ich, sicht, setSicht }: { ich: Stand['ich']; sicht: Sicht; 
 const filtern = (zeilen: WmZeile[], sicht: Sicht, ich: Stand['ich']) => sicht === 'gesamt' ? zeilen
   : sicht === 'liga' ? ausschnitt(zeilen, z => !!ich.liga && z.liga === ich.liga)
   : ausschnitt(zeilen, z => !!ich.teamId && z.teamId === ich.teamId);
+/** Grundliste je Sicht: im Team auch, wer „nur im Team“ mitspielt; Gesamt/Liga ohne sie. */
+const basis = (st: Stand, sicht: Sicht) => sicht === 'team' ? st.zeilenTeam : st.zeilen;
 const tippsAus = (st: Stand): WmTipp[] => st.sichtbar.map(([spiel_id, user_id, sets_a, sets_b]) => ({ spiel_id, user_id, sets_a, sets_b }));
 
 function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date }) {
@@ -257,7 +273,7 @@ function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | nul
   const alle = useMemo(() => tippsAus(stand), [stand]);
   if (!tag) return null;
   const spiele = tag.spiele.filter(s => !tippOffen(s, jetzt));
-  const zeilen = filtern(spieltagZeilen(stand.zeilen, spiele, alle), sicht, ich);
+  const zeilen = filtern(spieltagZeilen(basis(stand, sicht), spiele, alle), sicht, ich);
   const tippVon = new Map(alle.map(t => [`${t.user_id}|${t.spiel_id}`, t]));
   const zelle: CSSProperties = { padding: '8px 6px', borderTop: '1px solid var(--th-line-4)', textAlign: 'center', fontFamily: 'var(--font-jetbrains-mono)', fontSize: 12.5, whiteSpace: 'nowrap' };
   const kopf: CSSProperties = { ...zelle, fontFamily: font, fontSize: 10.5, fontWeight: 700, color: 'var(--th-text-muted)', borderTop: 'none', verticalAlign: 'bottom', lineHeight: 1.3 };
@@ -389,13 +405,13 @@ function Block({ titel, children }: { titel: string; children: React.ReactNode }
 
 // ── Rangliste ─────────────────────────────────────────────
 
-function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
+function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | null; teilnahme: Teilnahme | null }) {
   const { ich } = stand;
   const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
   const [art, setArt] = useState<'gesamt' | 'tag'>('gesamt');
   const alle = useMemo(() => tippsAus(stand), [stand]);
   // Gesamtwertung: Liga/Team kommen fertig vom Server (180er-Frage dort je Gruppe neu vergeben); Spieltag: nur Spielpunkte, Ausschnitt reicht.
-  const liste = art === 'tag' && tag ? filtern(spieltagZeilen(stand.zeilen, tag.spiele, alle), sicht, ich)
+  const liste = art === 'tag' && tag ? filtern(spieltagZeilen(basis(stand, sicht), tag.spiele, alle), sicht, ich)
     : sicht === 'liga' ? stand.zeilenLiga : sicht === 'team' ? stand.zeilenTeam : stand.zeilen;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -408,6 +424,7 @@ function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
         ? 'Nur die Spiele dieses Spieltags (oben umschalten). Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.'
         : `${stand.teilnehmer} tippen mit. Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.`}</p>
       {sicht === 'team' && <p style={{ ...leise, margin: 0 }}>{WM_TEAM_HINWEIS}</p>}
+      {sicht !== 'team' && teilnahme?.nurTeam && <p style={{ ...leise, margin: 0, color: 'var(--th-text-strong)' }}>Du spielst nur im Team mit – hier tauchst du deshalb nicht auf.</p>}
       {!liste.length ? <p style={leise}>{art === 'tag' ? 'Für diesen Spieltag gibt es noch keine gewerteten Tipps.' : 'Hier tippt noch niemand.'}</p> : (
         <div style={{ ...karte, padding: 0, overflow: 'hidden' }}>
           {liste.map(z => (
@@ -423,6 +440,7 @@ function Rangliste({ stand, tag }: { stand: Stand; tag: WmSpieltag | null }) {
           ))}
         </div>
       )}
+      {teilnahme && <TeilnahmeWahl t={teilnahme} />}
     </div>
   );
 }
@@ -438,7 +456,37 @@ export const WM_PREISE: string[] = [
 ]
 export const WM_TEAM_HINWEIS = 'Mannschaftsintern könnt ihr ausmachen, was ihr wollt – in der Rangliste filtert ihr dafür auf euer Team. Das läuft aber komplett unter euch: Über die Plattform wird dafür nichts gesammelt, verwaltet oder ausgezahlt.';
 
-function Regeln() {
+type Teilnahme = { nurTeam: boolean | null; offen: boolean; setzen: (nurTeam: boolean) => Promise<string | null> };
+
+/** Wahl „Gesamtranking + Team“ oder „nur im Team“ (Betreiber 09.12.2026): als Startfrage und als Umschalter in Rangliste/Regeln. */
+function TeilnahmeWahl({ t, start = false }: { t: Teilnahme; start?: boolean }) {
+  const [laeuft, setLaeuft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const waehle = async (wert: boolean) => { setLaeuft(true); setFehler(await t.setzen(wert)); setLaeuft(false); };
+  const optionen: [boolean, string, string][] = [
+    [false, 'Gesamtranking + Team', 'Du zählst MDU-weit, in deiner Liga und in deinem Team – und kannst WM-Tippkönig werden.'],
+    [true, 'Nur im Team', 'Du tauchst nur in der Rangliste und Tippübersicht deines Teams auf, für alle anderen bist du unsichtbar.'],
+  ];
+  return (
+    <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 10, ...(start ? { borderColor: 'var(--th-accent)' } : {}) }}>
+      <div style={{ fontFamily: font, fontWeight: 800, fontSize: start ? 17 : 14, color: 'var(--th-text-strong)' }}>{start ? 'Wo willst du mitspielen?' : 'Deine Teilnahme'}</div>
+      {optionen.map(([wert, titel, text]) => {
+        const an = t.nurTeam === wert || (!start && t.nurTeam === null && !wert);
+        return (
+          <button key={titel} type="button" disabled={laeuft || !t.offen} onClick={() => void waehle(wert)}
+            style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 10, cursor: t.offen ? 'pointer' : 'default', fontFamily: font, background: an ? 'var(--th-accent-a07)' : 'var(--th-bg-card)', border: `1.5px solid ${an ? 'var(--th-accent)' : 'var(--th-line-8)'}` }}>
+            <span style={{ display: 'block', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)' }}>{an ? '● ' : '○ '}{titel}</span>
+            <span style={{ display: 'block', ...leise, fontSize: 12.5, marginTop: 2 }}>{text}</span>
+          </button>
+        );
+      })}
+      {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
+      <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.' : 'Seit dem ersten Anpfiff steht die Wahl fest.'}</p>
+    </div>
+  );
+}
+
+function Regeln({ teilnahme }: { teilnahme: Teilnahme | null }) {
   const zeile = (a: string, b: string) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderTop: '1px solid var(--th-line-4)' }}><span>{a}</span><strong>{b}</strong></div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, fontFamily: font, fontSize: 13.5, color: 'var(--th-text-body)', lineHeight: 1.55 }}>
@@ -464,8 +512,9 @@ function Regeln() {
         <p style={{ margin: 0 }}>Die MDU bietet eine Gesamtwertung über alle Tipper. Mitmachen ist kostenlos, es geht um die Ehre:</p>
         <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{WM_PREISE.map(p => <li key={p}>{p}</li>)}</ul>
         <p style={{ margin: '10px 0 0' }}>{WM_TEAM_HINWEIS}</p>
-        <p style={{ ...leise, margin: '8px 0 0' }}>Die Rangliste lässt sich auch auf deine Liga oder dein Team filtern – mit einem Tipp zählst du überall mit. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger.</p>
+        <p style={{ ...leise, margin: '8px 0 0' }}>Die Rangliste lässt sich auch auf deine Liga oder dein Team filtern – mit einem Tipp zählst du überall mit. Wer lieber nur im Team mitspielt, kann das wählen (bis zum ersten Anpfiff) und taucht dann in Gesamt- und Liga-Wertung nicht auf. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger.</p>
       </div>
+      {teilnahme && <TeilnahmeWahl t={teilnahme} />}
       <p style={{ ...leise, margin: 0 }}>Die Runden: {RUNDEN.map(r => r.name).join(' · ')}.</p>
     </div>
   );

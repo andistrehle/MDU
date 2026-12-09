@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -218,5 +218,18 @@ describe('Bester Deutscher: Punkte ohne Eintrag der Ligaleitung', () => {
     const v = [vorab('a', { bester_deutscher: 'Gabriel Clemens' }), vorab('b', { bester_deutscher: 'Max Hopp' }), vorab('c', { bester_deutscher: 'Leon Weber' })];
     const b = punkteBonus(v, { n180: null, neun_darter: null, bester_deutscher: null }, plan);
     expect([...b].map(([k, x]) => [k, x.besterDeutscher])).toEqual([['a', 5], ['b', 5], ['c', 0]]);
+  });
+});
+
+describe('teilnahmeGruppen', () => {
+  const t = [
+    { user_id: 'a', teamId: 'X' }, { user_id: 'b', teamId: 'X' }, { user_id: 'c', teamId: 'Y' }, { user_id: 'd', teamId: null },
+  ];
+  it('„nur Team“ fehlt in Gesamt/Liga, sichtbar nur fürs eigene Team', () => {
+    const nur = new Set(['b', 'c', 'd']);
+    const x = teilnahmeGruppen(t, nur, 'X');
+    expect(x.offen.map(z => z.user_id)).toEqual(['a', 'd']); // d hat kein Team → zählt gesamt
+    expect([...x.sichtbar].sort()).toEqual(['a', 'b', 'd']);
+    expect([...teilnahmeGruppen(t, nur, null).sichtbar].sort()).toEqual(['a', 'd']);
   });
 });

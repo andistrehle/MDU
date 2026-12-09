@@ -322,3 +322,17 @@ export function fehlendeTipps(nutzer: string[], spiele: WmSpiel[], tipps: Pick<W
   for (const u of nutzer) { const f = ids.size - (hat.get(u) ?? 0); if (f > 0) out.set(u, f); }
   return out;
 }
+
+/**
+ * Teilnahme „nur im Team“ (Betreiber 09.12.2026, Migration 0080): wer das wählt, zählt weder in der Gesamt- noch in der
+ * Liga-Rangliste und ist für alle außerhalb seines Teams unsichtbar. Ohne Team gibt es nur die Gesamtwertung — dort zählt
+ * die Wahl nicht. `offen` = Teilnehmer der Gesamt-/Liga-Wertung, `sichtbar` = wen der Betrachter überhaupt sehen darf.
+ */
+export function teilnahmeGruppen<T extends { user_id: string; teamId: string | null }>(
+  teilnehmer: T[], nurTeam: Set<string>, ichTeamId: string | null,
+): { offen: T[]; sichtbar: Set<string> } {
+  const zu = (t: T) => nurTeam.has(t.user_id) && !!t.teamId;
+  const offen = teilnehmer.filter(t => !zu(t));
+  const sichtbar = new Set(teilnehmer.filter(t => !zu(t) || (!!ichTeamId && t.teamId === ichTeamId)).map(t => t.user_id));
+  return { offen, sichtbar };
+}
