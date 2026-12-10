@@ -25,7 +25,7 @@ export async function GET(request: Request) {
   try {
     const teamId = auth.user.teamId;
     const liga = teamId ? team27(teamId)?.league ?? null : null;
-    const stand = await ladeWmStand({ teamId, liga });
+    const stand = await ladeWmStand({ teamId, liga, admin: isAdminUser(auth.user) });
     if (!stand) return NextResponse.json({ error: 'Server-Datenbank ist nicht konfiguriert.' }, { status: 500 });
     return NextResponse.json({ ...stand, ich: { id: auth.user.id, teamId, liga } });
   } catch (e) {

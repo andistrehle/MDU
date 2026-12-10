@@ -18,7 +18,7 @@ import {
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; teilnahmeAn: boolean; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -48,7 +48,9 @@ export function WmTipp() {
   const [tipps, setTipps] = useState<Map<string, [number, number]>>(new Map());
   const [vorab, setVorab] = useState<WmVorab | null>(null);
   /** Teilnahme (Migration 0080): null = noch nicht gewählt, true = nur im Team, false = Gesamt + Team. */
-  const [nurTeam, setNurTeam] = useState<boolean | null>(null);
+  const [zeile, setZeile] = useState<{ nur_team: boolean; tippname?: string | null } | null>(null);
+  /** Tippname-Frage ohne Team übersprungen (nur auf diesem Gerät gemerkt). */
+  const [uebersprungen, setUebersprungen] = useState(() => { try { return typeof window !== 'undefined' && !!localStorage.getItem('mdu-wm-tippname-frage'); } catch { return false; } });
   const [reiter, setReiter] = useState<Reiter | null>(null);
   const [tagIdx, setTagIdx] = useState(0);
   const [jetzt] = useState(() => new Date());
@@ -65,9 +67,9 @@ export function WmTipp() {
     const [{ data: ti }, { data: vo }, tn] = await Promise.all([
       supabase.from('wm_tipps').select('spiel_id, sets_a, sets_b'),
       supabase.from('wm_vorab').select('*').maybeSingle(),
-      st.teilnahmeAn ? supabase.from('wm_teilnahme').select('nur_team').maybeSingle() : Promise.resolve({ data: null }),
+      st.teilnahmeAn ? supabase.from('wm_teilnahme').select(st.tippnameAn ? 'nur_team, tippname' : 'nur_team').maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    setNurTeam((tn.data as { nur_team: boolean } | null)?.nur_team ?? null);
+    setZeile((tn.data as { nur_team: boolean; tippname?: string | null } | null) ?? null);
     const v = (vo as WmVorab | null) ?? null;
     setTipps(new Map(((ti ?? []) as { spiel_id: string; sets_a: number; sets_b: number }[]).map(x => [x.spiel_id, [x.sets_a, x.sets_b]])));
     setVorab(v); setStand(st); setFehler(null);
@@ -105,16 +107,20 @@ export function WmTipp() {
     ['regeln', 'Regeln'],
   ];
   const tag = tage[Math.min(tagIdx, Math.max(0, tage.length - 1))] ?? null;
-  const teilnahme = stand && stand.teilnahmeAn && stand.ich.teamId
-    ? { nurTeam, offen: vOffen, setzen: async (wert: boolean) => {
-        if (!supabase) return 'Keine Verbindung.';
-        const { error } = await supabase.from('wm_teilnahme').upsert({ user_id: stand.ich.id, nur_team: wert, updated_at: new Date().toISOString() });
-        if (error) return vOffen ? 'Speichern fehlgeschlagen.' : 'Die Wahl ist seit dem ersten Anpfiff fest.';
-        setNurTeam(wert); await laden(); return null;
-      } }
+  const teilnahme: Teilnahme | null = stand && stand.teilnahmeAn
+    ? { team: !!stand.ich.teamId, nurTeam: zeile ? zeile.nur_team : null, hatZeile: !!zeile, tippname: zeile?.tippname ?? null, tippnameAn: !!stand.tippnameAn, offen: vOffen,
+        speichern: async (patch) => {
+          if (!supabase) return 'Keine Verbindung.';
+          const { error } = await supabase.from('wm_teilnahme').upsert({ user_id: stand.ich.id, ...patch, updated_at: new Date().toISOString() });
+          if (error) return error.code === '23505' ? 'Den Tippnamen hat schon jemand – nimm bitte einen anderen.'
+            : vOffen ? 'Speichern fehlgeschlagen.' : 'Seit dem ersten Anpfiff steht das fest.';
+          await laden(); return null;
+        } }
     : null;
-  // Startfrage (Betreiber 09.12.2026): einmal, bevor es losgeht — nur mit Team und solange sich die Wahl noch ändern lässt.
-  const frage = !!teilnahme && teilnahme.nurTeam === null && vOffen;
+  // Startfrage (Betreiber 09.12./10.12.2026): einmal, bevor es losgeht, solange sich noch etwas ändern lässt — mit Team die Teilnahme
+  // (Pflicht) samt freiwilligem Tippnamen, ohne Team nur der Tippname (überspringbar).
+  const frage = !!teilnahme && vOffen && (teilnahme.team ? teilnahme.nurTeam === null : teilnahme.tippnameAn && !teilnahme.hatZeile && !uebersprungen);
+  const ueberspringen = () => { try { localStorage.setItem('mdu-wm-tippname-frage', '1'); } catch { /* egal */ } setUebersprungen(true); };
   const mitLeiste = reiter === 'tippen' || reiter === 'uebersicht' || reiter === 'rangliste';
 
   return (
@@ -126,7 +132,7 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
-      {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <TeilnahmeWahl t={teilnahme} start /> : (
+      {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <TeilnahmeWahl t={teilnahme} start ueberspringen={ueberspringen} /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
           {reiter === 'tippen' ? <>
@@ -298,6 +304,7 @@ function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | nul
                 <tr key={z.user_id} style={{ background: z.user_id === ich.id ? 'var(--th-accent-a07)' : undefined }}>
                   <td style={{ ...zelle, ...links, fontFamily: font, fontSize: 13, paddingLeft: 12, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', background: z.user_id === ich.id ? 'var(--th-accent-a07)' : 'var(--th-bg-card)' }}>
                     <span style={{ color: 'var(--th-text-muted)', fontWeight: 700 }}>{z.platz}.</span> <span style={{ fontWeight: 700, color: 'var(--th-text-strong)' }}>{z.name}</span>
+                    {stand.echt?.[z.user_id] && <span style={{ display: 'block', ...leise, fontSize: 10.5 }}>{stand.echt[z.user_id]}</span>}
                   </td>
                   {spiele.map(s => {
                     const t = tippVon.get(`${z.user_id}|${s.id}`);
@@ -432,6 +439,7 @@ function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | 
               <span style={{ width: 26, textAlign: 'right', fontWeight: 800, color: 'var(--th-text-muted)' }}>{art === 'tag' && z.platz === 1 && z.punkte > 0 ? '👑' : `${z.platz}.`}</span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontWeight: 700, color: 'var(--th-text-strong)' }}>{z.name}</span>
+                {stand.echt?.[z.user_id] && <span style={{ ...leise, fontSize: 11 }}> ({stand.echt[z.user_id]})</span>}
                 {sicht !== 'team' && z.teamId && <span style={{ ...leise, fontSize: 11.5 }}> · {team27(z.teamId)?.name ?? ''}</span>}
                 <span style={{ display: 'block', ...leise, fontSize: 11 }}>{art === 'tag' ? `${z.genau}× genau · ${z.sieger}× richtiger Sieger` : `Spiele ${z.spiele} · Vorab ${z.vorab} · Bonus ${z.bonus} · ${z.genau}× genau`}</span>
               </span>
@@ -456,32 +464,65 @@ export const WM_PREISE: string[] = [
 ]
 export const WM_TEAM_HINWEIS = 'Mannschaftsintern könnt ihr ausmachen, was ihr wollt – in der Rangliste filtert ihr dafür auf euer Team. Das läuft aber komplett unter euch: Über die Plattform wird dafür nichts gesammelt, verwaltet oder ausgezahlt.';
 
-type Teilnahme = { nurTeam: boolean | null; offen: boolean; setzen: (nurTeam: boolean) => Promise<string | null> };
+type Teilnahme = {
+  team: boolean; nurTeam: boolean | null; hatZeile: boolean; tippname: string | null; tippnameAn: boolean; offen: boolean;
+  speichern: (patch: { nur_team?: boolean; tippname?: string | null }) => Promise<string | null>;
+};
 
-/** Wahl „Gesamtranking + Team“ oder „nur im Team“ (Betreiber 09.12.2026): als Startfrage und als Umschalter in Rangliste/Regeln. */
-function TeilnahmeWahl({ t, start = false }: { t: Teilnahme; start?: boolean }) {
+/** Tippname prüfen: leer = keiner (Kontoname), sonst 2–24 Zeichen. */
+function tippnamePruefen(roh: string): { wert: string | null; fehler?: string } {
+  const w = roh.trim().replace(/\s+/g, ' ');
+  if (!w) return { wert: null };
+  if (w.length < 2 || w.length > 24) return { wert: null, fehler: 'Der Tippname braucht 2 bis 24 Zeichen.' };
+  return { wert: w };
+}
+
+/** Teilnahme „Gesamtranking + Team“ / „nur im Team“ (Betreiber 09.12.2026) und freiwilliger Tippname (10.12.2026):
+ *  als Startfrage und als Einstellung in Rangliste/Regeln. Beides bis zum ersten Anpfiff änderbar. */
+function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; start?: boolean; ueberspringen?: () => void }) {
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const waehle = async (wert: boolean) => { setLaeuft(true); setFehler(await t.setzen(wert)); setLaeuft(false); };
+  const [name, setName] = useState(t.tippname ?? '');
+  const geaendert = (name.trim() || null) !== (t.tippname ?? null);
+  const speichern = async (patch: { nur_team?: boolean }, mitName: boolean) => {
+    const n = tippnamePruefen(name);
+    if (mitName && n.fehler) { setFehler(n.fehler); return; }
+    setLaeuft(true);
+    setFehler(await t.speichern({ ...patch, ...(mitName && t.tippnameAn ? { tippname: n.wert } : {}) }));
+    setLaeuft(false);
+  };
   const optionen: [boolean, string, string][] = [
     [false, 'Gesamtranking + Team', 'Du zählst MDU-weit, in deiner Liga und in deinem Team – und kannst WM-Tippkönig werden.'],
     [true, 'Nur im Team', 'Du tauchst nur in der Rangliste und Tippübersicht deines Teams auf, für alle anderen bist du unsichtbar.'],
   ];
+  const titel = start ? (t.team ? 'Wo willst du mitspielen?' : 'Willst du unter einem Tippnamen mitspielen?') : (t.team ? 'Deine Teilnahme' : 'Dein Tippname');
   return (
     <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 10, ...(start ? { borderColor: 'var(--th-accent)' } : {}) }}>
-      <div style={{ fontFamily: font, fontWeight: 800, fontSize: start ? 17 : 14, color: 'var(--th-text-strong)' }}>{start ? 'Wo willst du mitspielen?' : 'Deine Teilnahme'}</div>
-      {optionen.map(([wert, titel, text]) => {
+      <div style={{ fontFamily: font, fontWeight: 800, fontSize: start ? 17 : 14, color: 'var(--th-text-strong)' }}>{titel}</div>
+      {t.tippnameAn && <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontFamily: font, fontSize: 13, fontWeight: 700, color: 'var(--th-text-strong)' }}>
+        Tippname (freiwillig)
+        <span style={{ display: 'flex', gap: 8 }}>
+          <input value={name} onChange={e => { setName(e.target.value); setFehler(null); }} maxLength={24} disabled={!t.offen || laeuft} placeholder="z. B. Bull's Eye Bernd" style={{ ...eingabe, flex: 1 }} />
+          {!start && t.offen && <button type="button" disabled={laeuft || !geaendert} onClick={() => void speichern({}, true)} style={{ ...knopf(true), border: 'none', cursor: geaendert ? 'pointer' : 'default', opacity: geaendert ? 1 : 0.5 }}>Speichern</button>}
+        </span>
+        <span style={{ ...leise, fontSize: 12, fontWeight: 400 }}>Steht in allen Ranglisten und in der Tippübersicht statt deines Namens – auch für dein Team. Leer lassen = dein Kontoname. Die Ligaleitung sieht, wer dahintersteckt.</span>
+      </label>}
+      {t.team && optionen.map(([wert, ti, text]) => {
         const an = t.nurTeam === wert || (!start && t.nurTeam === null && !wert);
         return (
-          <button key={titel} type="button" disabled={laeuft || !t.offen} onClick={() => void waehle(wert)}
+          <button key={ti} type="button" disabled={laeuft || !t.offen} onClick={() => void speichern({ nur_team: wert }, start)}
             style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 10, cursor: t.offen ? 'pointer' : 'default', fontFamily: font, background: an ? 'var(--th-accent-a07)' : 'var(--th-bg-card)', border: `1.5px solid ${an ? 'var(--th-accent)' : 'var(--th-line-8)'}` }}>
-            <span style={{ display: 'block', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)' }}>{an ? '● ' : '○ '}{titel}</span>
+            <span style={{ display: 'block', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)' }}>{an ? '● ' : '○ '}{ti}</span>
             <span style={{ display: 'block', ...leise, fontSize: 12.5, marginTop: 2 }}>{text}</span>
           </button>
         );
       })}
+      {start && !t.team && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" disabled={laeuft || !name.trim()} onClick={() => void speichern({}, true)} style={{ ...knopf(true), border: 'none', cursor: 'pointer', opacity: name.trim() ? 1 : 0.5 }}>Tippnamen speichern</button>
+        <button type="button" onClick={ueberspringen} style={{ ...knopf(false), cursor: 'pointer', background: 'transparent' }}>Ohne Tippnamen weiter</button>
+      </div>}
       {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
-      <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.' : 'Seit dem ersten Anpfiff steht die Wahl fest.'}</p>
+      <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.' : 'Seit dem ersten Anpfiff steht das fest.'}</p>
     </div>
   );
 }

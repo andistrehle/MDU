@@ -14,9 +14,13 @@ export interface WmStand {
   zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[];
   /** Ob Migration 0080 (Teilnahme „nur im Team“) schon ausgeführt ist — ohne sie zählen alle wie „Gesamt + Team“. */
   teilnahmeAn: boolean;
+  /** Ob Migration 0081 (Tippname) schon ausgeführt ist. */
+  tippnameAn: boolean;
+  /** Nur für die Ligaleitung: wer hinter einem Tippnamen steckt (Kontoname · Team). */
+  echt?: Record<string, string>;
 }
 
-export async function ladeWmStand(ich: { teamId: string | null; liga: string | null } = { teamId: null, liga: null }): Promise<WmStand | null> {
+export async function ladeWmStand(ich: { teamId: string | null; liga: string | null; admin?: boolean } = { teamId: null, liga: null }): Promise<WmStand | null> {
   const db = supabaseAdmin;
   if (!db) return null;
   const [sp, ti, vo, au, tn] = await Promise.all([
@@ -24,7 +28,7 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
     alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis)),
     alleZeilen<WmVorab>((von, bis) => db.from('wm_vorab').select('user_id, vf, hf, finale, weltmeister, n180, neun_darter, bester_deutscher').order('user_id').range(von, bis)),
     db.from('wm_auswertung').select('n180, neun_darter, bester_deutscher').eq('id', 1).maybeSingle(),
-    alleZeilen<{ user_id: string }>((von, bis) => db.from('wm_teilnahme').select('user_id').eq('nur_team', true).order('user_id').range(von, bis)),
+    ladeTeilnahme(),
   ]);
   if (sp.error) throw new Error(sp.error.message);
   if (ti.error) throw new Error(ti.error.message);
@@ -40,13 +44,18 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
     const { data } = await db.from('profiles').select('id, display_name, team_id').in('id', ids.slice(i, i + 200));
     for (const p of (data ?? []) as { id: string; display_name: string | null; team_id: string | null }[]) profile.set(p.id, p);
   }
+  const tippname = new Map(tn.zeilen.filter(x => x.tippname?.trim()).map(x => [x.user_id, x.tippname!.trim()]));
+  const echt: Record<string, string> = {};
   const teilnehmer = ids.map(id => {
     const p = profile.get(id);
     const teamId = p?.team_id ?? null;
-    return { user_id: id, name: p?.display_name?.trim() || 'Ohne Namen', teamId, liga: teamId ? team27(teamId)?.league ?? null : null };
+    const konto = p?.display_name?.trim() || 'Ohne Namen';
+    const tn_ = tippname.get(id);
+    if (tn_ && ich.admin) echt[id] = [konto, teamId ? team27(teamId)?.name : null].filter(Boolean).join(' · ');
+    return { user_id: id, name: tn_ ?? konto, teamId, liga: teamId ? team27(teamId)?.league ?? null : null };
   });
   // „Nur im Team“ (Migration 0080): fehlt in Gesamt/Liga, für Fremde unsichtbar. Fehlt die Tabelle noch, zählen alle offen.
-  const nurTeam = new Set(tn.error ? [] : (tn.data ?? []).map(x => x.user_id));
+  const nurTeam = new Set(tn.zeilen.filter(x => x.nur_team).map(x => x.user_id));
   const { offen, sichtbar: darfSehen } = teilnahmeGruppen(teilnehmer, nurTeam, ich.teamId);
   const offenIds = new Set(offen.map(t => t.user_id));
   const tippsOffen = tipps.filter(t => offenIds.has(t.user_id));
@@ -56,7 +65,17 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
   const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id) && darfSehen.has(t.user_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
   const zeilenLiga = ich.liga ? gruppenRangliste(offen, t => t.liga === ich.liga, spiele, tippsOffen, vorabOffen_, auswertung) : [];
   const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
-  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, zeilenLiga, zeilenTeam, teilnahmeAn: !tn.error };
+  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
+}
+
+/** Teilnahme + Tippname aller (0080/0081). Fehlt die Spalte tippname noch, ohne sie; fehlt die Tabelle, leer. */
+async function ladeTeilnahme(): Promise<{ an: boolean; tippname: boolean; zeilen: { user_id: string; nur_team: boolean; tippname?: string | null }[] }> {
+  const db = supabaseAdmin!;
+  type Z = { user_id: string; nur_team: boolean; tippname?: string | null };
+  const voll = await alleZeilen<Z>((von, bis) => db.from('wm_teilnahme').select('user_id, nur_team, tippname').order('user_id').range(von, bis));
+  if (!voll.error) return { an: true, tippname: true, zeilen: voll.data };
+  const ohne = await alleZeilen<Z>((von, bis) => db.from('wm_teilnahme').select('user_id, nur_team').order('user_id').range(von, bis));
+  return ohne.error ? { an: false, tippname: false, zeilen: [] } : { an: true, tippname: false, zeilen: ohne.data };
 }
 
 /**
