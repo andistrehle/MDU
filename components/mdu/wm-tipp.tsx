@@ -120,7 +120,7 @@ export function WmTipp() {
   // Startfrage (Betreiber 09.12./10.12.2026): einmal, bevor es losgeht, solange sich noch etwas ändern lässt — mit Team die Teilnahme
   // (Pflicht) samt freiwilligem Tippnamen, ohne Team nur der Tippname (überspringbar).
   const nameFrage = !!teilnahme && teilnahme.tippnameAn && !teilnahme.tippname && !uebersprungen;
-  const frage = !!teilnahme && vOffen && ((teilnahme.team && teilnahme.nurTeam === null) || nameFrage);
+  const frage = !!teilnahme && vOffen && nameFrage;
   const ueberspringen = () => { try { localStorage.setItem('mdu-wm-tippname-frage', '1'); } catch { /* egal */ } setUebersprungen(true); };
   const mitLeiste = reiter === 'tippen' || reiter === 'uebersicht' || reiter === 'rangliste';
 
@@ -528,14 +528,15 @@ function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; star
   );
 }
 
-/** Startfrage (Betreiber 10.12.2026): ZUERST „Wie heißt du?“ (Tippname, überspringbar), dann — mit Team und noch nicht gewählt —
- *  „Wo willst du mitspielen?“. Der Name wird erst mit der Teilnahme gespeichert, sonst legte er die Zeile mit „Gesamt“ an. */
+/** Startfrage (Betreiber 10.12.2026): nur noch „Wie heißt du?“ (Tippname, überspringbar). Den Schritt „Wo willst du mitspielen?“
+ *  hat der Betreiber am selben Tag gestrichen — alle zählen überall, „Nur im Team“ gibt es unter Regeln/Rangliste (TeilnahmeWahl). */
 function StartFrage({ t, mitName, ueberspringen }: { t: Teilnahme; mitName: boolean; ueberspringen: () => void }) {
   const [schritt, setSchritt] = useState<'name' | 'teilnahme'>(mitName ? 'name' : 'teilnahme');
   const [name, setName] = useState('');
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
-  const teilnahmeFehlt = t.team && t.nurTeam === null;
+  // „Wo willst du mitspielen?“ fragt der Start nicht mehr (Betreiber 10.12.2026): alle zählen überall, „Nur im Team“ unter Regeln.
+  const teilnahmeFehlt = false;
   const speichern = async (patch: { nur_team?: boolean; tippname?: string | null }) => {
     setLaeuft(true); const f = await t.speichern(patch); setFehler(f); setLaeuft(false);
     if (f && /Tippnamen/.test(f)) setSchritt('name');
