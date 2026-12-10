@@ -4,7 +4,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
-import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
 /** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
  *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
@@ -39,10 +39,11 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
   const auswertung = (au.data ?? { n180: null, neun_darter: null, bester_deutscher: null }) as WmAuswertung;
 
   const ids = [...new Set([...tipps.map(t => t.user_id), ...vorab.map(v => v.user_id)])];
-  const profile = new Map<string, { display_name: string | null; team_id: string | null }>();
+  type Profil = { id: string; display_name: string | null; team_id: string | null; first_name: string | null; last_name: string | null; player_id: string | null };
+  const profile = new Map<string, Profil>();
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await db.from('profiles').select('id, display_name, team_id').in('id', ids.slice(i, i + 200));
-    for (const p of (data ?? []) as { id: string; display_name: string | null; team_id: string | null }[]) profile.set(p.id, p);
+    const { data } = await db.from('profiles').select('id, display_name, team_id, first_name, last_name, player_id').in('id', ids.slice(i, i + 200));
+    for (const p of (data ?? []) as Profil[]) profile.set(p.id, p);
   }
   const tippname = new Map(tn.zeilen.filter(x => x.tippname?.trim()).map(x => [x.user_id, x.tippname!.trim()]));
   const echt: Record<string, string> = {};
@@ -51,8 +52,10 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
     const teamId = p?.team_id ?? null;
     const konto = p?.display_name?.trim() || 'Ohne Namen';
     const tn_ = tippname.get(id);
-    if (tn_ && ich.admin) echt[id] = [konto, teamId ? team27(teamId)?.name : null].filter(Boolean).join(' · ');
-    return { user_id: id, name: tn_ ?? konto, teamId, liga: teamId ? team27(teamId)?.league ?? null : null };
+    // Ohne Tippnamen: „Vorname N.“ (Betreiber 10.12.2026), nie der volle Kontoname.
+    const kurz = p ? kurzName(p) : 'Ohne Namen';
+    if (ich.admin && (tn_ || kurz !== konto)) echt[id] = [konto, teamId ? team27(teamId)?.name : null].filter(Boolean).join(' · ');
+    return { user_id: id, name: tn_ ?? kurz, teamId, liga: teamId ? team27(teamId)?.league ?? null : null };
   });
   // „Nur im Team“ (Migration 0080): fehlt in Gesamt/Liga, für Fremde unsichtbar. Fehlt die Tabelle noch, zählen alle offen.
   const nurTeam = new Set(tn.zeilen.filter(x => x.nur_team).map(x => x.user_id));

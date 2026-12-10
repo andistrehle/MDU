@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -231,5 +231,21 @@ describe('teilnahmeGruppen', () => {
     expect(x.offen.map(z => z.user_id)).toEqual(['a', 'd']); // d hat kein Team → zählt gesamt
     expect([...x.sichtbar].sort()).toEqual(['a', 'b', 'd']);
     expect([...teilnahmeGruppen(t, nur, null).sichtbar].sort()).toEqual(['a', 'd']);
+  });
+});
+
+describe('kurzName', () => {
+  it('Vorname + Initiale', () => {
+    expect(kurzName({ first_name: 'Andreas', last_name: 'Strehle' })).toBe('Andreas S.');
+    expect(kurzName({ first_name: 'Anna Lena', last_name: 'Özdemir' })).toBe('Anna Ö.');
+  });
+  it('ohne Vor-/Nachname aus der Spieler-Kennung, Passnummer weg', () => {
+    expect(kurzName({ display_name: 'Andreas Super Admin', player_id: 'andreas-strehle' })).toBe('Andreas S.');
+    expect(kurzName({ player_id: 'max-mueller-251' })).toBe('Max M.');
+  });
+  it('zuletzt der Kontoname', () => {
+    expect(kurzName({ display_name: 'Tom Meier' })).toBe('Tom M.');
+    expect(kurzName({ display_name: 'Tom' })).toBe('Tom');
+    expect(kurzName({})).toBe('Ohne Namen');
   });
 });

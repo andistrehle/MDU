@@ -506,7 +506,7 @@ function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; star
           <input value={name} onChange={e => { setName(e.target.value); setFehler(null); }} maxLength={24} disabled={!t.offen || laeuft} placeholder="z. B. Bull's Eye Bernd" style={{ ...eingabe, flex: 1 }} />
           {!start && t.offen && <button type="button" disabled={laeuft || !geaendert} onClick={() => void speichern({}, true)} style={{ ...knopf(true), border: 'none', cursor: geaendert ? 'pointer' : 'default', opacity: geaendert ? 1 : 0.5 }}>Speichern</button>}
         </span>
-        <span style={{ ...leise, fontSize: 12, fontWeight: 400 }}>Steht in allen Ranglisten und in der Tippübersicht statt deines Namens – auch für dein Team. Leer lassen = dein Kontoname. Die Ligaleitung sieht, wer dahintersteckt.</span>
+        <span style={{ ...leise, fontSize: 12, fontWeight: 400 }}>Steht in allen Ranglisten und in der Tippübersicht statt deines Namens – auch für dein Team. Leer lassen = Vorname und erster Buchstabe des Nachnamens, z. B. „Andreas S.“. Die Ligaleitung sieht, wer dahintersteckt.</span>
       </label>}
       {t.team && optionen.map(([wert, ti, text]) => {
         const an = t.nurTeam === wert || (!start && t.nurTeam === null && !wert);
@@ -556,7 +556,7 @@ function StartFrage({ t, mitName, ueberspringen }: { t: Teilnahme; mitName: bool
     <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--th-accent)' }}>
       {schritt === 'name' ? <>
         <div style={{ fontFamily: font, fontWeight: 800, fontSize: 17, color: 'var(--th-text-strong)' }}>Wie heißt du?</div>
-        <p style={{ ...leise, margin: 0, fontSize: 13 }}>Gib dir einen Tippnamen – der steht dann in allen Ranglisten und in der Tippübersicht statt deines Namens, auch für dein Team. Freiwillig: Ohne Tippnamen stehst du mit deinem Kontonamen drin.</p>
+        <p style={{ ...leise, margin: 0, fontSize: 13 }}>Gib dir einen Tippnamen – der steht dann in allen Ranglisten und in der Tippübersicht statt deines Namens, auch für dein Team. Freiwillig: Ohne Tippnamen stehst du mit Vorname und erstem Buchstaben des Nachnamens drin, z. B. „Andreas S.“.</p>
         <input value={name} onChange={e => { setName(e.target.value); setFehler(null); }} maxLength={24} autoFocus placeholder="z. B. Bull's Eye Bernd" style={eingabe}
           onKeyDown={e => { if (e.key === 'Enter') void weiter(); }} />
         {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}

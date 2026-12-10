@@ -336,3 +336,20 @@ export function teilnahmeGruppen<T extends { user_id: string; teamId: string | n
   const sichtbar = new Set(teilnehmer.filter(t => !zu(t) || (!!ichTeamId && t.teamId === ichTeamId)).map(t => t.user_id));
   return { offen, sichtbar };
 }
+
+/**
+ * Anzeigename ohne Tippnamen (Betreiber 10.12.2026): Vorname + erster Buchstabe des Nachnamens mit Punkt („Andreas S.“).
+ * Quelle: Vor-/Nachname des Kontos, sonst die Spieler-Kennung (Passnummer-Endung weg), sonst der Kontoname — so taucht ein
+ * Kontoname wie „Andreas Super Admin“ nie in der Rangliste auf.
+ */
+export function kurzName(p: { first_name?: string | null; last_name?: string | null; player_id?: string | null; display_name?: string | null }): string {
+  const gross = (w: string) => w.charAt(0).toLocaleUpperCase('de-DE') + w.slice(1);
+  const bau = (vor: string, nach: string) => `${gross(vor)}${nach ? ` ${nach.charAt(0).toLocaleUpperCase('de-DE')}.` : ''}`;
+  const vor = p.first_name?.trim(), nach = p.last_name?.trim();
+  if (vor) return bau(vor.split(/\s+/)[0], nach ?? '');
+  const slug = p.player_id?.split('-').filter(w => w && !/^\d+$/.test(w));
+  if (slug && slug.length) return bau(slug[0], slug.length > 1 ? slug[slug.length - 1] : '');
+  const w = (p.display_name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return 'Ohne Namen';
+  return bau(w[0], w.length > 1 ? w[w.length - 1] : '');
+}
