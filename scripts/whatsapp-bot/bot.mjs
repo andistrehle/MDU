@@ -572,4 +572,8 @@ async function main() {
   }
 }
 
-main().then(() => process.exit(0)).catch((e) => { roh.error(`[bazis-bot] FEHLER: ${e.message}`); process.exit(1); });
+// Signal-Stand IMMER sichern, auch wenn main() vorzeitig endet (10.12.2026: der Live-Lauf holte beim Start die
+// Signal-Nachrichten ab — darunter eine zitierende Antwort für die Gruppe —, endete mit „Heute kein Spiel“ VOR dem
+// try/finally und verwarf sie samt Signal-Schlüsselstand). Doppelt sichern schadet nicht (DATEN ist danach weg).
+const signalSichern = () => { if (signalAktiv) { try { signalSpeichern(); } catch (e) { roh.error(`[bazis-bot] Signal nicht gesichert: ${e.message}`); } } };
+main().then(() => { signalSichern(); process.exit(0); }).catch((e) => { signalSichern(); roh.error(`[bazis-bot] FEHLER: ${e.message}`); process.exit(1); });
