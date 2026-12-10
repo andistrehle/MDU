@@ -14,6 +14,7 @@ import { SpieltagBanner } from '@/components/mdu/spieltag-banner';
 import { TeamManagerBanner } from '@/components/mdu/team-manager-banner';
 import { LiveBand } from '@/components/mdu/live-ticker';
 import { DeinTeam } from '@/components/mdu/dein-team';
+import { WmTippHinweis } from '@/components/mdu/wm-tipp-hinweis';
 import { ladeDeinTeam } from '@/lib/server/dein-team';
 import { PREMIUM_OEFFENTLICH, TM_START } from '@/lib/premium';
 import {
@@ -100,6 +101,7 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
           {banner && <SpieltagBanner daten={banner} />}
           {tmBanner && <TeamManagerBanner />}
           <DeinTeam teams={deinTeam} />
+          <WmTippHinweis />
 
           {/* Hero */}
           <section style={{ position: 'relative', overflow: 'hidden', background: 'var(--th-bg-page)', borderBottom: '1px solid var(--th-line-4)' }}>

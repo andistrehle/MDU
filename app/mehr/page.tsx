@@ -6,6 +6,13 @@ import { PageBanner } from '@/components/mdu/page-banner';
 
 const SECTIONS = [
   {
+    href: '/wm-tipp',
+    icon: 'trophy',
+    label: 'WM-Tipp',
+    description: 'Tippspiel zur Darts-WM: jedes Spiel tippen, Vorab-Fragen, Rangliste im Team, in der Liga und MDU-weit.',
+    ready: true,
+  },
+  {
     href: '/teams',
     icon: 'users',
     label: 'Teams',

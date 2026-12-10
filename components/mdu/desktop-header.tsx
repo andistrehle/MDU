@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { label: 'Ergebnisse', href: '/ergebnisse' },
   { label: 'Teams',      href: '/teams' },
   { label: 'Spielstätten', href: '/spielstaetten' },
+  { label: 'WM-Tipp',    href: '/wm-tipp' },
   { label: 'Downloads',  href: '/downloads' },
   { label: 'Kontakt',    href: '/kontakt' },
 ];

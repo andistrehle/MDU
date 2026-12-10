@@ -579,8 +579,8 @@ Tipps ALLER ab Anpfiff des Spiels (Server liefert nur `sichtbar` = Tipps begonne
 (`spieltagZeilen`), beides Team/Liga/Gesamt. Erinnerung „Tipps fehlen“: im 5-Minuten-Cron `wmErinnerung` (lib/server/wm-tipp.ts) — 1 h vor dem ersten
 Spiel eines Tages Glocke + Push an jeden Mitspieler (wer schon etwas getippt hat) mit fehlenden Tipps für den Tag, einmal je Konto und Tag (gemerkt
 über die Glocke `type 'wm_tipp'`, Link `/wm-tipp?tag=…`); nur mit `WM_TIPP_LIVE`.
-Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: HF aus allen, Finale aus HF, Weltmeister aus den Finalisten. Freischalten: `WM_TIPP_LIVE` (bis dahin
-nur Ligaleitung), dann Link in Navigation/Startseite + FAQ ergänzen.
+Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: HF aus allen, Finale aus HF, Weltmeister aus den Finalisten. **LIVE seit 10.12.2026** (`WM_TIPP_LIVE = true`, Betreiber „Stell online“): Link in der Kopfzeile, unter „Mehr“, in der Suche, Karte
+`WmTippHinweis` auf der Startseite unter „Dein Team“ (bis 05.01.2027), FAQ `wm-tipp`. News mit Glocke/Push nur nach eigener Freigabe.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
 bis 01.12.): Bock? → bei Ja Konto (Tipp je Antwort, `tippFuer`), Einsatz (10/15/ohne), Wertung (alle/Liga/Team). Wer die Website-Umfrage
 schon beantwortet hat bzw. sie nicht mehr läuft, bekommt sie als eigenes Popup (1×/Tag, nicht nach „Geh ma ned …“); sonst hängen die

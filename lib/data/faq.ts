@@ -449,6 +449,16 @@ Eine Strafe oder ein Beitrag zählt in den Kassenstand, sobald er als bezahlt ab
     titel: 'Sonstiges',
     fragen: [
       {
+        id: 'wm-tipp',
+        frage: 'Wie funktioniert der WM-Tipp?',
+        antwort: `Unter **[WM-Tipp](/wm-tipp)** tippst du jedes Spiel der Darts-WM – mitmachen kannst du mit deinem MDU-Konto, kostenlos. Für den richtigen Sieger gibt es 3 Punkte, für das genaue Ergebnis 5. Getippt wird bis zum Anpfiff des jeweiligen Spiels; danach siehst du in der Tippübersicht auch die Tipps der anderen.
+
+Dazu kommen die **Vorab-Tipps** (Halbfinalisten, Finalisten, Weltmeister, Zahl der 180er, Neun-Darter, bester Deutscher) – die gehen nur bis zum Anpfiff des ersten WM-Spiels. Die Rangliste gibt es MDU-weit, für deine Liga und für dein Team. Beim ersten Öffnen wählst du, ob du im Gesamtranking mitspielst oder nur in deinem Team.
+
+Es geht um die Ehre: Wer die Gesamtwertung gewinnt, ist **WM-Tippkönig 2027**. Über die Plattform gibt es keinen Einsatz und keine Preise – was ihr im Team untereinander ausmacht, ist eure Sache. Alle Regeln stehen auf der Seite unter „Regeln“.`,
+        stichworte: ['tippspiel', 'wm', 'weltmeisterschaft', 'tippen', 'tippkönig', 'darts-wm'],
+      },
+      {
         id: 'suche',
         frage: 'Wie finde ich einen Spieler, ein Team oder ein Lokal?',
         antwort: `Über die **Lupe oben in der Kopfzeile**, auf jeder Seite. Tippe einen Teil des Namens – die Suche findet Teams, Spieler, Spielstätten, Seiten der Homepage und Antworten aus diesen häufigen Fragen. Umlaute und Großschreibung spielen keine Rolle. Spieler, die nur in der Saison 2025/26 gespielt haben, sind mit „Archiv“ markiert. Neue Spieler und Teams erscheinen spätestens nach etwa einer Stunde.`,

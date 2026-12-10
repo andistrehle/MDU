@@ -12,7 +12,7 @@
 // ============================================================
 
 /** Not-Aus / Freischalter: solange false, sieht nur die Ligaleitung die Seite (Betreiber: „erst sauber vorbereiten“). */
-export const WM_TIPP_LIVE = false;
+export const WM_TIPP_LIVE = true;
 
 /** Rückfall für den Vorab-Schluss, solange kein Spiel mit Beginn eingetragen ist. Sonst gilt das erste Spiel (`vorabSchluss`). */
 export const WM_START = '2026-12-11T19:30:00+01:00';
