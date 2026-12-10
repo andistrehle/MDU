@@ -119,7 +119,8 @@ export function WmTipp() {
     : null;
   // Startfrage (Betreiber 09.12./10.12.2026): einmal, bevor es losgeht, solange sich noch etwas ändern lässt — mit Team die Teilnahme
   // (Pflicht) samt freiwilligem Tippnamen, ohne Team nur der Tippname (überspringbar).
-  const frage = !!teilnahme && vOffen && (teilnahme.team ? teilnahme.nurTeam === null : teilnahme.tippnameAn && !teilnahme.hatZeile && !uebersprungen);
+  const nameFrage = !!teilnahme && teilnahme.tippnameAn && !teilnahme.tippname && !uebersprungen;
+  const frage = !!teilnahme && vOffen && ((teilnahme.team && teilnahme.nurTeam === null) || nameFrage);
   const ueberspringen = () => { try { localStorage.setItem('mdu-wm-tippname-frage', '1'); } catch { /* egal */ } setUebersprungen(true); };
   const mitLeiste = reiter === 'tippen' || reiter === 'uebersicht' || reiter === 'rangliste';
 
@@ -132,7 +133,7 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
-      {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <TeilnahmeWahl t={teilnahme} start ueberspringen={ueberspringen} /> : (
+      {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <StartFrage t={teilnahme} mitName={nameFrage} ueberspringen={ueberspringen} /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
           {reiter === 'tippen' ? <>
@@ -523,6 +524,59 @@ function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; star
       </div>}
       {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
       <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.' : 'Seit dem ersten Anpfiff steht das fest.'}</p>
+    </div>
+  );
+}
+
+/** Startfrage (Betreiber 10.12.2026): ZUERST „Wie heißt du?“ (Tippname, überspringbar), dann — mit Team und noch nicht gewählt —
+ *  „Wo willst du mitspielen?“. Der Name wird erst mit der Teilnahme gespeichert, sonst legte er die Zeile mit „Gesamt“ an. */
+function StartFrage({ t, mitName, ueberspringen }: { t: Teilnahme; mitName: boolean; ueberspringen: () => void }) {
+  const [schritt, setSchritt] = useState<'name' | 'teilnahme'>(mitName ? 'name' : 'teilnahme');
+  const [name, setName] = useState('');
+  const [laeuft, setLaeuft] = useState(false);
+  const [fehler, setFehler] = useState<string | null>(null);
+  const teilnahmeFehlt = t.team && t.nurTeam === null;
+  const speichern = async (patch: { nur_team?: boolean; tippname?: string | null }) => {
+    setLaeuft(true); const f = await t.speichern(patch); setFehler(f); setLaeuft(false);
+    if (f && /Tippnamen/.test(f)) setSchritt('name');
+  };
+  const weiter = async () => {
+    const n = tippnamePruefen(name);
+    if (n.fehler) { setFehler(n.fehler); return; }
+    if (!n.wert) { ueberspringen(); setSchritt('teilnahme'); return; }
+    if (teilnahmeFehlt) { setFehler(null); setSchritt('teilnahme'); return; }
+    await speichern({ tippname: n.wert });
+  };
+  const optionen: [boolean, string, string][] = [
+    [false, 'Gesamtranking + Team', 'Du zählst MDU-weit, in deiner Liga und in deinem Team – und kannst WM-Tippkönig werden.'],
+    [true, 'Nur im Team', 'Du tauchst nur in der Rangliste und Tippübersicht deines Teams auf, für alle anderen bist du unsichtbar.'],
+  ];
+  return (
+    <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 10, borderColor: 'var(--th-accent)' }}>
+      {schritt === 'name' ? <>
+        <div style={{ fontFamily: font, fontWeight: 800, fontSize: 17, color: 'var(--th-text-strong)' }}>Wie heißt du?</div>
+        <p style={{ ...leise, margin: 0, fontSize: 13 }}>Gib dir einen Tippnamen – der steht dann in allen Ranglisten und in der Tippübersicht statt deines Namens, auch für dein Team. Freiwillig: Ohne Tippnamen stehst du mit deinem Kontonamen drin.</p>
+        <input value={name} onChange={e => { setName(e.target.value); setFehler(null); }} maxLength={24} autoFocus placeholder="z. B. Bull's Eye Bernd" style={eingabe}
+          onKeyDown={e => { if (e.key === 'Enter') void weiter(); }} />
+        {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" disabled={laeuft || !name.trim()} onClick={() => void weiter()} style={{ ...knopf(true), border: 'none', cursor: 'pointer', opacity: name.trim() ? 1 : 0.5 }}>Weiter</button>
+          <button type="button" disabled={laeuft} onClick={() => { setName(''); ueberspringen(); setSchritt('teilnahme'); }} style={{ ...knopf(false), cursor: 'pointer', background: 'transparent' }}>Ohne Tippnamen weiter</button>
+        </div>
+        <p style={{ ...leise, margin: 0, fontSize: 12 }}>2 bis 24 Zeichen. Die Ligaleitung sieht, wer dahintersteckt. Ändern kannst du ihn bis zum ersten Anpfiff unter „Regeln“.</p>
+      </> : <>
+        <div style={{ fontFamily: font, fontWeight: 800, fontSize: 17, color: 'var(--th-text-strong)' }}>Wo willst du mitspielen?</div>
+        {name.trim() && <p style={{ ...leise, margin: 0, fontSize: 13 }}>Dein Tippname: <strong style={{ color: 'var(--th-text-strong)' }}>{name.trim()}</strong> · <button type="button" onClick={() => setSchritt('name')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--th-accent)', cursor: 'pointer', fontFamily: font, fontSize: 13 }}>ändern</button></p>}
+        {optionen.map(([wert, ti, text]) => (
+          <button key={ti} type="button" disabled={laeuft} onClick={() => void speichern({ nur_team: wert, ...(name.trim() ? { tippname: tippnamePruefen(name).wert } : {}) })}
+            style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 10, cursor: 'pointer', fontFamily: font, background: 'var(--th-bg-card)', border: '1.5px solid var(--th-line-8)' }}>
+            <span style={{ display: 'block', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)' }}>○ {ti}</span>
+            <span style={{ display: 'block', ...leise, fontSize: 12.5, marginTop: 2 }}>{text}</span>
+          </button>
+        ))}
+        {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
+        <p style={{ ...leise, margin: 0, fontSize: 12 }}>Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.</p>
+      </>}
     </div>
   );
 }
