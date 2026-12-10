@@ -81,6 +81,9 @@ export function WmTipp() {
       const gewuenscht = new URLSearchParams(window.location.search).get('tag');
       const i = gewuenscht ? tage.findIndex(x => x.datum === gewuenscht) : -1;
       setTagIdx(i >= 0 ? i : aktuellerSpieltag(tage, new Date()));
+      // ?reiter=regeln (Link aus der News) öffnet direkt einen Reiter.
+      const r = new URLSearchParams(window.location.search).get('reiter');
+      if (r === 'regeln' || r === 'rangliste' || r === 'uebersicht' || r === 'vorab') { setReiter(r); return; }
       setReiter(i < 0 && vorabOffen(new Date(), st.spiele) && !vorabVollstaendig(v) ? 'vorab' : 'tippen');
     }
   }, []);
