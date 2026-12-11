@@ -92,7 +92,13 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Dat
   for (const s of db) naechsteNr.set(s.runde, Math.max(naechsteNr.get(s.runde) ?? 0, s.nr));
 
   const sortiert = [...quelle].sort((x, y) => (x.start ?? '').localeCompare(y.start ?? ''));
-  for (const q of sortiert) {
+  // Spiel davor auf derselben Bühne = das zuletzt angesetzte davor, höchstens 2 h früher angesetzt (sonst Sitzungspause).
+  const davor = (i: number) => {
+    const q = sortiert[i], p = sortiert[i - 1];
+    if (!q?.start || !p?.start) return null;
+    return new Date(q.start).getTime() - new Date(p.start).getTime() <= 2 * 3600_000 ? p : null;
+  };
+  for (const [i, q] of sortiert.entries()) {
     if (!q.a || !q.b) continue;
     // Anpfiff dieses Spiels; meldet Sport1 es schon als laufend/fertig, ist jetzt Schluss.
     const beginn = (q.laeuft || q.fertig) && (!q.start || !vorbei(q.start)) ? jetztIso : q.start;
@@ -110,8 +116,25 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Dat
     const felder: Aenderung['felder'] = {}, text: string[] = [];
     if (treffer.spieler_a !== a) { felder.spieler_a = a; text.push(`${treffer.spieler_a} → ${a}`); }
     if (treffer.spieler_b !== b) { felder.spieler_b = b; text.push(`${treffer.spieler_b} → ${b}`); }
+    // Verschobener Anpfiff (Betreiber 11.12.2026: „wenn das erste Spiel schneller ist, geht das zweite auch schneller los“).
+    // Gespielt wird nacheinander: Läuft das Spiel davor noch, beginnt dieses frühestens in 10 Min. (der Abgleich läuft alle
+    // 5 Min. und schiebt rechtzeitig weiter); ist es fertig, beginnt dieses spätestens in 5 Min. Lieber ein paar Minuten zu
+    // früh zu als ein Tipp nach dem Anwurf.
+    let ziel = beginn, grund = '';
+    const vor = davor(i);
+    if (!q.laeuft && !q.fertig && q.start && vor && !vorbei(treffer.beginn)) {
+      const jetztMs = jetzt.getTime(), plan = new Date(q.start).getTime();
+      if (vor.laeuft) {
+        const frueh = jetztMs + 10 * 60_000;
+        if (plan < frueh) { ziel = new Date(frueh).toISOString(); grund = 'Spiel davor läuft noch – später'; }
+      } else if (vor.fertig) {
+        const bisher = treffer.beginn ? new Date(treffer.beginn).getTime() : plan;
+        const spaet = Math.min(plan, bisher, jetztMs + 5 * 60_000);
+        if (spaet < plan) { ziel = new Date(spaet).toISOString(); grund = 'Spiel davor fertig – früher'; }
+      }
+    }
     // Ein schon vorbeigegangener Beginn bleibt (nie wieder aufmachen); sonst folgt er Sport1.
-    if (beginn && !vorbei(treffer.beginn) && !zeitGleich(treffer.beginn, beginn)) { felder.beginn = beginn; text.push((q.laeuft || q.fertig) && beginn === jetztIso ? 'läuft schon – Tipps zu' : 'Termin'); }
+    if (ziel && !vorbei(treffer.beginn) && !zeitGleich(treffer.beginn, ziel)) { felder.beginn = ziel; text.push(grund || ((q.laeuft || q.fertig) && ziel === jetztIso ? 'läuft schon – Tipps zu' : 'Termin')); }
     if (q.fertig) {
       if (treffer.sets_a == null || treffer.sets_b == null) { felder.sets_a = sa; felder.sets_b = sb; text.push(`Ergebnis ${sa}:${sb}`); ergebnisse++; }
       else if (treffer.sets_a !== sa || treffer.sets_b !== sb) abweichungen.push(`${a} – ${b}: eingetragen ${treffer.sets_a}:${treffer.sets_b}, Sport1 ${sa}:${sb}`);

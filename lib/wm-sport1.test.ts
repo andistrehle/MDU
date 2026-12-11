@@ -84,3 +84,34 @@ describe('abgleichen', () => {
     expect(abgleichen(db, q, jetzt).aendern).toEqual([]);
   });
 });
+
+// Betreiber 11.12.2026: Anpfiff verschiebt sich mit dem Spiel davor (gespielt wird nacheinander auf einer Bühne).
+describe('abgleichen: Anpfiff folgt dem Spiel davor', () => {
+  const live = (o: object) => ({ ...o, period: 'SECOND_SET', isLive: true });
+  const a = roh('1', 'ROUND_OF_128', '2026-12-11T20:15:00.000Z', 'Hopp, Max', 'Ritchie, Greg');
+  const b = roh('2', 'ROUND_OF_128', '2026-12-11T21:15:00.000Z', 'Littler, Luke', 'Kist, Christian');
+  const dbMit = (beginnB: string) => [
+    spiel('x', 'r1', 1, 'Max Hopp', 'Greg Ritchie', '2026-12-11T20:15:00.000Z'),
+    spiel('y', 'r1', 2, 'Luke Littler', 'Christian Kist', beginnB),
+  ];
+  const beginnVonY = (db: WmSpiel[], quelle: object[], jetzt: string) =>
+    abgleichen(db, sport1Lesen(antwort(quelle)), new Date(jetzt)).aendern.find(x => x.id === 'y')?.felder.beginn;
+
+  it('Spiel davor läuft noch kurz vor dem Plan: frühestens in 10 Minuten', () => {
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T21:10:00Z')).toBe('2026-12-11T21:20:00.000Z');
+  });
+  it('Spiel davor läuft, Plan noch weit weg: bleibt', () => {
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T20:30:00Z')).toBeUndefined();
+  });
+  it('Spiel davor schon fertig: spätestens in 5 Minuten', () => {
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [roh('1', 'ROUND_OF_128', '2026-12-11T20:15:00.000Z', 'Hopp, Max', 'Ritchie, Greg', 3, 1), b], '2026-12-11T20:50:00Z')).toBe('2026-12-11T20:55:00.000Z');
+  });
+  it('schon vorgezogener Beginn wandert nicht wieder nach hinten', () => {
+    expect(beginnVonY(dbMit('2026-12-11T20:55:00.000Z'), [roh('1', 'ROUND_OF_128', '2026-12-11T20:15:00.000Z', 'Hopp, Max', 'Ritchie, Greg', 3, 1), b], '2026-12-11T20:52:00Z')).toBeUndefined();
+  });
+  it('nach einer Sitzungspause (mehr als 2 h) zählt das Spiel davor nicht', () => {
+    const frueh = roh('1', 'ROUND_OF_128', '2026-12-11T13:00:00.000Z', 'Hopp, Max', 'Ritchie, Greg', 3, 1);
+    const db = [spiel('x', 'r1', 1, 'Max Hopp', 'Greg Ritchie', '2026-12-11T13:00:00.000Z'), spiel('y', 'r1', 2, 'Luke Littler', 'Christian Kist', '2026-12-11T21:15:00.000Z')];
+    expect(beginnVonY(db, [frueh, b], '2026-12-11T15:00:00Z')).toBeUndefined();
+  });
+});
