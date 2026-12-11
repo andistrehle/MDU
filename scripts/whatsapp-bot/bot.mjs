@@ -469,6 +469,10 @@ async function main() {
         if (signalAktiv) await signalSenden(vor + text, { anMich: modus === 'live-test' }).catch(() => {});
         await delay(1500);
       };
+      // Tage, an denen die Startnachricht schon von Hand/zu früh rausging (11.12.2026: verspäteter Lauf um 10:26,
+      // Betreiber: „die Aufstellung soll er nicht nochmal schicken“) — Ergebnisse laufen normal.
+      const START_SCHON_GESENDET = ['2026-12-11'];
+      if (modus === 'live' && START_SCHON_GESENDET.includes(heute())) merker.liveStart = [...new Set([...(merker.liveStart || []), live.merkerKey])];
       if (!gepostet.size && !(merker.liveStart || []).includes(live.merkerKey)) {
         await senden(startText(live.s, await aufgebotHolen(live.s.key)));
         if (modus === 'live') merker.liveStart = [...(merker.liveStart || []), live.merkerKey].slice(-60);
