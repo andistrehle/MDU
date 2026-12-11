@@ -13,7 +13,7 @@ import { canManageLeague } from '@/lib/auth/roles';
 import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
-  WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, ausschnitt, punkteVorab,
+  WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, deutscherOffen, deutscherSchluss, deutscherSchlussSpieler, ausschnitt, punkteVorab,
   spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen,
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
@@ -84,7 +84,7 @@ export function WmTipp() {
       // ?reiter=regeln (Link aus der News) öffnet direkt einen Reiter.
       const r = new URLSearchParams(window.location.search).get('reiter');
       if (r === 'regeln' || r === 'rangliste' || r === 'uebersicht' || r === 'vorab') { setReiter(r); return; }
-      setReiter(i < 0 && vorabOffen(new Date(), st.spiele) && !vorabVollstaendig(v) ? 'vorab' : 'tippen');
+      setReiter(i < 0 && vorabOffen(new Date(), st.spiele) && !vorabVollstaendig(v, !deutscherOffen(new Date(), st.spiele)) ? 'vorab' : 'tippen');
     }
   }, []);
   useEffect(() => { if (darf) queueMicrotask(() => void laden()); }, [darf, laden]);
@@ -102,7 +102,7 @@ export function WmTipp() {
   if (!darf) return <div style={karte}><p style={{ ...leise, margin: 0, fontSize: 15 }}>Der WM-Tipp startet bald. Schau in ein paar Tagen wieder vorbei!</p></div>;
 
   const vOffen = vorabOffen(jetzt, stand?.spiele ?? []);
-  const vFehlt = vOffen && !vorabVollstaendig(vorab);
+  const vFehlt = vOffen && !vorabVollstaendig(vorab, !deutscherOffen(jetzt, stand?.spiele ?? []));
   const reiterListe: [Reiter, string][] = [
     ...(vOffen ? [['vorab', vFehlt ? 'Vorab-Tipps ●' : 'Vorab-Tipps ✓'] as [Reiter, string]] : []),
     ['tippen', 'Tippen'], ['uebersicht', 'Tippübersicht'], ['rangliste', 'Rangliste'],
@@ -331,6 +331,7 @@ function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | nul
 function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpiel[]; vorab: WmVorab | null; setVorab: (v: WmVorab) => void; ich: string; jetzt: Date; weiter: () => void }) {
   const offen = vorabOffen(jetzt, spiele);
   const schluss = vorabSchluss(spiele);
+  const dOffen = deutscherOffen(jetzt, spiele), dSchluss = deutscherSchluss(spiele), dSpieler = deutscherSchlussSpieler(spiele);
   const leer: WmVorab = { user_id: ich, vf: [], hf: Array(4).fill(''), finale: ['', ''], weltmeister: '', n180: null, neun_darter: null, bester_deutscher: '' };
   const [v, setV] = useState<WmVorab>(() => vorab ? { ...leer, ...vorab, vf: [], hf: fuellen(vorab.hf, 4), finale: fuellen(vorab.finale, 2) } : leer);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -348,7 +349,7 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
     };
     const { error } = await supabase.from('wm_vorab').upsert(zeile);
     if (error) { setMsg({ ok: false, text: /row-level|policy/i.test(error.message) ? 'Die WM hat begonnen – Vorab-Tipps sind gesperrt.' : error.message }); return; }
-    setVorab(zeile as WmVorab); setMsg({ ok: true, text: vorabVollstaendig(zeile as WmVorab) ? 'Gespeichert ✓' : 'Gespeichert ✓ – es fehlen noch Felder, du kannst sie bis zum Anpfiff ergänzen.' });
+    setVorab(zeile as WmVorab); setMsg({ ok: true, text: vorabVollstaendig(zeile as WmVorab, !dOffen) ? 'Gespeichert ✓' : 'Gespeichert ✓ – es fehlen noch Felder, du kannst sie bis zum Anpfiff ergänzen.' });
   }
 
   // Aufbauende Auswahl (Betreiber 09.12.2026, Klick-Umfrage; Viertelfinale gestrichen): HF aus allen Spielern,
@@ -359,10 +360,10 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
     return { ...o, hf, finale, weltmeister: o.weltmeister && finale.includes(o.weltmeister) ? o.weltmeister : '' };
   };
   const setL = (k: 'hf' | 'finale', i: number, x: string) => setV(o => { const l = [...o[k]]; l[i] = x; return aufraeumen({ ...o, [k]: l }); });
-  const auswahl = (liste: string[], wert: string, optionen: string[], aendern: (x: string) => void, ph: string, leerText: string) => {
+  const auswahl = (liste: string[], wert: string, optionen: string[], aendern: (x: string) => void, ph: string, leerText: string, zu = false) => {
     const frei = optionen.filter(n => n && (n === wert || !liste.includes(n)));
     return (
-      <select value={wert} disabled={!offen || !frei.length} onChange={e => aendern(e.target.value)} style={eingabe} aria-label={ph}>
+      <select value={wert} disabled={!offen || zu || !frei.length} onChange={e => aendern(e.target.value)} style={eingabe} aria-label={ph}>
         <option value="">{frei.length ? `${ph} wählen …` : leerText}</option>
         {wert && !frei.includes(wert) && <option value={wert}>{wert}</option>}
         {frei.map(n => <option key={n} value={n}>{n}</option>)}
@@ -398,7 +399,10 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
           </div>
         </div>
         <label style={leise}>Welcher deutsche Spieler kommt am weitesten? <span style={{ color: 'var(--th-text-faint)' }}>({PUNKTE.besterDeutscher} Punkte)</span>
-          <div style={{ marginTop: 6 }}>{auswahl([], v.bester_deutscher ?? '', WM_DEUTSCHE, x => setV(o => ({ ...o, bester_deutscher: x })), 'Deutschen Spieler', 'Keine Auswahl')}</div>
+          <div style={{ marginTop: 6 }}>{auswahl([], v.bester_deutscher ?? '', WM_DEUTSCHE, x => setV(o => ({ ...o, bester_deutscher: x })), 'Deutschen Spieler', 'Keine Auswahl', !dOffen)}</div>
+          {offen && dSchluss !== schluss && <span style={{ display: 'block', marginTop: 4, fontSize: 12 }}>{dOffen
+            ? <>Diese Frage schließt schon mit dem Anpfiff{dSpieler ? ` von ${dSpieler}` : ''} am {tagText(dSchluss)} um {zeitText(dSchluss)} Uhr.</>
+            : <>Gesperrt: {dSpieler ?? 'Ein deutscher Spieler'} hat schon gespielt.</>}</span>}
         </label>
       </Block>
       {offen && <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

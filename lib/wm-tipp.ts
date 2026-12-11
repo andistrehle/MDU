@@ -258,6 +258,22 @@ export function vorabSchluss(spiele: SchlussSpiel[]): string {
 /** Hängt der Schluss am Spiel von VORAB_BIS_SPIELER? (für den Hinweis „verlängert“) */
 export const vorabVerlaengert = (spiele: SchlussSpiel[]) => spiele.some(s => s.runde === 'r1' && !!s.beginn && (s.spieler_a === VORAB_BIS_SPIELER || s.spieler_b === VORAB_BIS_SPIELER));
 export const vorabOffen = (jetzt: Date, spiele: SchlussSpiel[] = []) => new Date(vorabSchluss(spiele)).getTime() > jetzt.getTime();
+/** „Bester Deutscher“ schließt früher (Betreiber 11.12.2026, Klick-Umfrage): mit dem Anpfiff des ersten Spiels eines deutschen
+ *  Starters, spätestens mit den übrigen Vortipps — sonst wüsste ein Spät-Tipper schon, ob z. B. Max Hopp raus ist.
+ *  SQL wm_deutscher_offen() (Migration 0083) rechnet genauso. */
+export function deutscherSchluss(spiele: SchlussSpiel[]): string {
+  const alle = vorabSchluss(spiele);
+  const zeiten = spiele.filter(s => !!s.beginn && (WM_DEUTSCHE.includes(s.spieler_a ?? '') || WM_DEUTSCHE.includes(s.spieler_b ?? '')))
+    .map(s => new Date(s.beginn!).getTime());
+  return zeiten.length ? new Date(Math.min(new Date(alle).getTime(), ...zeiten)).toISOString() : alle;
+}
+export const deutscherOffen = (jetzt: Date, spiele: SchlussSpiel[] = []) => new Date(deutscherSchluss(spiele)).getTime() > jetzt.getTime();
+/** Name des Deutschen, dessen Spiel die Frage schließt (für den Hinweis). */
+export function deutscherSchlussSpieler(spiele: SchlussSpiel[]): string | null {
+  const s = [...spiele].filter(x => !!x.beginn && (WM_DEUTSCHE.includes(x.spieler_a ?? '') || WM_DEUTSCHE.includes(x.spieler_b ?? '')))
+    .sort((a, b) => new Date(a.beginn!).getTime() - new Date(b.beginn!).getTime())[0];
+  return s ? (WM_DEUTSCHE.includes(s.spieler_a ?? '') ? s.spieler_a! : s.spieler_b!) : null;
+}
 
 // ── Spieltage, Tippübersicht, Tagessieger, Erinnerung (Betreiber 09.12.2026, Klick-Umfrage „wie Kicktipp“) ──
 // Spieltag = jeder WM-Tag (Berliner Datum). Spiele ohne Beginn bilden am Ende einen eigenen „Termin offen“-Tag.
@@ -283,10 +299,10 @@ export function aktuellerSpieltag(tage: WmSpieltag[], jetzt: Date): number {
 }
 
 /** Vorab-Tipps komplett? (4 HF, 2 Finalisten, Weltmeister, alle drei Bonusfragen) */
-export function vorabVollstaendig(v: WmVorab | null): boolean {
+export function vorabVollstaendig(v: WmVorab | null, deutscherZu = false): boolean {
   if (!v) return false;
   const voll = (l: string[], n: number) => l.filter(x => x && x.trim()).length >= n;
-  return voll(v.hf, 4) && voll(v.finale, 2) && !!v.weltmeister?.trim() && v.n180 != null && v.neun_darter != null && !!v.bester_deutscher?.trim();
+  return voll(v.hf, 4) && voll(v.finale, 2) && !!v.weltmeister?.trim() && v.n180 != null && v.neun_darter != null && (deutscherZu || !!v.bester_deutscher?.trim());
 }
 
 /** Spieltagswertung („Tagessieger“): nur Spielpunkte der Spiele dieses Tages; alle, die an dem Tag etwas getippt haben.

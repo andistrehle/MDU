@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -280,5 +280,34 @@ describe('kurzName', () => {
     expect(kurzName({ display_name: 'Tom Meier' })).toBe('Tom M.');
     expect(kurzName({ display_name: 'Tom' })).toBe('Tom');
     expect(kurzName({})).toBe('Ohne Namen');
+  });
+});
+
+// Betreiber 11.12.2026 (Klick-Umfrage): „bester Deutscher“ schließt mit Max Hopps Spiel (Spiel 2, 21:15 Berlin = 20:15 UTC),
+// alle anderen Vortipps erst mit Littler (22:15 Berlin = 21:15 UTC).
+describe('bester Deutscher schließt früher', () => {
+  const s = (nr: number, beginn: string, a: string, b: string) => ({ nr, runde: 'r1' as const, beginn, spieler_a: a, spieler_b: b });
+  const abend = [
+    s(1, '2026-12-11T19:15:00Z', 'Joe Cullen', 'Tommy Morris'),
+    s(2, '2026-12-11T20:15:00Z', 'Max Hopp', 'Greg Ritchie'),
+    s(3, '2026-12-11T21:15:00Z', 'Luke Littler', 'Christian Kist'),
+  ];
+  it('Schluss = Anpfiff des ersten Deutschen', () => {
+    expect(deutscherSchluss(abend)).toBe('2026-12-11T20:15:00.000Z');
+    expect(deutscherSchlussSpieler(abend)).toBe('Max Hopp');
+  });
+  it('vor Hopps Anpfiff offen, danach zu — der Rest bleibt offen', () => {
+    expect(deutscherOffen(new Date('2026-12-11T20:14:59Z'), abend)).toBe(true);
+    expect(deutscherOffen(new Date('2026-12-11T20:15:00Z'), abend)).toBe(false);
+    expect(vorabOffen(new Date('2026-12-11T20:30:00Z'), abend)).toBe(true);
+  });
+  it('nie später als die übrigen Vortipps', () => {
+    const spaet = [s(1, '2026-12-11T21:15:00Z', 'Luke Littler', 'Christian Kist'), s(2, '2026-12-11T23:00:00Z', 'Max Hopp', 'Greg Ritchie')];
+    expect(deutscherSchluss(spaet)).toBe('2026-12-11T21:15:00.000Z');
+  });
+  it('vollständig ohne bester Deutscher, wenn die Frage zu ist', () => {
+    const v = { user_id: 'u', vf: [], hf: ['A', 'B', 'C', 'D'], finale: ['A', 'B'], weltmeister: 'A', n180: 900, neun_darter: false, bester_deutscher: null };
+    expect(vorabVollstaendig(v)).toBe(false);
+    expect(vorabVollstaendig(v, true)).toBe(true);
   });
 });
