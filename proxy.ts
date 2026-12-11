@@ -161,7 +161,10 @@ function abweisungsSeite(ansetzen: boolean): string {
   main { max-width:34rem; margin:0 auto; background:#fff; border:1px solid #DDE5F0;
          border-radius:14px; padding:26px 24px; }
   h1 { margin:0 0 14px; font-size:1.25rem; color:#1F3B73; }
-  ul { padding-left:20px; } li { margin:6px 0; }
+  ul, ol { padding-left:20px; } li { margin:6px 0; }
+  details { margin:16px 0; padding:12px 14px; background:#F3F7FC;
+            border:1px solid #DDE5F0; border-radius:10px; }
+  summary { cursor:pointer; }
   a { color:#D61A1A; }
 </style></head>
 <body><main>
@@ -179,34 +182,77 @@ function abweisungsSeite(ansetzen: boolean): string {
   <p>Diese Meldung erscheint, wenn die Abfrage abgebrochen wurde oder das
      Passwort nicht gepasst hat. <strong>Seite neu laden</strong>, dann fragt
      der Browser erneut.</p>
+  <details>
+    <summary><strong>Es kommt gar keine Abfrage?</strong></summary>
+    <p>Dann hat sich der Browser etwas gemerkt oder zeigt das kleine Fenster
+       nicht. Der Reihe nach:</p>
+    <ol>
+      <li>Seite <strong>neu laden</strong> (herunterziehen).</li>
+      <li>In einem <strong>privaten Fenster</strong> öffnen — dort weiß der
+          Browser nichts von vorher.</li>
+      <li>Hast du die Seite aus Facebook oder WhatsApp heraus geöffnet? Dann
+          im Menü <strong>„In Chrome öffnen"</strong> bzw. „In Safari öffnen"
+          wählen — die eingebauten Browser dieser Apps zeigen die
+          Passwortabfrage teils gar nicht.</li>
+      <li>Hilft nichts davon: ein <strong>gespeichertes falsches Passwort</strong>
+          löschen (Browser-Einstellungen → Passwörter → mdc-ranking.de) oder
+          einen anderen Browser nehmen.</li>
+    </ol>
+  </details>
   <p><a href="/">Zurück zur Startseite</a></p>
 </main></body></html>`;
 }
 
 /**
- * Holt der Browser die Seite im Hintergrund, ohne dass jemand darauf geklickt
- * hat? Next lädt Ziele vorab, sobald ein `Link` ins Blickfeld scrollt, und
- * Browser tun das von sich aus auch.
+ * Will hier gerade ein MENSCH eine Seite aufmachen — oder holt der Browser
+ * im Hintergrund etwas?
  *
- * Das ist der Grund für ein hässliches Verhalten: Ein Vorabruf auf `/admin`
- * bekommt eine 401 mit `WWW-Authenticate` — und daraufhin fragt der Browser
- * mitten im Scrollen nach dem Passwort, obwohl der Besucher nirgends
- * hingewollt hat. Bei so einem Abruf bleibt der Kopf deshalb weg: Die Antwort
- * ist weiterhin 401, aber ohne Aufforderung fragt niemand.
+ * Daran hängt eine einzige Entscheidung: ob die 401 den Kopf
+ * `WWW-Authenticate` trägt. Mit ihm fragt der Browser nach dem Passwort, ohne
+ * ihn zeigt er nur die Seite. Beides kann schiefgehen:
  *
- * ACHTUNG, das erwischt NICHT alles: Den Vorabruf des Next-Routers
- * (`next-router-prefetch`) bekommt der Proxy gar nicht zu sehen — Next
- * entfernt diesen Kopf absichtlich, damit RSC- und HTML-Abrufe gleich
- * behandelt werden (siehe `next/dist/docs/…/proxy.md`, „RSC requests and
- * rewrites"). Deshalb ist die eigentliche Vorsorge, dass Verweise auf
- * `/admin` als gewöhnliches `<a>` gesetzt werden statt als `Link`: Dann
- * entsteht der Vorabruf erst gar nicht.
+ *   • Fragt er bei einem Abruf im Hintergrund, steht die Passwortabfrage
+ *     mitten im Scrollen auf dem Bildschirm, obwohl niemand dorthin wollte.
+ *   • Fragt er bei einem echten Seitenaufruf NICHT, steht der Wirt vor der
+ *     Hinweisseite und kommt nie hinein — er bekommt gar keine Gelegenheit,
+ *     das Passwort einzutippen.
+ *
+ * Entschieden wird deshalb an `Sec-Fetch-Dest`, und nicht mehr an `Purpose`.
+ * Nachgemessen am fertigen Build (11.12.2026), das ist der Grund:
+ *
+ *   echter Seitenaufruf   dest=document  mode=navigate   (sonst nichts)
+ *   Vorabruf des Routers  dest=empty     mode=cors
+ *   Chrome-Prerender      dest=document  mode=navigate   + Sec-Purpose: prefetch
+ *
+ * Die alte Regel sah nur auf `Purpose`/`Sec-Purpose` und lag damit in BEIDE
+ * Richtungen falsch: Den Vorabruf des Next-Routers erwischte sie gar nicht
+ * (Next entfernt `next-router-prefetch`, bevor der Proxy ihn sieht — siehe
+ * `next/dist/docs/…/proxy.md`, „RSC requests and rewrites"; nachgemessen kam
+ * er hier als `null` an). Den Prerender von Chrome dagegen erwischte sie —
+ * und der IST ein Seitenaufruf: Wer die Adresse in die Leiste tippt, dessen
+ * Chrome lädt sie vorab, bekam die 401 ohne Aufforderung, und damit war die
+ * Seite ohne Passwortabfrage da. Genau das ist einem Wirt am 11.12.2026
+ * passiert — „es kommt immer die Seite, ohne dass er eine Chance hat, ein
+ * Passwort einzugeben".
+ *
+ * Beim Prerender zu fragen schadet nicht: Chrome zeigt dafür keinen Dialog,
+ * es verwirft den vorgeladenen Versuch und holt die Seite beim echten
+ * Aufruf noch einmal — dann kommt die Abfrage.
+ *
+ * OHNE `Sec-Fetch-Dest` wird gefragt. Safari bringt die Fetch-Metadaten erst
+ * ab 16.4 mit, und diese Seite bedient absichtlich noch iOS 15 (siehe
+ * `browserslist`). Lieber einmal zu viel gefragt als jemanden aussperren.
  */
-function istVorabruf(request: NextRequest): boolean {
+function istSeitenaufruf(request: NextRequest): boolean {
   const h = request.headers;
-  return h.get('x-middleware-prefetch') === '1'
+  const ziel = h.get('sec-fetch-dest');
+  if (ziel) return ziel === 'document';
+
+  // Alte Browser: nur die ausdrücklich als Vorabruf gekennzeichneten Abrufe
+  // bleiben stumm, alles andere gilt als Seitenaufruf.
+  return !(h.get('x-middleware-prefetch') === '1'
     || h.get('purpose') === 'prefetch'
-    || (h.get('sec-purpose') ?? '').includes('prefetch');
+    || (h.get('sec-purpose') ?? '').includes('prefetch'));
 }
 
 /**
@@ -296,9 +342,9 @@ function mdcAdminGuard(request: NextRequest, pfad: string): NextResponse | null 
     return null;
   }
 
-  // Ein Vorabruf ohne Zugangsdaten ist kein Rateversuch — sonst sperrte sich
-  // jemand aus, nur weil der Browser eine Seite im Hintergrund geholt hat.
-  if (!istVorabruf(request)) {
+  // Ein Abruf im Hintergrund ohne Zugangsdaten ist kein Rateversuch — sonst
+  // sperrte sich jemand aus, nur weil der Browser etwas vorgeladen hat.
+  if (istSeitenaufruf(request)) {
     if (zuVieleFehlversuche(schluessel)) {
       return withSecurityHeaders(new NextResponse(GESPERRT, {
         status: 429,
@@ -316,7 +362,7 @@ function mdcAdminGuard(request: NextRequest, pfad: string): NextResponse | null 
     'Cache-Control': 'no-store',
   };
   // Nur wer wirklich hierher wollte, wird nach dem Passwort gefragt.
-  if (!istVorabruf(request)) {
+  if (istSeitenaufruf(request)) {
     kopf['WWW-Authenticate'] = 'Basic realm="MDC Turnierverwaltung", charset="UTF-8"';
   }
 

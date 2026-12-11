@@ -1158,6 +1158,16 @@ frühere, `app/mdc/spieler/[id]/page.tsx` leitet von dort dauerhaft um.
   `sec-purpose`, `x-middleware-prefetch`), aber `next-router-prefetch` sieht er NICHT:
   Next entfernt den Kopf absichtlich (`next/dist/docs/…/proxy.md`, „RSC requests and
   rewrites"). Das `<a>` ist deshalb die eigentliche Vorsorge.
+  **Die 401 trägt `WWW-Authenticate` nur bei einem echten Seitenaufruf** (`istSeitenaufruf` in
+  `proxy.ts`), entschieden an `Sec-Fetch-Dest` — NICHT mehr an `Purpose`/`Sec-Purpose`. Nachgemessen
+  am fertigen Build (11.12.2026): Seitenaufruf `dest=document`, Vorabruf des Routers `dest=empty`
+  (`next-router-prefetch` kommt beim Proxy gar nicht an), Chrome-Prerender `dest=document` PLUS
+  `Sec-Purpose: prefetch`. Die alte Regel sah nur auf `Purpose` und sperrte damit den Prerender aus:
+  Wer die Adresse in die Leiste tippte, bekam die Hinweisseite ganz OHNE Passwortabfrage (einem Wirt
+  am 11.12.2026 passiert). Ohne `Sec-Fetch-Dest` (Safari ≤ 16.3, iOS 15) wird gefragt — lieber einmal
+  zu viel als jemanden aussperren. Die Abweisungsseite hat dazu den Block „Es kommt gar keine Abfrage?"
+  (neu laden · privates Fenster · aus der Facebook-/WhatsApp-Ansicht in Chrome/Safari öffnen ·
+  gespeichertes falsches Passwort löschen).
   Dieselben Verweise tragen seit 26.11.2026 `rel="nofollow"` (Fußzeile, Kopfzeile, Wirte-Login auf
   `/spielorte`): Google folgte ihnen von JEDER Seite aus, prallte an `Disallow: /admin` ab und meldete
   „Durch robots.txt blockiert" in der Search Console. Gesperrt bleibt der Bereich, die Meldung entsteht
