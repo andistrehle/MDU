@@ -4,7 +4,7 @@
 // Betreiber, 25.11.2026, per Klick-Umfrage:
 //  · Jedes Spiel tippen: Sieger richtig 3 Punkte, genaues Ergebnis 5. (Bei „first to n Sätze“ ist das genaue
 //    Ergebnis dasselbe wie die richtige Satzdifferenz — eine eigene Stufe dafür gibt es deshalb nicht.)
-//  · Vorab bis zum ersten Spiel: je richtiger Halbfinalist 5, Finalist 8, Weltmeister 15 (Viertelfinalisten gestrichen, Betreiber 09.12.2026).
+//  · Vorab bis zum Beginn des Spiels von Luke Littler (verlängert 11.12.2026, vorher erstes Spiel): je richtiger Halbfinalist 5, Finalist 8, Weltmeister 15 (Viertelfinalisten gestrichen, Betreiber 09.12.2026).
 //  · Bonusfragen: Anzahl 180er im Turnier (nächster dran 10, Platz 2 und 3 je 5), Neun-Darter ja/nein 5,
 //    bester Deutscher 5.
 //  · Wertungen: Gesamt-MDU, je Liga, je Mannschaft — nur mit MDU-Konto. KEIN Geld, keine Sachpreise: nur Ehre (Betreiber 09.12.2026).
@@ -243,12 +243,21 @@ function berlinIso(j: number, mo: number, t: number, h: number, mi: number): str
 
 /** Tipp noch änderbar? Bis zum Beginn des Spiels (ohne Beginn: offen). */
 export const tippOffen = (s: Pick<WmSpiel, 'beginn'>, jetzt: Date) => !s.beginn || new Date(s.beginn).getTime() > jetzt.getTime();
-/** Vorab-Tipps schließen mit dem Anpfiff des ERSTEN Spiels (Betreiber 09.12.2026; SQL wm_vorab_offen() rechnet genauso). */
-export function vorabSchluss(spiele: Pick<WmSpiel, 'beginn'>[]): string {
+/** Vorab-Tipps verlängert bis zum Beginn des Spiels dieses Spielers in Runde 1 (Betreiber 11.12.2026; vorher: erstes Spiel).
+ *  Die Uhrzeit kommt aus dem Spielplan, nie fest im Code. SQL wm_vorab_offen() (Migration 0082) rechnet genauso. */
+export const VORAB_BIS_SPIELER = 'Luke Littler';
+type SchlussSpiel = Pick<WmSpiel, 'beginn'> & Partial<Pick<WmSpiel, 'runde' | 'spieler_a' | 'spieler_b'>>;
+/** Ende der Vorab-Tipps: Beginn des Erstrundenspiels von VORAB_BIS_SPIELER; fehlt es (oder seine Uhrzeit), das erste Spiel;
+ *  ohne Spielplan WM_START. */
+export function vorabSchluss(spiele: SchlussSpiel[]): string {
+  const sein = spiele.find(s => s.runde === 'r1' && !!s.beginn && (s.spieler_a === VORAB_BIS_SPIELER || s.spieler_b === VORAB_BIS_SPIELER));
+  if (sein?.beginn) return new Date(sein.beginn).toISOString();
   const zeiten = spiele.map(s => s.beginn).filter((b): b is string => !!b).map(b => new Date(b).getTime());
   return zeiten.length ? new Date(Math.min(...zeiten)).toISOString() : WM_START;
 }
-export const vorabOffen = (jetzt: Date, spiele: Pick<WmSpiel, 'beginn'>[] = []) => new Date(vorabSchluss(spiele)).getTime() > jetzt.getTime();
+/** Hängt der Schluss am Spiel von VORAB_BIS_SPIELER? (für den Hinweis „verlängert“) */
+export const vorabVerlaengert = (spiele: SchlussSpiel[]) => spiele.some(s => s.runde === 'r1' && !!s.beginn && (s.spieler_a === VORAB_BIS_SPIELER || s.spieler_b === VORAB_BIS_SPIELER));
+export const vorabOffen = (jetzt: Date, spiele: SchlussSpiel[] = []) => new Date(vorabSchluss(spiele)).getTime() > jetzt.getTime();
 
 // ── Spieltage, Tippübersicht, Tagessieger, Erinnerung (Betreiber 09.12.2026, Klick-Umfrage „wie Kicktipp“) ──
 // Spieltag = jeder WM-Tag (Berliner Datum). Spiele ohne Beginn bilden am Ende einen eigenen „Termin offen“-Tag.

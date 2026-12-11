@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -109,6 +109,39 @@ describe('Vorab-Schluss = Anpfiff des ersten Spiels', () => {
   });
   it('ohne Spielplan gilt WM_START', () => {
     expect(vorabSchluss([sp(null)])).toBe(WM_START);
+  });
+});
+
+// Betreiber 11.12.2026: Vortipps verlängert bis zum Beginn des Spiels von Luke Littler (drittes Spiel des Eröffnungsabends).
+// Erwartete Zeiten von Hand: Spiel 1 20:15, Spiel 2 21:15, Littler 22:15 Berliner Zeit (= 19:15/20:15/21:15 UTC).
+describe('Vorab-Schluss verlängert bis zum Spiel von Luke Littler', () => {
+  const s = (nr: number, beginn: string | null, a: string, b: string) => ({ nr, runde: 'r1' as const, beginn, spieler_a: a, spieler_b: b });
+  const abend = [
+    s(1, '2026-12-11T19:15:00Z', 'Joe Cullen', 'Tommy Morris'),
+    s(2, '2026-12-11T20:15:00Z', 'Max Hopp', 'Greg Ritchie'),
+    s(3, '2026-12-11T21:15:00Z', 'Luke Littler', 'Christian Kist'),
+    s(4, '2026-12-11T22:15:00Z', 'Jeffrey De Graaf', 'David Fidler'),
+  ];
+  it('Schluss = Beginn des Littler-Spiels, aus dem Spielplan', () => {
+    expect(vorabSchluss(abend)).toBe('2026-12-11T21:15:00.000Z');
+    expect(vorabVerlaengert(abend)).toBe(true);
+  });
+  it('Vortipp vor der neuen Frist angenommen, danach abgelehnt', () => {
+    expect(vorabOffen(new Date('2026-12-11T21:14:59Z'), abend)).toBe(true);
+    expect(vorabOffen(new Date('2026-12-11T21:15:00Z'), abend)).toBe(false);
+    // auch nach Spiel 1 und 2 noch offen
+    expect(vorabOffen(new Date('2026-12-11T20:30:00Z'), abend)).toBe(true);
+  });
+  it('Spiele 1 und 2 schließen weiter mit ihrem eigenen Beginn, Littler bis zu seinem', () => {
+    const nachZwei = new Date('2026-12-11T20:16:00Z');
+    expect(tippOffen(abend[0], nachZwei)).toBe(false);
+    expect(tippOffen(abend[1], nachZwei)).toBe(false);
+    expect(tippOffen(abend[2], nachZwei)).toBe(true);
+    expect(tippOffen(abend[2], new Date('2026-12-11T21:15:00Z'))).toBe(false);
+  });
+  it('ohne Littler im Plan wieder das erste Spiel', () => {
+    expect(vorabSchluss(abend.filter(x => x.nr !== 3))).toBe('2026-12-11T19:15:00.000Z');
+    expect(vorabVerlaengert(abend.filter(x => x.nr !== 3))).toBe(false);
   });
 });
 

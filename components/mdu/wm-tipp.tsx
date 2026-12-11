@@ -13,7 +13,7 @@ import { canManageLeague } from '@/lib/auth/roles';
 import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
-  WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, ausschnitt, punkteVorab,
+  WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, ausschnitt, punkteVorab,
   spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen,
   type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
@@ -116,7 +116,7 @@ export function WmTipp() {
           if (!supabase) return 'Keine Verbindung.';
           const { error } = await supabase.from('wm_teilnahme').upsert({ user_id: stand.ich.id, ...patch, updated_at: new Date().toISOString() });
           if (error) return error.code === '23505' ? 'Den Tippnamen hat schon jemand – nimm bitte einen anderen.'
-            : vOffen ? 'Speichern fehlgeschlagen.' : 'Seit dem ersten Anpfiff steht das fest.';
+            : vOffen ? 'Speichern fehlgeschlagen.' : 'Seit dem Ende der Vorab-Tipps steht das fest.';
           await laden(); return null;
         } }
     : null;
@@ -376,7 +376,8 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
       {offen ? (
         <div style={{ ...karte, borderColor: 'var(--th-accent)' }}>
           <div style={{ fontFamily: font, fontWeight: 800, fontSize: 15, color: 'var(--th-text-strong)' }}>Zuerst deine Vorab-Tipps</div>
-          <p style={{ ...leise, margin: '4px 0 0' }}>Wer kommt ins Halbfinale, wer wird Weltmeister, dazu drei Bonusfragen. Abgabe bis zum Anpfiff des ersten Spiels am {tagText(schluss)} um {zeitText(schluss)} Uhr – <strong>{restText(schluss, jetzt)}</strong>. Bis dahin kannst du alles ändern. Danach geht’s zu den Spielen.</p>
+          {vorabVerlaengert(spiele) && <p style={{ margin: '6px 0 0', fontSize: 13.5, fontWeight: 700, color: 'var(--th-accent)' }}>Vortipps verlängert bis zum Beginn des Spiels von {VORAB_BIS_SPIELER}.</p>}
+          <p style={{ ...leise, margin: '4px 0 0' }}>Wer kommt ins Halbfinale, wer wird Weltmeister, dazu drei Bonusfragen. Abgabe bis {tagText(schluss)} um {zeitText(schluss)} Uhr – <strong>{restText(schluss, jetzt)}</strong>. Bis dahin kannst du alles ändern. Danach geht’s zu den Spielen.</p>
         </div>
       ) : <p style={{ ...leise, margin: 0 }}>Die WM läuft – die Vorab-Tipps sind gesperrt.</p>}
       <Block titel={`Halbfinalisten · je ${PUNKTE.hf} Punkte`}>
@@ -482,7 +483,7 @@ function tippnamePruefen(roh: string): { wert: string | null; fehler?: string } 
 }
 
 /** Teilnahme „Gesamtranking + Team“ / „nur im Team“ (Betreiber 09.12.2026) und freiwilliger Tippname (10.12.2026):
- *  als Startfrage und als Einstellung in Rangliste/Regeln. Beides bis zum ersten Anpfiff änderbar. */
+ *  als Startfrage und als Einstellung in Rangliste/Regeln. Beides bis zum Ende der Vorab-Tipps änderbar. */
 function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; start?: boolean; ueberspringen?: () => void }) {
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -526,7 +527,7 @@ function TeilnahmeWahl({ t, start = false, ueberspringen }: { t: Teilnahme; star
         <button type="button" onClick={ueberspringen} style={{ ...knopf(false), cursor: 'pointer', background: 'transparent' }}>Ohne Tippnamen weiter</button>
       </div>}
       {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
-      <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.' : 'Seit dem ersten Anpfiff steht das fest.'}</p>
+      <p style={{ ...leise, margin: 0, fontSize: 12 }}>{t.offen ? 'Ändern kannst du das bis zum Ende der Vorab-Tipps, danach steht es fest.' : 'Seit dem Ende der Vorab-Tipps steht das fest.'}</p>
     </div>
   );
 }
@@ -567,7 +568,7 @@ function StartFrage({ t, mitName, ueberspringen }: { t: Teilnahme; mitName: bool
           <button type="button" disabled={laeuft || !name.trim()} onClick={() => void weiter()} style={{ ...knopf(true), border: 'none', cursor: 'pointer', opacity: name.trim() ? 1 : 0.5 }}>Weiter</button>
           <button type="button" disabled={laeuft} onClick={() => { setName(''); ueberspringen(); setSchritt('teilnahme'); }} style={{ ...knopf(false), cursor: 'pointer', background: 'transparent' }}>Ohne Tippnamen weiter</button>
         </div>
-        <p style={{ ...leise, margin: 0, fontSize: 12 }}>2 bis 24 Zeichen. Die Ligaleitung sieht, wer dahintersteckt. Ändern kannst du ihn bis zum ersten Anpfiff unter „Regeln“.</p>
+        <p style={{ ...leise, margin: 0, fontSize: 12 }}>2 bis 24 Zeichen. Die Ligaleitung sieht, wer dahintersteckt. Ändern kannst du ihn bis zum Ende der Vorab-Tipps unter „Regeln“.</p>
       </> : <>
         <div style={{ fontFamily: font, fontWeight: 800, fontSize: 17, color: 'var(--th-text-strong)' }}>Wo willst du mitspielen?</div>
         {name.trim() && <p style={{ ...leise, margin: 0, fontSize: 13 }}>Dein Tippname: <strong style={{ color: 'var(--th-text-strong)' }}>{name.trim()}</strong> · <button type="button" onClick={() => setSchritt('name')} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--th-accent)', cursor: 'pointer', fontFamily: font, fontSize: 13 }}>ändern</button></p>}
@@ -579,7 +580,7 @@ function StartFrage({ t, mitName, ueberspringen }: { t: Teilnahme; mitName: bool
           </button>
         ))}
         {fehler && <p role="alert" style={{ margin: 0, fontFamily: font, fontSize: 12.5, color: 'var(--th-loss)' }}>{fehler}</p>}
-        <p style={{ ...leise, margin: 0, fontSize: 12 }}>Ändern kannst du das bis zum ersten Anpfiff, danach steht es fest.</p>
+        <p style={{ ...leise, margin: 0, fontSize: 12 }}>Ändern kannst du das bis zum Ende der Vorab-Tipps, danach steht es fest.</p>
       </>}
     </div>
   );
@@ -596,7 +597,7 @@ function Regeln({ teilnahme }: { teilnahme: Teilnahme | null }) {
         <p style={{ ...leise, margin: '8px 0 0' }}>Tippen bis zum Spielbeginn. Ein genaues Ergebnis ist zugleich die richtige Satzdifferenz – deshalb keine eigene Stufe dafür.</p>
       </div>
       <div style={karte}>
-        <div style={{ fontWeight: 800, marginBottom: 6, color: 'var(--th-text-strong)' }}>Vorab bis zum ersten Anpfiff</div>
+        <div style={{ fontWeight: 800, marginBottom: 6, color: 'var(--th-text-strong)' }}>Vorab bis zum Beginn des Spiels von {VORAB_BIS_SPIELER}</div>
         {zeile('je richtiger Halbfinalist', `${PUNKTE.hf} Punkte`)}
         {zeile('je richtiger Finalist', `${PUNKTE.finale} Punkte`)}
         {zeile('Weltmeister', `${PUNKTE.weltmeister} Punkte`)}
@@ -611,7 +612,7 @@ function Regeln({ teilnahme }: { teilnahme: Teilnahme | null }) {
         <p style={{ margin: 0 }}>Die MDU bietet eine Gesamtwertung über alle Tipper. Mitmachen ist kostenlos, es geht um die Ehre:</p>
         <ul style={{ margin: '8px 0 0', paddingLeft: 18 }}>{WM_PREISE.map(p => <li key={p}>{p}</li>)}</ul>
         <p style={{ margin: '10px 0 0' }}>{WM_TEAM_HINWEIS}</p>
-        <p style={{ ...leise, margin: '8px 0 0' }}>Die Rangliste lässt sich auch auf deine Liga oder dein Team filtern – mit einem Tipp zählst du überall mit. Wer lieber nur im Team mitspielt, kann das wählen (bis zum ersten Anpfiff) und taucht dann in Gesamt- und Liga-Wertung nicht auf. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger.</p>
+        <p style={{ ...leise, margin: '8px 0 0' }}>Die Rangliste lässt sich auch auf deine Liga oder dein Team filtern – mit einem Tipp zählst du überall mit. Wer lieber nur im Team mitspielt, kann das wählen (bis zum Ende der Vorab-Tipps) und taucht dann in Gesamt- und Liga-Wertung nicht auf. Bei Gleichstand zählen mehr genaue Ergebnisse, dann mehr richtige Sieger.</p>
       </div>
       {teilnahme && <TeilnahmeWahl t={teilnahme} />}
       <p style={{ ...leise, margin: 0 }}>Die Runden: {RUNDEN.map(r => r.name).join(' · ')}.</p>
