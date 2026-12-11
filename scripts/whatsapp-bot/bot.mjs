@@ -428,6 +428,11 @@ async function main() {
     if (modus === 'live' && (merker.liveFertig || []).includes(live.merkerKey)) { sag('Live-Ticker für dieses Spiel ist schon abgeschlossen.'); return; }
     // Warten VOR dem Anmelden (13.11.2026: 75 Min. mit offener, ungenutzter Verbindung → WhatsApp trennte, „Connection Closed“).
     if (modus === 'live' && !(merker.liveStart || []).includes(live.merkerKey)) {
+      // Zu früh gestartet (11.12.2026: GitHub startete den Abendlauf vom Vortag erst um 10:26 Uhr — die
+      // Startnachricht für das 20-Uhr-Spiel ging sofort raus, weil das Warten nur bis 6 h reichte): mehr als
+      // 3 h vor Anwurf nichts tun, die Abendläufe (18:47/19:17 UTC) übernehmen.
+      const bis = minutenBis(live.s.uhrzeit);
+      if (bis !== null && bis - 30 > 180) { sag(`Noch ${bis} Min. bis Anwurf – zu früh, der Abendlauf übernimmt.`); return; }
       await wartenBisStart(live.s.uhrzeit);
       live.ende = Date.now() + 4 * 3600_000; // Job-Grenze 320 Min.: Wartezeit + Spiel müssen hineinpassen
       live.s = (await tickerHolen().catch(() => null)) || live.s;
