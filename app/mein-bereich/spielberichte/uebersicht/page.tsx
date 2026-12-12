@@ -50,9 +50,14 @@ export default function SpielberichteUebersichtPage() {
     .filter(r => r.home_captain_user_id === myId || (myTeamId && (r.guest_team_id === myTeamId || r.home_team_id === myTeamId)))
     .sort((a, b) => (b.matchday ?? -1) - (a.matchday ?? -1) || (b.match_date ?? '').localeCompare(a.match_date ?? ''));
   const toReview = (rows ?? [])
-    .filter(r => darfBestaetigen && bestaetigendesTeam(r) === myTeamId && r.home_captain_user_id !== myId && r.status === 'submitted')
+    .filter(r => darfBestaetigen && bestaetigendesTeam(r) === myTeamId && r.status === 'submitted')
     .sort((a, b) => (b.matchday ?? -1) - (a.matchday ?? -1) || (b.match_date ?? '').localeCompare(a.match_date ?? ''));
-  const isOwner = (r: MatchReport) => r.home_captain_user_id === myId;
+  // Seit 03.12.2026 dürfen beide Teams den Entwurf anlegen — wer ihn angelegt hat
+  // (home_captain_user_id), sagt deshalb nichts mehr darüber, wer bestätigt. Bestätigen
+  // muss immer `bestaetigendesTeam`, auch wenn man den Bericht selbst begonnen hat
+  // (12.12.2026, Funny Darters fehlte der Knopf). Heim/Gast nach der Team-Kennung.
+  const isOwner = (r: MatchReport) => myTeamId ? r.home_team_id === myTeamId : r.home_captain_user_id === myId;
+  const eintragend = (r: MatchReport) => myTeamId ? bestaetigendesTeam(r) !== myTeamId : r.home_captain_user_id === myId;
 
   async function onConfirm(id: string) {
     // Unwiderrufliche Aktion: Bericht wird gesperrt + Original-Fotos gelöscht.
@@ -135,7 +140,7 @@ export default function SpielberichteUebersichtPage() {
                             <td style={d}>{r.guest_team_name}</td>
                             <td style={{ ...d, fontWeight: 700 }}>{r.spiele_home}:{r.spiele_guest}</td>
                             <td style={{ ...d, fontWeight: 700, color: r.status === 'confirmed' ? 'var(--th-win)' : r.status === 'changes_requested' ? 'var(--th-gold)' : 'var(--th-text-muted)' }}>{REPORT_STATUS_LABELS[r.status]}</td>
-                            <td style={d}><Link href={`/mein-bereich/spielberichte?id=${r.id}`} style={{ fontWeight: 700, color: 'var(--th-accent)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{isOwner(r) && r.status !== 'confirmed' ? 'Bearbeiten' : 'Ansehen'}</Link></td>
+                            <td style={d}><Link href={`/mein-bereich/spielberichte?id=${r.id}`} style={{ fontWeight: 700, color: 'var(--th-accent)', textDecoration: 'none', whiteSpace: 'nowrap' }}>{eintragend(r) && r.status !== 'confirmed' ? 'Bearbeiten' : 'Ansehen'}</Link></td>
                           </tr>
                         ))}
                       </tbody>
