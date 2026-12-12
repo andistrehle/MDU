@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { createNomination, LAST_LEAGUE_OPTIONS, type LastLeague } from '@/lib/supabase/nominations';
+import { RUECKRUNDE_AB, WECHSEL_VORGEMERKT, datumDe } from '@/lib/mannschaftswechsel';
 
 export function NachmeldenButton({ teamId, teamName, onSuccess }: { teamId: string; teamName: string; onSuccess?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -35,10 +36,12 @@ export function NachmeldenButton({ teamId, teamName, onSuccess }: { teamId: stri
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setMsg(null);
-    const { error } = await createNomination(teamId, teamName, firstName, lastName, lastLeague);
+    const { error, wechsel } = await createNomination(teamId, teamName, firstName, lastName, lastLeague);
     setBusy(false);
     if (error) { setMsg({ kind: 'err', text: error }); return; }
-    setMsg({ kind: 'ok', text: '✓ Nachmeldung erfolgreich an die Ligaleitung zur Prüfung gesendet. Du wirst über das Ergebnis benachrichtigt.' });
+    setMsg({ kind: 'ok', text: wechsel
+      ? `✓ Vorgemerkt. Der Spieler steht noch im Kader eines anderen Teams – das ist ein Mannschaftswechsel. ${WECHSEL_VORGEMERKT} Die Ligaleitung bestätigt ihn vor dem Rückrundenstart, spielberechtigt ist er für euch ab ${datumDe(RUECKRUNDE_AB)}.`
+      : '✓ Nachmeldung erfolgreich an die Ligaleitung zur Prüfung gesendet. Du wirst über das Ergebnis benachrichtigt.' });
     setFirstName(''); setLastName(''); setLastLeague('none');
     onSuccess?.();   // Elternliste (Kader) aktualisieren.
   }

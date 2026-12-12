@@ -9,13 +9,20 @@ import { AdminGuard } from '@/components/mdu/admin-guard';
 import { useAuth } from '@/lib/auth/auth-context';
 import { canManageLeague } from '@/lib/auth/roles';
 import { team27 } from '@/lib/data/saison-2027';
-import { RUECKRUNDE_AB, WECHSEL_FEHLER, datumDe, heuteBerlin, wechselErlaubt, wechselVon } from '@/lib/mannschaftswechsel';
+import { BESTAETIGEN_AB, BESTAETIGEN_BIS, RUECKRUNDE_AB, WECHSEL_ZU, bestaetigenErlaubt, datumDe, heuteBerlin, wechselPhase, wechselVon } from '@/lib/mannschaftswechsel';
 import {
   listAllNominations, reviewNomination, bekannteSpieler, updateNominationLicense, reprocessNominationSeason, NOMINATION_STATUS_LABELS, LAST_LEAGUE_LABELS,
   type PlayerNomination, type NominationStatus, type BekannterSpieler,
 } from '@/lib/supabase/nominations';
 
 const STATUSES: NominationStatus[] = ['pending', 'approved', 'rejected'];
+
+/** Warum ein Wechsel gerade nicht bestätigt werden kann (Spielbedingungen 4.3). */
+function wechselSperrText(): string {
+  return wechselPhase(heuteBerlin()) === 'zu'
+    ? WECHSEL_ZU
+    : `Mannschaftswechsel: bestätigen erst ${datumDe(BESTAETIGEN_AB)}–${datumDe(BESTAETIGEN_BIS)}, spielberechtigt ab ${datumDe(RUECKRUNDE_AB)}.`;
+}
 
 export default function AdminNachmeldungenPage() {
   const { user } = useAuth();
@@ -45,7 +52,7 @@ export default function AdminNachmeldungenPage() {
     const who = nom ? `${nom.first_name} ${nom.last_name}`.trim() : 'diesen Spieler';
     const k = bekannt.get(id);
     const von = nom && k ? wechselVon(k.kader, nom.team_id) : [];
-    if (von.length && !wechselErlaubt(heuteBerlin())) { setMsg(`${WECHSEL_FEHLER} (ab ${datumDe(RUECKRUNDE_AB)})`); return; }
+    if (von.length && k?.treffer === 1 && wechselPhase(heuteBerlin()) !== 'frei' && !bestaetigenErlaubt(heuteBerlin())) { setMsg(wechselSperrText()); return; }
     const text = k?.license && k.treffer === 1
       ? `Er behält seine Passnummer ${k.license} und wird in den Kader übernommen.${von.length ? `\n\nMannschaftswechsel: Er steht noch im Kader von ${von.map(teamName).join(', ')} – dort danach austragen.` : ''}`
       : 'Es wird eine vorläufige Passnummer erzeugt und der Spieler in den Kader übernommen.';
@@ -119,14 +126,16 @@ export default function AdminNachmeldungenPage() {
                 {r.status === 'pending' && (() => {
                   const von = wechselVon(bekannt.get(r.id)?.kader ?? [], r.team_id);
                   if (!von.length || (bekannt.get(r.id)?.treffer ?? 0) !== 1) return null;
-                  const offen = !wechselErlaubt(heuteBerlin());
+                  const phase = wechselPhase(heuteBerlin());
+                  const jetzt = bestaetigenErlaubt(heuteBerlin());
                   return (
                     <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, background: 'rgba(212,0,0,0.08)', border: '1.5px solid var(--th-loss)', fontFamily: 'var(--font-manrope)', fontSize: 13, lineHeight: 1.5, color: 'var(--th-text-body)' }}>
                       <div style={{ fontWeight: 900, fontSize: 14, color: 'var(--th-loss)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>⇄ Mannschaftswechsel</div>
                       von <strong>{von.map(teamName).join(', ')}</strong> zu <strong>{teamName(r.team_id)}</strong>
-                      <br />{offen
-                        ? <>{WECHSEL_FEHLER} Erst ab <strong>{datumDe(RUECKRUNDE_AB)}</strong> bestätigen – bis dahin bleibt die Nachmeldung vorgemerkt (Spielbedingungen 4.3).</>
-                        : <>Ab der Rückrunde erlaubt. Nach dem Bestätigen im Kader von {von.map(teamName).join(', ')} austragen.</>}
+                      <br />{phase === 'frei' ? <>Außerhalb der Saison 2026/27 – nach dem Bestätigen im alten Kader austragen.</>
+                        : phase === 'zu' ? <>{WECHSEL_ZU} Ablehnen.</>
+                        : jetzt ? <>Jetzt bestätigen (bis <strong>{datumDe(BESTAETIGEN_BIS)}</strong>), spielberechtigt ab {datumDe(RUECKRUNDE_AB)}. Danach im Kader von {von.map(teamName).join(', ')} austragen.</>
+                        : <>Vorgemerkt. Bestätigen <strong>{datumDe(BESTAETIGEN_AB)}–{datumDe(BESTAETIGEN_BIS)}</strong> (nach der Hinrunde, vor dem Rückrundenstart), spielberechtigt ab {datumDe(RUECKRUNDE_AB)} – Spielbedingungen 4.3.</>}
                     </div>
                   );
                 })()}
@@ -158,8 +167,9 @@ export default function AdminNachmeldungenPage() {
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                         {(() => {
                           const k = bekannt.get(r.id);
-                          const gesperrt = !!k && k.treffer === 1 && wechselVon(k.kader, r.team_id).length > 0 && !wechselErlaubt(heuteBerlin());
-                          return <button onClick={() => approve(r.id)} disabled={busy || gesperrt} title={gesperrt ? `${WECHSEL_FEHLER} (ab ${datumDe(RUECKRUNDE_AB)})` : undefined} style={{ ...btnGreen, opacity: gesperrt ? 0.45 : 1, cursor: gesperrt ? 'not-allowed' : 'pointer' }}>{gesperrt ? `Bestätigen ab ${datumDe(RUECKRUNDE_AB)}` : 'Bestätigen'}</button>;
+                          const gesperrt = !!k && k.treffer === 1 && wechselVon(k.kader, r.team_id).length > 0 && wechselPhase(heuteBerlin()) !== 'frei' && !bestaetigenErlaubt(heuteBerlin());
+                          const zu = gesperrt && wechselPhase(heuteBerlin()) === 'zu';
+                          return <button onClick={() => approve(r.id)} disabled={busy || gesperrt} title={gesperrt ? wechselSperrText() : undefined} style={{ ...btnGreen, opacity: gesperrt ? 0.45 : 1, cursor: gesperrt ? 'not-allowed' : 'pointer' }}>{!gesperrt ? 'Bestätigen' : zu ? 'Wechsel nicht mehr möglich' : `Bestätigen ab ${datumDe(BESTAETIGEN_AB)}`}</button>;
                         })()}
                         <button onClick={() => { setRejectId(r.id); setNote(''); setMsg(null); }} disabled={busy} style={btnRed}>Ablehnen</button>
                       </div>

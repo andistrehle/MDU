@@ -68,9 +68,11 @@ export default function SpielbedingungenPage() {
           <li>Grundvoraussetzung für die Teilnahme am Spielbetrieb ist die Mitgliedschaft in der MDU.</li>
           <li>Ein Spieler darf in einer Saison nur für die Mannschaft spielen, für die er gemeldet ist. Die
             Zugehörigkeit wird mit der Mannschaftsmeldung über die Plattform bestätigt.</li>
-          <li>Abweichend davon ist ein Wechsel der Mannschaft während der laufenden Saison erst zur Rückrunde
-            möglich – frühestens ab dem ersten Spieltag der Rückrunde. Die neue Mannschaft meldet den Spieler dafür
-            online nach (Ziffer 5); bis dahin spielt er für seine bisherige Mannschaft.</li>
+          <li>Abweichend davon ist ein Wechsel der Mannschaft während der laufenden Saison einmal möglich: zum
+            Start der Rückrunde. Die neue Mannschaft meldet den Spieler dafür vor dem ersten Spieltag der Rückrunde
+            online nach (Ziffer 5); spielberechtigt für sie ist er ab dem ersten Spieltag der Rückrunde, bis dahin
+            spielt er für seine bisherige Mannschaft. Nach dem Start der Rückrunde ist ein Wechsel erst wieder zur
+            darauffolgenden Saison möglich.</li>
           <li>Werden während der Saison so viele höherklassige Spieler nachgemeldet, dass die Mannschaft in
             ihrer Klasse nicht mehr spielberechtigt wäre, werden diese Spieler für die komplette Saison
             gesperrt.</li>
