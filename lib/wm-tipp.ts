@@ -378,3 +378,61 @@ export function kurzName(p: { first_name?: string | null; last_name?: string | n
   if (!w.length) return 'Ohne Namen';
   return bau(w[0], w.length > 1 ? w[w.length - 1] : '');
 }
+
+// ── Bonus-Tipps aller in der Tippübersicht (Betreiber 12.12.2026, Klick-Umfrage) ──
+// Sichtbar erst, wenn die Vorab-Tipps zu sind (Server liefert vorher nichts). Oben eine Zählung, darunter je Tipper eine Zeile;
+// Treffer grün, ausgeschiedene Spieler durchgestrichen.
+
+/** Kompakt vom Server: [user_id, hf, finale, weltmeister, n180, neun_darter, bester_deutscher]. */
+export type WmBonusZeile = [string, string[], string[], string | null, number | null, boolean | null, string | null];
+
+/** Wer ein beendetes Spiel verloren hat (normalisierte Namen) — K.-o., also raus. */
+export function ausgeschieden(spiele: WmSpiel[]): Set<string> {
+  const raus = new Set<string>();
+  for (const s of spiele) if (fertig(s)) raus.add(norm(s.sets_a! > s.sets_b! ? s.spieler_b : s.spieler_a));
+  return raus;
+}
+
+export type BonusStatus = 'treffer' | 'raus' | 'offen';
+/** Stand eines getippten Namens: Treffer, sobald er die Runde erreicht hat (Weltmeister: das Finale gewonnen; bester Deutscher:
+ *  Eintrag der Ligaleitung, sonst `besteDeutsche`), raus, wenn er vorher verloren hat, sonst offen. */
+export function bonusStatus(name: string | null, art: 'hf' | 'finale' | 'weltmeister' | 'deutscher', spiele: WmSpiel[], a?: WmAuswertung | null): BonusStatus {
+  if (!name?.trim()) return 'offen';
+  const n = norm(name);
+  const e = erreicht(spiele);
+  let treffer: string[] = [];
+  if (art === 'hf') treffer = e.hf;
+  else if (art === 'finale') treffer = e.finale;
+  else if (art === 'weltmeister') treffer = e.weltmeister ? [e.weltmeister] : [];
+  else treffer = a?.bester_deutscher ? [a.bester_deutscher] : besteDeutsche(spiele) ?? [];
+  if (treffer.some(t => norm(t) === n)) return 'treffer';
+  if (art === 'deutscher' && (a?.bester_deutscher || besteDeutsche(spiele))) return 'raus';
+  return ausgeschieden(spiele).has(n) ? 'raus' : 'offen';
+}
+
+/** Wie oft wurde wer getippt — absteigend, bei Gleichstand nach Name. */
+export function zaehle(namen: (string | null | undefined)[]): [string, number][] {
+  const m = new Map<string, { name: string; n: number }>();
+  for (const x of namen) {
+    if (!x?.trim()) continue;
+    const k = norm(x);
+    const e = m.get(k) ?? { name: x.trim(), n: 0 };
+    e.n++; m.set(k, e);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'de')).map(e => [e.name, e.n]);
+}
+
+/** Zählung für den Kopf der Bonus-Übersicht. */
+export function bonusZaehlung(zeilen: WmBonusZeile[]) {
+  const n180 = zeilen.map(z => z[4]).filter((x): x is number => x != null).sort((a, b) => a - b);
+  const mitte = n180.length ? (n180.length % 2 ? n180[(n180.length - 1) / 2] : Math.round((n180[n180.length / 2 - 1] + n180[n180.length / 2]) / 2)) : null;
+  return {
+    weltmeister: zaehle(zeilen.map(z => z[3])),
+    finale: zaehle(zeilen.flatMap(z => z[2])),
+    hf: zaehle(zeilen.flatMap(z => z[1])),
+    deutscher: zaehle(zeilen.map(z => z[6])),
+    neunJa: zeilen.filter(z => z[5] === true).length,
+    neunNein: zeilen.filter(z => z[5] === false).length,
+    n180: n180.length ? { min: n180[0], max: n180[n180.length - 1], mitte: mitte! } : null,
+  };
+}

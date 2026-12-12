@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -309,5 +309,50 @@ describe('bester Deutscher schließt früher', () => {
     const v = { user_id: 'u', vf: [], hf: ['A', 'B', 'C', 'D'], finale: ['A', 'B'], weltmeister: 'A', n180: 900, neun_darter: false, bester_deutscher: null };
     expect(vorabVollstaendig(v)).toBe(false);
     expect(vorabVollstaendig(v, true)).toBe(true);
+  });
+});
+
+describe('Bonus-Tipps in der Tippübersicht', () => {
+  const sp = (id: string, runde: Runde, a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
+    ({ id, runde, nr: 1, beginn: '2026-12-12T20:00:00+01:00', spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
+
+  it('ausgeschieden = wer ein beendetes Spiel verloren hat', () => {
+    const s = [sp('1', 'r1', 'Luke Littler', 'Max Hopp', 3, 1), sp('2', 'r1', 'Wessel Nijman', 'Niko Springer', 1, 2)];
+    expect([...ausgeschieden(s)]).toEqual(['max hopp']);
+  });
+
+  it('bonusStatus: Treffer bei erreichter Runde, raus nach Niederlage, sonst offen', () => {
+    const s = [
+      sp('1', 'r1', 'Luke Littler', 'Max Hopp', 3, 1),
+      sp('2', 'hf', 'Luke Littler', 'Gian van Veen', null, null, 6),
+    ];
+    expect(bonusStatus('Luke Littler', 'hf', s)).toBe('treffer');
+    expect(bonusStatus('gian van veen', 'hf', s)).toBe('treffer');
+    expect(bonusStatus('Max Hopp', 'hf', s)).toBe('raus');
+    expect(bonusStatus('Wessel Nijman', 'hf', s)).toBe('offen');
+    expect(bonusStatus('Luke Littler', 'weltmeister', s)).toBe('offen');
+    expect(bonusStatus(null, 'finale', s)).toBe('offen');
+  });
+
+  it('bonusStatus bester Deutscher: Eintrag der Ligaleitung entscheidet, dann sind die anderen raus', () => {
+    const a = { n180: null, neun_darter: null, bester_deutscher: 'Martin Schindler' };
+    expect(bonusStatus('Martin Schindler', 'deutscher', [], a)).toBe('treffer');
+    expect(bonusStatus('Niko Springer', 'deutscher', [], a)).toBe('raus');
+    expect(bonusStatus('Niko Springer', 'deutscher', [], null)).toBe('offen');
+  });
+
+  it('bonusZaehlung zählt absteigend und rechnet die 180er-Spanne', () => {
+    const z: WmBonusZeile[] = [
+      ['u1', ['Luke Littler', 'Luke Humphries'], ['Luke Littler', 'Luke Humphries'], 'Luke Littler', 1100, true, 'Martin Schindler'],
+      ['u2', ['luke littler', 'Gian van Veen'], ['Luke Littler', 'Gian van Veen'], 'Luke Littler', 1200, false, 'Niko Springer'],
+      ['u3', [], [], 'Luke Humphries', 1150, true, null],
+    ];
+    const r = bonusZaehlung(z);
+    expect(r.weltmeister).toEqual([['Luke Littler', 2], ['Luke Humphries', 1]]);
+    expect(r.hf[0]).toEqual(['Luke Littler', 2]);
+    expect(r.deutscher).toEqual([['Martin Schindler', 1], ['Niko Springer', 1]]);
+    expect(r.neunJa).toBe(2);
+    expect(r.neunNein).toBe(1);
+    expect(r.n180).toEqual({ min: 1100, max: 1200, mitte: 1150 });
   });
 });

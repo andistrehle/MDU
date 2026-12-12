@@ -451,7 +451,7 @@ Eine Strafe oder ein Beitrag zählt in den Kassenstand, sobald er als bezahlt ab
       {
         id: 'wm-tipp',
         frage: 'Wie funktioniert der WM-Tipp?',
-        antwort: `Unter **[WM-Tipp](/wm-tipp)** tippst du jedes Spiel der Darts-WM – mitmachen kannst du mit deinem MDU-Konto, kostenlos. Für den richtigen Sieger gibt es 3 Punkte, für das genaue Ergebnis 5. Getippt wird bis zum Anpfiff des jeweiligen Spiels; danach siehst du in der Tippübersicht auch die Tipps der anderen.
+        antwort: `Unter **[WM-Tipp](/wm-tipp)** tippst du jedes Spiel der Darts-WM – mitmachen kannst du mit deinem MDU-Konto, kostenlos. Für den richtigen Sieger gibt es 3 Punkte, für das genaue Ergebnis 5. Getippt wird bis zum Anpfiff des jeweiligen Spiels; danach siehst du in der Tippübersicht auch die Tipps der anderen. Die Bonus-Tipps aller (Halbfinale, Finale, Weltmeister, 180er, Neun-Darter, bester Deutscher) stehen dort unter „Bonus-Tipps“, sobald die Vorab-Tipps geschlossen sind.
 
 Dazu kommen die **Vorab-Tipps** (Halbfinalisten, Finalisten, Weltmeister, Zahl der 180er, Neun-Darter, bester Deutscher) – die gehen bis zum Beginn des Erstrundenspiels von Luke Littler; nur „bester Deutscher“ schließt schon mit dem ersten Spiel eines deutschen Starters. Die Rangliste gibt es MDU-weit, für deine Liga und für dein Team. Beim ersten Öffnen kannst du dir einen **Tippnamen** geben, der in allen Ranglisten statt deines Namens steht (wer dahintersteckt, sieht nur die Ligaleitung). Ohne Tippnamen stehst du mit Vorname und erstem Buchstaben des Nachnamens drin, also etwa „Andreas S.“. Wer lieber nur in seinem Team mitspielt, stellt das unter „Regeln“ um – dann taucht er in Gesamt- und Liga-Wertung nicht auf. Beides geht bis zum Ende der Vorab-Tipps.
 

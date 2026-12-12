@@ -14,11 +14,11 @@ import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
   WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, deutscherOffen, deutscherSchluss, deutscherSchlussSpieler, ausschnitt, punkteVorab,
-  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen,
-  type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
+  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung,
+  type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -277,9 +277,102 @@ const filtern = (zeilen: WmZeile[], sicht: Sicht, ich: Stand['ich']) => sicht ==
 const basis = (st: Stand, sicht: Sicht) => sicht === 'team' ? st.zeilenTeam : st.zeilen;
 const tippsAus = (st: Stand): WmTipp[] => st.sichtbar.map(([spiel_id, user_id, sets_a, sets_b]) => ({ spiel_id, user_id, sets_a, sets_b }));
 
+/** Tippübersicht: Umschalter „Spiele“ · „Bonus-Tipps“ (Betreiber 12.12.2026, Klick-Umfrage). */
 function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date }) {
+  const [art, setArt] = useState<'spiele' | 'bonus'>('spiele');
+  const [sicht, setSicht] = useState<Sicht>(stand.ich.teamId ? 'team' : 'gesamt');
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" onClick={() => setArt('spiele')} style={{ ...chip, ...(art === 'spiele' ? chipAn : {}) }}>Spiele</button>
+        <button type="button" onClick={() => setArt('bonus')} style={{ ...chip, ...(art === 'bonus' ? chipAn : {}) }}>Bonus-Tipps</button>
+      </div>
+      {art === 'spiele'
+        ? <SpieleUebersicht stand={stand} tag={tag} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />
+        : <BonusUebersicht stand={stand} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />}
+    </div>
+  );
+}
+
+const statusStil = (st: BonusStatus): CSSProperties => st === 'treffer'
+  ? { color: 'var(--th-win)', fontWeight: 800 }
+  : st === 'raus' ? { color: 'var(--th-text-faint)', textDecoration: 'line-through' } : { color: 'var(--th-text-strong)' };
+
+function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
+  const { ich, spiele, auswertung } = stand;
+  const vonUser = useMemo(() => new Map((stand.bonus ?? []).map(b => [b[0], b])), [stand.bonus]);
+  if (vorabOffen(jetzt, spiele)) return <div style={karte}><p style={{ ...leise, margin: 0 }}>Die Bonus-Tipps der anderen siehst du, sobald die Vorab-Tipps geschlossen sind ({new Date(vorabSchluss(spiele)).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr).</p></div>;
+  const zeilen = filtern(basis(stand, sicht), sicht, ich).filter(z => vonUser.has(z.user_id));
+  const daten = zeilen.map(z => vonUser.get(z.user_id)!);
+  const zl = bonusZaehlung(daten);
+  // Ohne Vornamen, aber mit „van“/„de“: „van Veen“, „de Decker“.
+  const kurz = (n: string) => { const w = n.trim().split(/\s+/); return w.length > 1 ? w.slice(1).join(' ') : n; };
+  const liste = (x: [string, number][], max = 6) => x.length ? x.slice(0, max).map(([n, k]) => `${kurz(n)} ${k}`).join(' · ') + (x.length > max ? ' · …' : '') : '–';
+  const namen = (l: string[], art: 'hf' | 'finale') => l.filter(Boolean).length
+    ? l.filter(Boolean).map((n, i) => <span key={i}>{i > 0 && ', '}<span style={statusStil(bonusStatus(n, art, spiele, auswertung))}>{kurz(n)}</span></span>)
+    : <span style={{ color: 'var(--th-text-faint)' }}>–</span>;
+  const einer = (n: string | null, art: 'weltmeister' | 'deutscher') => n?.trim()
+    ? <span style={statusStil(bonusStatus(n, art, spiele, auswertung))}>{kurz(n)}</span> : <span style={{ color: 'var(--th-text-faint)' }}>–</span>;
+  const zelle: CSSProperties = { padding: '8px 8px', borderTop: '1px solid var(--th-line-4)', textAlign: 'left', fontFamily: font, fontSize: 12.5, whiteSpace: 'nowrap', verticalAlign: 'top' };
+  const kopf: CSSProperties = { ...zelle, fontSize: 10.5, fontWeight: 700, color: 'var(--th-text-muted)', borderTop: 'none', textTransform: 'uppercase', letterSpacing: '0.04em' };
+  const links: CSSProperties = { position: 'sticky', left: 0, background: 'var(--th-bg-card)', zIndex: 1 };
+  const neun = (x: boolean | null) => x == null ? <span style={{ color: 'var(--th-text-faint)' }}>–</span>
+    : <span style={auswertung.neun_darter != null ? (x === auswertung.neun_darter ? statusStil('treffer') : statusStil('raus')) : undefined}>{x ? 'Ja' : 'Nein'}</span>;
+  const zaehlZeile = (titel: string, inhalt: string) => (
+    <div style={{ display: 'flex', gap: 8, fontFamily: font, fontSize: 13, lineHeight: 1.45 }}>
+      <span style={{ ...leise, minWidth: 108, flexShrink: 0 }}>{titel}</span><span style={{ color: 'var(--th-text-strong)' }}>{inhalt}</span>
+    </div>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
+      {!daten.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier hat niemand Bonus-Tipps abgegeben.</p></div> : <>
+        <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ fontFamily: font, fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', marginBottom: 2 }}>So wurde getippt <span style={{ ...leise, fontWeight: 400 }}>({daten.length} Tipper)</span></div>
+          {zaehlZeile('Weltmeister', liste(zl.weltmeister))}
+          {zaehlZeile('Finale', liste(zl.finale))}
+          {zaehlZeile('Halbfinale', liste(zl.hf, 8))}
+          {zaehlZeile('Bester Deutscher', liste(zl.deutscher))}
+          {zaehlZeile('Neun-Darter', `Ja ${zl.neunJa} · Nein ${zl.neunNein}`)}
+          {zaehlZeile('180er', zl.n180 ? `${zl.n180.min.toLocaleString('de-DE')} bis ${zl.n180.max.toLocaleString('de-DE')} · Mitte ${zl.n180.mitte.toLocaleString('de-DE')}` : '–')}
+        </div>
+        <p style={{ ...leise, margin: 0 }}>Grün = getroffen, durchgestrichen = schon ausgeschieden.</p>
+        <div style={{ ...karte, padding: 0, overflowX: 'auto' }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%' }}>
+            <thead><tr>
+              <th style={{ ...kopf, ...links, paddingLeft: 12 }}>Tipper</th>
+              <th style={kopf}>Weltmeister</th><th style={kopf}>Finale</th><th style={kopf}>Halbfinale</th>
+              <th style={kopf}>Bester Deutscher</th><th style={kopf}>180er</th><th style={kopf}>9-Darter</th>
+            </tr></thead>
+            <tbody>
+              {zeilen.map(z => {
+                const b = vonUser.get(z.user_id)!;
+                const meins = z.user_id === ich.id;
+                return (
+                  <tr key={z.user_id} style={{ background: meins ? 'var(--th-accent-a07)' : undefined }}>
+                    <td style={{ ...zelle, ...links, paddingLeft: 12, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', background: meins ? 'var(--th-accent-a07)' : 'var(--th-bg-card)' }}>
+                      <span style={{ fontWeight: 700, color: 'var(--th-text-strong)' }}>{z.name}</span>
+                      {stand.echt?.[z.user_id] && <span style={{ display: 'block', ...leise, fontSize: 10.5 }}>{stand.echt[z.user_id]}</span>}
+                    </td>
+                    <td style={zelle}>{einer(b[3], 'weltmeister')}</td>
+                    <td style={zelle}>{namen(b[2], 'finale')}</td>
+                    <td style={zelle}>{namen(b[1], 'hf')}</td>
+                    <td style={zelle}>{einer(b[6], 'deutscher')}</td>
+                    <td style={{ ...zelle, fontFamily: 'var(--font-jetbrains-mono)' }}>{b[4] != null ? b[4].toLocaleString('de-DE') : '–'}</td>
+                    <td style={zelle}>{neun(b[5])}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>}
+    </div>
+  );
+}
+
+function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
   const { ich } = stand;
-  const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
   const alle = useMemo(() => tippsAus(stand), [stand]);
   if (!tag) return null;
   const spiele = tag.spiele.filter(s => !tippOffen(s, jetzt));

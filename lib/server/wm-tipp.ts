@@ -4,7 +4,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
-import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, WM_TIPP_LIVE, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, vorabOffen, WM_TIPP_LIVE, type WmBonusZeile, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
 /** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
  *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
@@ -12,6 +12,8 @@ export interface WmStand {
   spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: [string, string, number, number][];
   /** Ranglisten nur innerhalb der eigenen Liga bzw. des eigenen Teams — die 180er-Frage wird dort neu vergeben (gruppenRangliste). */
   zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[];
+  /** Bonus-Tipps aller, die ich sehen darf — erst wenn die Vorab-Tipps zu sind, vorher leer (Betreiber 12.12.2026). */
+  bonus: WmBonusZeile[];
   /** Ob Migration 0080 (Teilnahme „nur im Team“) schon ausgeführt ist — ohne sie zählen alle wie „Gesamt + Team“. */
   teilnahmeAn: boolean;
   /** Ob Migration 0081 (Tippname) schon ausgeführt ist. */
@@ -66,9 +68,11 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
   const jetzt = new Date();
   const begonnen = new Set(spiele.filter(s => !tippOffen(s, jetzt)).map(s => s.id));
   const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id) && darfSehen.has(t.user_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
+  const bonus: WmBonusZeile[] = vorabOffen(jetzt, spiele) ? [] : vorab.filter(v => darfSehen.has(v.user_id))
+    .map(v => [v.user_id, v.hf ?? [], v.finale ?? [], v.weltmeister, v.n180, v.neun_darter, v.bester_deutscher]);
   const zeilenLiga = ich.liga ? gruppenRangliste(offen, t => t.liga === ich.liga, spiele, tippsOffen, vorabOffen_, auswertung) : [];
   const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
-  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
+  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, bonus, zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
 }
 
 /** Teilnahme + Tippname aller (0080/0081). Fehlt die Spalte tippname noch, ohne sie; fehlt die Tabelle, leer. */
