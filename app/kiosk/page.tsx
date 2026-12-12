@@ -23,7 +23,7 @@ import {
 } from '@/lib/kiosk';
 import type { KioskLage } from '@/lib/server/kiosk';
 import { zusammenfuehren } from '@/lib/spielbericht-merge';
-import { kampflosAuffuellen, NICHT_BESETZT } from '@/lib/nicht-besetzt';
+import { kampflosAuffuellen, kampflosZuruecknehmen, NICHT_BESETZT } from '@/lib/nicht-besetzt';
 
 interface Zustand { schritt: 'aufstellung' | 'spiel'; heim: ReportPlayer[]; gast: ReportPlayer[]; games: ReportGame[]; highlights: HighlightEntry[] }
 
@@ -289,7 +289,8 @@ function Eingabe({ z, setZ: setZRoh, kaderHeim, kaderGast, onAbsenden, status, s
 }) {
   // „nicht besetzt“: Einzel dieser Position stehen sofort kampflos drin (lib/nicht-besetzt.ts).
   const setZ = (f: (x: Zustand) => Zustand) => setZRoh(x => {
-    const n = f(x), games = kampflosAuffuellen(n.games, n.heim, n.gast, k.bestOf);
+    const n = f(x);
+    const games = kampflosAuffuellen(kampflosZuruecknehmen(n.games, x, n, k.bestOf), n.heim, n.gast, k.bestOf);
     return games === n.games ? n : { ...n, games };
   });
   const statusFeld = status ? <span style={{ alignSelf: 'center', padding: '8px 14px', borderRadius: 999, fontSize: 15, fontWeight: 800, background: statusFehler ? 'rgba(200,60,60,0.9)' : 'rgba(30,36,48,0.95)' }}>{status}</span> : null;

@@ -14,7 +14,7 @@ import {
   NEUE_SAISON, LIGEN_2027, alleBegegnungen27, begegnungKey, team27, venue27, findLiga27, wochenendeText,
   type Begegnung27,
 } from '@/lib/data/saison-2027';
-import { istNichtBesetzt, kampflosAuffuellen, kampflosSeite, nichtBesetztFehler, NICHT_BESETZT } from '@/lib/nicht-besetzt';
+import { istNichtBesetzt, kampflosAuffuellen, kampflosZuruecknehmen, kampflosSeite, nichtBesetztFehler, NICHT_BESETZT } from '@/lib/nicht-besetzt';
 import { ladeKader, type KaderOption } from '@/lib/supabase/season-teams';
 import { ladeAufstellungen } from '@/lib/supabase/zusagen';
 import { zusagenFuerTeam } from '@/lib/features';
@@ -205,6 +205,14 @@ function SpielberichteInner() {
     const n = kampflosAuffuellen(games, homePlayers, guestPlayers, bestOf);
     if (n !== games) setGames(n);
   }, [games, homePlayers, guestPlayers, bestOf, readOnly]);
+  // Aufstellung von Hand geändert: wandert „nicht besetzt“ weiter oder steht dort jetzt ein Spieler,
+  // fallen die kampflosen Ergebnisse des alten Platzes wieder weg (lib/nicht-besetzt.ts).
+  const aufstellungSetzen = (seite: 'home' | 'guest') => (f: (a: ReportPlayer[]) => ReportPlayer[]) => {
+    const alt = { heim: homePlayers, gast: guestPlayers };
+    const neu = seite === 'home' ? { heim: f(homePlayers), gast: guestPlayers } : { heim: homePlayers, gast: f(guestPlayers) };
+    if (seite === 'home') setHomePlayers(neu.heim); else setGuestPlayers(neu.gast);
+    setGames(gs => kampflosZuruecknehmen(gs, alt, neu, bestOf));
+  };
   // Live-Modus (Tablet): die Anzeige im Vollbild, Eingabe direkt durch Antippen.
   const [liveModus, setLiveModus] = useState(false);
   // Live-Ticker der eigenen Liga (ohne das eigene Spiel) — erscheint nur, wenn dort gerade etwas läuft.
@@ -1187,8 +1195,8 @@ function SpielberichteInner() {
               )}
               {hinweis('aufstellung')}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                <Lineup label="Heim" players={homePlayers} setPlayers={setHomePlayers} prefix="H" options={homeRoster} teamChosen={!!header.home_team_id} />
-                <Lineup label="Gast" players={guestPlayers} setPlayers={setGuestPlayers} prefix="G" options={guestRoster} teamChosen={!!header.guest_team_id} />
+                <Lineup label="Heim" players={homePlayers} setPlayers={aufstellungSetzen('home')} prefix="H" options={homeRoster} teamChosen={!!header.home_team_id} />
+                <Lineup label="Gast" players={guestPlayers} setPlayers={aufstellungSetzen('guest')} prefix="G" options={guestRoster} teamChosen={!!header.guest_team_id} />
               </div>
               <p style={{ fontFamily: 'var(--font-manrope)', fontSize: 12, color: 'var(--th-text-faint)', margin: '4px 0 0' }}>Nur zu dritt angetreten? Auf einem der Plätze 1–4 „nicht besetzt“ wählen – die Einzel dieses Platzes gehen kampflos an den Gegner, Doppel spielen die Anwesenden.</p>
             </Section>

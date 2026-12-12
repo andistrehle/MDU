@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { leereSpiele, leereSpieler } from './kiosk';
-import { istNichtBesetzt, kampflosAuffuellen, kampflosSeite, nichtBesetztFehler, NICHT_BESETZT } from './nicht-besetzt';
+import { istNichtBesetzt, kampflosAuffuellen, kampflosSeite, kampflosZuruecknehmen, nichtBesetztFehler, NICHT_BESETZT } from './nicht-besetzt';
 import { berechneEinzel } from './einzelrangliste-2027';
 
 const mit = (side: 'home' | 'guest', namen: Record<number, string>) =>
@@ -72,5 +72,44 @@ describe('nicht besetzt', () => {
     const z = m.get('name:g:z')!;
     expect(z).toMatchObject({ singles: 1, wins: 1, points: 3, legsWon: 2, legsLost: 0 });
     expect(z.verlauf[0].gegner).toBe(NICHT_BESETZT);
+  });
+});
+
+describe('nicht besetzt verschoben oder ersetzt', () => {
+  // Fall Black Storm – Dart's Vaders (12.12.2026): „nicht besetzt“ wanderte G1 → G2 → G3 → G4,
+  // am Ende standen 16 Einzel 2:0 statt nur der vier von G4.
+  it('wandert „nicht besetzt“ von H4 auf H3, fallen die Ergebnisse von H4 weg, die von H3 kommen dazu', () => {
+    const alt = { heim, gast };
+    const g4 = kampflosAuffuellen(leereSpiele(), heim, gast, 3);
+    const neuHeim = mit('home', { 1: 'A', 2: 'B', 3: NICHT_BESETZT, 4: '' });
+    const neu = { heim: neuHeim, gast };
+    const g = kampflosAuffuellen(kampflosZuruecknehmen(g4, alt, neu, 3), neuHeim, gast, 3);
+    const offen = (no: number) => g.find(x => x.game_no === no)!;
+    // Position 4 (Spiele 4, 8, 13, 17) wieder offen
+    for (const no of [4, 8, 13, 17]) expect(offen(no)).toMatchObject({ legs_home: null, legs_guest: null });
+    // genau vier kampflose Einzel, alle für Position 3
+    const kampflos = g.filter(x => x.legs_home != null);
+    expect(kampflos).toHaveLength(4);
+    for (const x of kampflos) expect(x.home_slot).toBe(3);
+  });
+
+  it('steht auf dem Platz jetzt ein Spieler, wird das kampflose Ergebnis geleert', () => {
+    const g4 = kampflosAuffuellen(leereSpiele(), heim, gast, 3);
+    const neuHeim = mit('home', { 1: 'A', 2: 'B', 3: 'C', 4: 'D' });
+    const g = kampflosZuruecknehmen(g4, { heim, gast }, { heim: neuHeim, gast }, 3);
+    expect(g.filter(x => x.legs_home != null)).toHaveLength(0);
+  });
+
+  it('ein von Hand anders eingetragenes Ergebnis bleibt stehen', () => {
+    const g4 = kampflosAuffuellen(leereSpiele(), heim, gast, 3).map(x => (x.game_no === 4 ? { ...x, legs_home: 2, legs_guest: 1 } : x));
+    const neuHeim = mit('home', { 1: 'A', 2: 'B', 3: 'C', 4: 'D' });
+    const g = kampflosZuruecknehmen(g4, { heim, gast }, { heim: neuHeim, gast }, 3);
+    expect(g.find(x => x.game_no === 4)).toMatchObject({ legs_home: 2, legs_guest: 1 });
+  });
+
+  it('ändert sich nichts an „nicht besetzt“, kommt dieselbe Liste zurück', () => {
+    const g4 = kampflosAuffuellen(leereSpiele(), heim, gast, 3);
+    const neuGast = mit('guest', { 1: 'W', 2: 'X', 3: 'Y', 4: 'Q' });
+    expect(kampflosZuruecknehmen(g4, { heim, gast }, { heim, gast: neuGast }, 3)).toBe(g4);
   });
 });

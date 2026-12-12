@@ -55,6 +55,28 @@ export function kampflosAuffuellen(games: ReportGame[], heim: ReportPlayer[], ga
   return anders ? neu : games;
 }
 
+/**
+ * Nimmt kampflose Ergebnisse zurück, die nicht mehr kampflos sind, weil „nicht besetzt“ auf einen
+ * anderen Platz gewandert ist oder dort jetzt ein Spieler steht (12.12.2026: Black Storm – Dart's Vaders,
+ * „nicht besetzt“ nacheinander auf G1–G4 gewählt → 16 Einzel blieben 2:0 stehen). Nur Einzel, die noch
+ * genau das kampflose Ergebnis tragen, werden geleert — ein von Hand eingetragenes bleibt.
+ */
+export function kampflosZuruecknehmen(
+  games: ReportGame[], alt: { heim: ReportPlayer[]; gast: ReportPlayer[] }, neu: { heim: ReportPlayer[]; gast: ReportPlayer[] }, bestOf: 3 | 5,
+): ReportGame[] {
+  const [sieg, null_] = kampflosLegs(bestOf);
+  let anders = false;
+  const n = games.map(g => {
+    const vorher = kampflosSeite(g, alt.heim, alt.gast);
+    if (!vorher || kampflosSeite(g, neu.heim, neu.gast) === vorher) return g;
+    const lh = vorher === 'home' ? null_ : sieg, lg = vorher === 'home' ? sieg : null_;
+    if (g.legs_home !== lh || g.legs_guest !== lg) return g;
+    anders = true;
+    return { ...g, legs_home: null, legs_guest: null };
+  });
+  return anders ? n : games;
+}
+
 /** Prüft die Regeln oben. Gibt die erste Meldung zurück (mit Ort wie im Formular), sonst null. */
 export function nichtBesetztFehler(games: ReportGame[], heim: ReportPlayer[], gast: ReportPlayer[], bestOf: 3 | 5): { text: string; ort: string } | null {
   for (const [liste, pre] of [[heim, 'H'], [gast, 'G']] as const) {
