@@ -12,6 +12,7 @@ import { generateNextPassNumber, nominationPlayerSlug, parseLicenseNumber, stati
 import { getCurrentSeason } from '@/lib/data';
 import { getRegistrationSeason, getActiveSeason } from './seasons';
 import { normalizePersonName } from '@/lib/auth/player-match';
+import { WECHSEL_FEHLER, heuteBerlin, wechselErlaubt, wechselVon } from '@/lib/mannschaftswechsel';
 
 export type NominationStatus = 'pending' | 'approved' | 'rejected';
 
@@ -107,6 +108,16 @@ export async function bekannteSpieler(noms: PlayerNomination[]): Promise<Map<str
 export async function createNomination(teamId: string, teamName: string, firstName: string, lastName: string, lastLeague: LastLeague): Promise<{ error: string | null }> {
   if (!supabase) return { error: NOT_CONFIGURED };
   if (!firstName.trim() || !lastName.trim()) return { error: 'Bitte Vor- und Nachname angeben.' };
+  // Mannschaftswechsel erst zur Rückrunde (Spielbedingungen 4.3, Betreiber 12.12.2026). Nur bei eindeutigem
+  // Namenstreffer — dieselbe Prüfung macht der DB-Trigger aus Migration 0084.
+  if (!wechselErlaubt(heuteBerlin())) {
+    const hits = await namensTreffer(firstName, lastName);
+    if (hits.length === 1) {
+      const seasonId = await zielSaisonId();
+      const { data } = await supabase.from('season_roster_assignments').select('team_id').eq('season_id', seasonId).eq('player_id', hits[0].id).eq('status', 'active');
+      if (wechselVon(((data ?? []) as { team_id: string }[]).map(r => r.team_id), teamId).length) return { error: WECHSEL_FEHLER };
+    }
+  }
   const { error } = await supabase.from('player_nominations').insert({
     team_id: teamId, team_name: teamName, first_name: firstName.trim(), last_name: lastName.trim(), last_league: lastLeague, status: 'pending',
   });

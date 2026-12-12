@@ -147,7 +147,7 @@ Für die letzten zwei Spieltage ist keine Nachmeldung mehr möglich. Alle Regeln
       {
         id: 'mannschaft-wechseln',
         frage: 'Kann ein Spieler während der Saison das Team wechseln?',
-        antwort: `Nein. In einer Saison spielt jeder nur für die Mannschaft, für die er gemeldet ist. Wechseln geht erst zur nächsten Saison.`,
+        antwort: `Erst zur Rückrunde. Bis dahin spielt jeder für die Mannschaft, für die er gemeldet ist. Ab dem ersten Spieltag der Rückrunde (2026/27: ab 29.01.2027) kann die neue Mannschaft ihn über „Spieler nachmelden“ melden – vorher kommt die Meldung „Wechsel erst zur Rückrunde möglich.“`,
       },
       {
         id: 'tc-telefon-gegner',

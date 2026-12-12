@@ -590,6 +590,13 @@ Schließen verloren). „Geh ma ned auf'n Wecker“ in der großen Umfrage wird 
 er doch mit, ersetzt der Server die Zeile) und führt — solange die WM-Umfrage läuft — direkt zur WM-Frage (`wmNachfragen`, Vorschau
 `?umfrage=probe&wm=1`).
 
+**Mannschaftswechsel erst zur Rückrunde** (Betreiber 12.12.2026, Klick-Umfrage; Anlass Michael Dörner Black Storm → Leider Geil):
+Spielbedingungen 4.3 + FAQ `mannschaft-wechseln` geändert. Steht der Spieler (genau ein Namenstreffer) schon im Kader 2026/27 eines ANDEREN
+Teams, lehnt „Spieler nachmelden“ vor `RUECKRUNDE_AB` (29.01.2027, alle Ligen, Test prüft gegen den Plan; `lib/mannschaftswechsel.ts`) mit
+„Wechsel erst zur Rückrunde möglich.“ ab — im Browser (`createNomination`) und per DB-Trigger (Migration 0084, Ligaleitung ausgenommen).
+Admin → Nachmeldungen zeigt „⇄ Mannschaftswechsel von X zu Y“, Bestätigen bis dahin gesperrt (Nachmeldung bleibt offen = vorgemerkt);
+nach dem Bestätigen den Spieler im alten Kader von Hand austragen.
+
 **FAQ** (`/faq`, seit 16.10.2026): Inhalt in `lib/data/faq.ts`, wird laufend erweitert. Bei neuen
 oder geänderten Funktionen die passende Antwort mitpflegen; nichts beschreiben, was die Plattform
 nicht kann, und nie von den Spielbedingungen abweichen. Die `id` ist der Direktlink (`/faq#id`) —
