@@ -292,16 +292,20 @@ const tippsAus = (st: Stand): WmTipp[] => st.sichtbar.map(([spiel_id, user_id, s
 
 /** Tippübersicht: Umschalter „Spiele“ · „Bonus-Tipps“ (Betreiber 12.12.2026, Klick-Umfrage). */
 function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date }) {
-  const [art, setArt] = useState<'spiele' | 'bonus'>('spiele');
+  const [art, setArt] = useState<'spiele' | 'alle' | 'bonus'>('spiele');
+  // „Alle Spiele“ (Betreiber 13.12.2026, Klick-Umfrage): dieselbe Tabelle über jedes bisher begonnene Spiel der WM.
+  const ganzeWm = useMemo<WmSpieltag>(() => ({ nr: 0, datum: null, spiele: stand.spiele.filter(s => !tippOffen(s, jetzt)) }), [stand, jetzt]);
   const [sicht, setSicht] = useState<Sicht>(stand.ich.teamId ? 'team' : 'gesamt');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={() => setArt('spiele')} style={{ ...chip, ...(art === 'spiele' ? chipAn : {}) }}>Spiele</button>
+        <button type="button" onClick={() => setArt('alle')} style={{ ...chip, ...(art === 'alle' ? chipAn : {}) }}>Alle Spiele</button>
         <button type="button" onClick={() => setArt('bonus')} style={{ ...chip, ...(art === 'bonus' ? chipAn : {}) }}>Bonus-Tipps</button>
       </div>
       {art === 'spiele'
-        ? <SpieleUebersicht stand={stand} tag={tag} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />
+        ? <SpieleUebersicht key="tag" stand={stand} tag={tag} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />
+        : art === 'alle' ? <SpieleUebersicht key="alle" stand={stand} tag={ganzeWm} jetzt={jetzt} sicht={sicht} setSicht={setSicht} ganz />
         : <BonusUebersicht stand={stand} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />}
     </div>
   );
@@ -391,7 +395,7 @@ function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetz
  */
 /** Spaltenbreiten der Tippübersicht in px (ohne Name); `rest` = alles außer Name und Spielen. */
 const BREITE = { pos: 30, diff: 28, p: 26, g: 40, spiel: 46, rest: 30 + 28 + 26 + 40 + 24 };
-function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
+function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void; ganz?: boolean }) {
   const { ich } = stand;
   const alle = useMemo(() => tippsAus(stand), [stand]);
   const [proSeite, setProSeite] = useState(3);
@@ -401,12 +405,13 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand
   useEffect(() => {
     const el = kasten.current;
     if (!el) return;
-    const messen = () => setProSeite(Math.max(2, Math.min(8, Math.floor((el.clientWidth - BREITE.rest - 80) / BREITE.spiel))));
+    const messen = () => setProSeite(Math.max(2, Math.min(8, Math.floor((el.clientWidth - BREITE.rest + (ganz ? BREITE.diff : 0) - 80) / BREITE.spiel))));
     messen();
     const ro = new ResizeObserver(messen); ro.observe(el);
     return () => ro.disconnect();
-  }, [tag?.nr]);
-  useEffect(() => { setSeite(0); }, [tag?.nr]);
+  }, [tag?.nr, ganz]);
+  // Ganze WM: vorn die neuesten Spiele (letzte Seite; `s0` begrenzt die Zahl unten auf die echte Seitenzahl).
+  useEffect(() => { setSeite(ganz ? 9999 : 0); }, [tag?.nr, ganz]);
   if (!tag) return null;
   const spiele = [...tag.spiele].sort((x, y) => (x.beginn ?? '').localeCompare(y.beginn ?? '') || x.nr - y.nr);
   const seiten = Math.max(1, Math.ceil(spiele.length / proSeite));
@@ -426,13 +431,16 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
-      <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}). P = Punkte an diesem Spieltag, G = gesamt, +/- = Plätze gegenüber vor dem Spieltag.</p>
-      {!zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier tippt noch niemand mit.</p></div> : (
+      <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}). {ganz
+        ? <>Alle bisher begonnenen Spiele der WM, vorn die neuesten – mit ◀ zurückblättern. P = Punkte aus allen Spieltipps, G = gesamt (mit Vorab- und Bonuspunkten).</>
+        : <>P = Punkte an diesem Spieltag, G = gesamt, +/- = Plätze gegenüber vor dem Spieltag.</>}</p>
+      {ganz && !spiele.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Es hat noch kein Spiel begonnen.</p></div>
+        : !zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier tippt noch niemand mit.</p></div> : (
         <div ref={kasten} style={{ ...karte, padding: '6px 0 0', overflow: 'hidden' }}>
           <table style={{ borderCollapse: 'collapse', width: '100%', fontFamily: font, fontSize: 13, tableLayout: 'auto' }}>
             <thead>
               <tr>
-                <th colSpan={3} style={{ ...kopf, textAlign: 'left', paddingLeft: 8 }}>
+                <th colSpan={ganz ? 2 : 3} style={{ ...kopf, textAlign: 'left', paddingLeft: 8 }}>
                   <button type="button" aria-label="Vorige Spiele" disabled={s0 === 0} onClick={() => setSeite(s0 - 1)} style={pfeil(s0 > 0)}>{dreieck(false)}</button>
                 </th>
                 {sichtbar.map(s => (
@@ -446,7 +454,7 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand
               </tr>
               <tr style={{ borderBottom: '2px solid var(--th-line-8)' }}>
                 <th style={{ ...kopf, paddingLeft: 8, textAlign: 'right', minWidth: BREITE.pos }}>Pos</th>
-                <th style={{ ...kopf, minWidth: BREITE.diff }}>+/-</th>
+                {!ganz && <th style={{ ...kopf, minWidth: BREITE.diff }}>+/-</th>}
                 <th style={{ ...kopf, ...nameZelle }}>Name</th>
                 {sichtbar.map(s => {
                   const laeuft = !fertig(s) && !tippOffen(s, jetzt);
@@ -463,7 +471,7 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand
                 return (
                   <tr key={z.user_id} style={{ background: meins ? 'color-mix(in srgb, var(--th-gold) 30%, transparent)' : undefined }}>
                     <td style={{ ...zelle, fontFamily: font, textAlign: 'right', paddingLeft: 8, color: 'var(--th-text-body)' }}>{z.platz}.</td>
-                    <td style={{ ...zelle, fontFamily: font, fontSize: 11.5, fontWeight: 700, color: diff > 0 ? 'var(--th-win)' : 'var(--th-loss)' }}>{diff > 0 ? `▲${diff}` : diff < 0 ? `▼${-diff}` : ''}</td>
+                    {!ganz && <td style={{ ...zelle, fontFamily: font, fontSize: 11.5, fontWeight: 700, color: diff > 0 ? 'var(--th-win)' : 'var(--th-loss)' }}>{diff > 0 ? `▲${diff}` : diff < 0 ? `▼${-diff}` : ''}</td>}
                     <td style={{ ...zelle, ...nameZelle, fontFamily: font, color: 'var(--th-text-strong)', fontWeight: meins ? 800 : 500 }}>
                       {z.name}
                       {stand.echt?.[z.user_id] && <span style={{ display: 'block', ...leise, fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>{stand.echt[z.user_id]}</span>}
