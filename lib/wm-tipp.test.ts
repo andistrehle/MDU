@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, kuerzel, kuerzelFuer, tagesStand, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, kuerzel, kuerzelFuer, tagesStand, nachtragSchluss, nachtragOffen, nachtragFrei, NACHTRAG_BIS, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -402,5 +402,27 @@ describe('Tippübersicht im Kicktipp-Aufbau', () => {
       { user_id: 'u1', name: 'Uli', platz: 1, vorher: 1, punkteTag: 5, gesamt: 5 },
       { user_id: 'u2', name: 'Udo', platz: 2, vorher: 1, punkteTag: 3, gesamt: 3 },
     ]);
+  });
+});
+
+describe('Nachtrag der Vorab-Tipps für Nachzügler', () => {
+  const r = (runde: Runde, beginn: string, a = 'A', b = 'B') => ({ runde, beginn, spieler_a: a, spieler_b: b });
+  const plan = [r('r1', '2026-12-11T19:20:00Z'), r('r1', '2026-12-19T22:15:00Z'), r('r2', '2026-12-20T14:00:00Z'), r('r2', '2026-12-20T12:30:00Z')];
+  it('Schluss = erstes Spiel der 2. Runde, ohne Plan fester Wert', () => {
+    expect(nachtragSchluss(plan)).toBe('2026-12-20T12:30:00.000Z');
+    expect(nachtragSchluss([])).toBe(NACHTRAG_BIS);
+  });
+  it('offen erst nach dem Vorab-Schluss und bis zur 2. Runde', () => {
+    expect(nachtragOffen(new Date('2026-12-11T19:00:00Z'), plan)).toBe(false); // Vorab noch regulär offen
+    expect(nachtragOffen(new Date('2026-12-13T18:00:00Z'), plan)).toBe(true);
+    expect(nachtragOffen(new Date('2026-12-20T12:29:59Z'), plan)).toBe(true);
+    expect(nachtragOffen(new Date('2026-12-20T12:30:00Z'), plan)).toBe(false);
+  });
+  it('frei sind nur leere Felder', () => {
+    const f = nachtragFrei({ user_id: 'u', vf: [], hf: ['X', 'Y'], finale: [], weltmeister: null, n180: 800, neun_darter: null, bester_deutscher: '' });
+    expect(f.hf).toEqual([false, false, true, true]);
+    expect(f.finale).toEqual([true, true]);
+    expect(f).toMatchObject({ weltmeister: true, n180: false, neun_darter: true, bester_deutscher: true });
+    expect(nachtragFrei(null).hf).toEqual([true, true, true, true]);
   });
 });

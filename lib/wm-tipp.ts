@@ -268,6 +268,23 @@ export function deutscherSchluss(spiele: SchlussSpiel[]): string {
   return zeiten.length ? new Date(Math.min(new Date(alle).getTime(), ...zeiten)).toISOString() : alle;
 }
 export const deutscherOffen = (jetzt: Date, spiele: SchlussSpiel[] = []) => new Date(deutscherSchluss(spiele)).getTime() > jetzt.getTime();
+/** Nachtrag für Nachzügler (Betreiber 13.12.2026, Klick-Umfrage): nach dem Ende der Vorab-Tipps bis zum Anpfiff der 2. Runde
+ *  dürfen LEERE Felder noch gefüllt werden, schon Getipptes bleibt. SQL wm_nachtrag_offen() + Auslöser (Migration 0086). */
+export const NACHTRAG_BIS = '2026-12-20T12:30:00.000Z';
+export function nachtragSchluss(spiele: SchlussSpiel[]): string {
+  const zeiten = spiele.filter(s => s.runde === 'r2' && !!s.beginn).map(s => new Date(s.beginn!).getTime());
+  return zeiten.length ? new Date(Math.min(...zeiten)).toISOString() : NACHTRAG_BIS;
+}
+export const nachtragOffen = (jetzt: Date, spiele: SchlussSpiel[] = []) =>
+  !vorabOffen(jetzt, spiele) && new Date(nachtragSchluss(spiele)).getTime() > jetzt.getTime();
+/** Welche Felder im Nachtrag noch frei sind (gespeicherter Stand; hf/finale je Platz). */
+export function nachtragFrei(v: WmVorab | null) {
+  const hf = (v?.hf ?? []).filter(x => x && x.trim()), finale = (v?.finale ?? []).filter(x => x && x.trim());
+  return {
+    hf: [0, 1, 2, 3].map(i => i >= hf.length), finale: [0, 1].map(i => i >= finale.length),
+    weltmeister: !v?.weltmeister?.trim(), n180: v?.n180 == null, neun_darter: v?.neun_darter == null, bester_deutscher: !v?.bester_deutscher?.trim(),
+  };
+}
 /** Name des Deutschen, dessen Spiel die Frage schließt (für den Hinweis). */
 export function deutscherSchlussSpieler(spiele: SchlussSpiel[]): string | null {
   const s = [...spiele].filter(x => !!x.beginn && (WM_DEUTSCHE.includes(x.spieler_a ?? '') || WM_DEUTSCHE.includes(x.spieler_b ?? '')))

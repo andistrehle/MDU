@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
   WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, deutscherOffen, deutscherSchluss, deutscherSchlussSpieler, ausschnitt, punkteVorab,
-  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung, kuerzelFuer, tagesStand,
+  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung, kuerzelFuer, tagesStand, nachtragOffen, nachtragSchluss, nachtragFrei,
   type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
@@ -88,7 +88,8 @@ export function WmTipp() {
       // ?reiter=regeln (Link aus der News) öffnet direkt einen Reiter.
       const r = new URLSearchParams(window.location.search).get('reiter');
       if (r === 'regeln' || r === 'rangliste' || r === 'uebersicht' || r === 'vorab') { setReiter(r); return; }
-      setReiter(i < 0 && vorabOffen(new Date(), st.spiele) && !vorabVollstaendig(v, !deutscherOffen(new Date(), st.spiele)) ? 'vorab' : 'tippen');
+      const n = new Date();
+      setReiter(i < 0 && ((vorabOffen(n, st.spiele) && !vorabVollstaendig(v, !deutscherOffen(n, st.spiele))) || (nachtragOffen(n, st.spiele) && !vorabVollstaendig(v))) ? 'vorab' : 'tippen');
     }
   }, []);
   useEffect(() => { if (darf) queueMicrotask(() => void laden()); }, [darf, laden]);
@@ -109,10 +110,13 @@ export function WmTipp() {
 
   const vOffen = vorabOffen(jetzt, stand?.spiele ?? []);
   const vFehlt = vOffen && !vorabVollstaendig(vorab, !deutscherOffen(jetzt, stand?.spiele ?? []));
+  // Nachzügler (Betreiber 13.12.2026): bis zur 2. Runde leere Vorab-Felder nachtragen — Reiter dann vorn mit Punkt.
+  const nFehlt = nachtragOffen(jetzt, stand?.spiele ?? []) && !vorabVollstaendig(vorab);
   const reiterListe: [Reiter, string][] = [
     ...(vOffen ? [['vorab', vFehlt ? 'Vorab-Tipps ●' : 'Vorab-Tipps ✓'] as [Reiter, string]] : []),
+    ...(nFehlt ? [['vorab', 'Vorab nachtragen ●'] as [Reiter, string]] : []),
     ['tippen', 'Tippen'], ['uebersicht', 'Tippübersicht'], ['rangliste', 'Rangliste'],
-    ...(!vOffen ? [['vorab', 'Vorab & Bonus'] as [Reiter, string]] : []),
+    ...(!vOffen && !nFehlt ? [['vorab', 'Vorab & Bonus'] as [Reiter, string]] : []),
     ['regeln', 'Regeln'],
   ];
   const tag = tage[Math.min(tagIdx, Math.max(0, tage.length - 1))] ?? null;
@@ -501,6 +505,11 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
   const offen = vorabOffen(jetzt, spiele);
   const schluss = vorabSchluss(spiele);
   const dOffen = deutscherOffen(jetzt, spiele), dSchluss = deutscherSchluss(spiele), dSpieler = deutscherSchlussSpieler(spiele);
+  // Nachtrag (Migration 0086): nach dem Vorab-Schluss bis zur 2. Runde nur noch leere Felder (gespeicherter Stand).
+  const nach = nachtragOffen(jetzt, spiele), nSchluss = nachtragSchluss(spiele), nFrei = nachtragFrei(vorab);
+  const bearbeitbar = offen || nach;
+  const nZu = (feld: boolean) => nach && !feld;
+  const nochFrei = nFrei.hf.some(Boolean) || nFrei.finale.some(Boolean) || nFrei.weltmeister || nFrei.n180 || nFrei.neun_darter || nFrei.bester_deutscher;
   const leer: WmVorab = { user_id: ich, vf: [], hf: Array(4).fill(''), finale: ['', ''], weltmeister: '', n180: null, neun_darter: null, bester_deutscher: '' };
   const [v, setV] = useState<WmVorab>(() => vorab ? { ...leer, ...vorab, vf: [], hf: fuellen(vorab.hf, 4), finale: fuellen(vorab.finale, 2) } : leer);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -517,8 +526,8 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
       updated_at: new Date().toISOString(),
     };
     const { error } = await supabase.from('wm_vorab').upsert(zeile);
-    if (error) { setMsg({ ok: false, text: /row-level|policy/i.test(error.message) ? 'Die WM hat begonnen – Vorab-Tipps sind gesperrt.' : error.message }); return; }
-    setVorab(zeile as WmVorab); setMsg({ ok: true, text: vorabVollstaendig(zeile as WmVorab, !dOffen) ? 'Gespeichert ✓' : 'Gespeichert ✓ – es fehlen noch Felder, du kannst sie bis zum Anpfiff ergänzen.' });
+    if (error) { setMsg({ ok: false, text: /row-level|policy/i.test(error.message) ? 'Die Vorab-Tipps sind gesperrt.' : error.message }); return; }
+    setVorab(zeile as WmVorab); setMsg({ ok: true, text: vorabVollstaendig(zeile as WmVorab, offen && !dOffen) ? 'Gespeichert ✓' : `Gespeichert ✓ – es fehlen noch Felder, du kannst sie bis ${offen ? 'zum Anpfiff' : 'zur 2. Runde'} ergänzen.` });
   }
 
   // Aufbauende Auswahl (Betreiber 09.12.2026, Klick-Umfrage; Viertelfinale gestrichen): HF aus allen Spielern,
@@ -532,7 +541,7 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
   const auswahl = (liste: string[], wert: string, optionen: string[], aendern: (x: string) => void, ph: string, leerText: string, zu = false) => {
     const frei = optionen.filter(n => n && (n === wert || !liste.includes(n)));
     return (
-      <select value={wert} disabled={!offen || zu || !frei.length} onChange={e => aendern(e.target.value)} style={eingabe} aria-label={ph}>
+      <select value={wert} disabled={!bearbeitbar || zu || !frei.length} onChange={e => aendern(e.target.value)} style={eingabe} aria-label={ph}>
         <option value="">{frei.length ? `${ph} wählen …` : leerText}</option>
         {wert && !frei.includes(wert) && <option value={wert}>{wert}</option>}
         {frei.map(n => <option key={n} value={n}>{n}</option>)}
@@ -549,36 +558,41 @@ function Vorab({ spiele, vorab, setVorab, ich, jetzt, weiter }: { spiele: WmSpie
           {vorabVerlaengert(spiele) && <p style={{ margin: '6px 0 0', fontSize: 13.5, fontWeight: 700, color: 'var(--th-accent)' }}>Vortipps verlängert bis zum Beginn des Spiels von {VORAB_BIS_SPIELER}.</p>}
           <p style={{ ...leise, margin: '4px 0 0' }}>Wer kommt ins Halbfinale, wer wird Weltmeister, dazu drei Bonusfragen. Abgabe bis {tagText(schluss)} um {zeitText(schluss)} Uhr – <strong>{restText(schluss, jetzt)}</strong>. Bis dahin kannst du alles ändern. Danach geht’s zu den Spielen.</p>
         </div>
+      ) : nach && nochFrei ? (
+        <div style={{ ...karte, borderColor: 'var(--th-accent)' }}>
+          <div style={{ fontFamily: font, fontWeight: 800, fontSize: 15, color: 'var(--th-text-strong)' }}>Später eingestiegen? Vorab-Tipps nachtragen</div>
+          <p style={{ ...leise, margin: '4px 0 0' }}>Leere Felder kannst du noch bis {tagText(nSchluss)} um {zeitText(nSchluss)} Uhr füllen (Anpfiff der 2. Runde) – <strong>{restText(nSchluss, jetzt)}</strong>. Was du schon getippt hast, bleibt, wie es ist. Gewertet wird ganz normal.</p>
+        </div>
       ) : <p style={{ ...leise, margin: 0 }}>Die WM läuft – die Vorab-Tipps sind gesperrt.</p>}
       <Block titel={`Halbfinalisten · je ${PUNKTE.hf} Punkte`}>
-        {v.hf.map((n, i) => <div key={i}>{auswahl(v.hf, n, namen, x => setL('hf', i, x), `Halbfinalist ${i + 1}`, 'Noch kein Spielplan')}</div>)}
+        {v.hf.map((n, i) => <div key={i}>{auswahl(v.hf, n, namen, x => setL('hf', i, x), `Halbfinalist ${i + 1}`, 'Noch kein Spielplan', nZu(nFrei.hf[i]))}</div>)}
       </Block>
       <Block titel={`Finalisten · je ${PUNKTE.finale} Punkte`}>
         <p style={{ ...leise, margin: 0 }}>Aus deinen Halbfinalisten.</p>
-        {v.finale.map((n, i) => <div key={i}>{auswahl(v.finale, n, hfGewaehlt, x => setL('finale', i, x), `Finalist ${i + 1}`, 'Erst die Halbfinalisten wählen')}</div>)}
+        {v.finale.map((n, i) => <div key={i}>{auswahl(v.finale, n, hfGewaehlt, x => setL('finale', i, x), `Finalist ${i + 1}`, 'Erst die Halbfinalisten wählen', nZu(nFrei.finale[i]))}</div>)}
       </Block>
-      <Block titel={`Weltmeister · ${PUNKTE.weltmeister} Punkte`}>{auswahl([], v.weltmeister ?? '', finaleGewaehlt, x => setV(o => ({ ...o, weltmeister: x })), 'Weltmeister', 'Erst die Finalisten wählen')}</Block>
+      <Block titel={`Weltmeister · ${PUNKTE.weltmeister} Punkte`}>{auswahl([], v.weltmeister ?? '', finaleGewaehlt, x => setV(o => ({ ...o, weltmeister: x })), 'Weltmeister', 'Erst die Finalisten wählen', nZu(nFrei.weltmeister))}</Block>
       <Block titel={`Bonusfragen`}>
         <label style={leise}>Wie viele 180er fallen im ganzen Turnier? <span style={{ color: 'var(--th-text-faint)' }}>(am nächsten dran {PUNKTE.n180[0]}, Platz 2 und 3 je {PUNKTE.n180[1]} – in jeder Wertung eigens: im Team, in der Liga und MDU-weit)</span>
-          <input type="number" min={0} inputMode="numeric" value={v.n180 ?? ''} disabled={!offen} onChange={e => setV(o => ({ ...o, n180: e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0) }))} style={{ ...eingabe, marginTop: 6 }} />
+          <input type="number" min={0} inputMode="numeric" value={v.n180 ?? ''} disabled={!bearbeitbar || nZu(nFrei.n180)} onChange={e => setV(o => ({ ...o, n180: e.target.value === '' ? null : Math.max(0, parseInt(e.target.value, 10) || 0) }))} style={{ ...eingabe, marginTop: 6 }} />
         </label>
         <div style={leise}>Gibt es einen Neun-Darter? <span style={{ color: 'var(--th-text-faint)' }}>({PUNKTE.neunDarter} Punkte)</span>
           <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-            {([[true, 'Ja'], [false, 'Nein']] as [boolean, string][]).map(([w, t]) => <button key={t} type="button" disabled={!offen} onClick={() => setV(o => ({ ...o, neun_darter: w }))} style={{ ...chip, ...(v.neun_darter === w ? chipAn : {}) }}>{t}</button>)}
+            {([[true, 'Ja'], [false, 'Nein']] as [boolean, string][]).map(([w, t]) => <button key={t} type="button" disabled={!bearbeitbar || nZu(nFrei.neun_darter)} onClick={() => setV(o => ({ ...o, neun_darter: w }))} style={{ ...chip, ...(v.neun_darter === w ? chipAn : {}) }}>{t}</button>)}
           </div>
         </div>
         <label style={leise}>Welcher deutsche Spieler kommt am weitesten? <span style={{ color: 'var(--th-text-faint)' }}>({PUNKTE.besterDeutscher} Punkte)</span>
-          <div style={{ marginTop: 6 }}>{auswahl([], v.bester_deutscher ?? '', WM_DEUTSCHE, x => setV(o => ({ ...o, bester_deutscher: x })), 'Deutschen Spieler', 'Keine Auswahl', !dOffen)}</div>
+          <div style={{ marginTop: 6 }}>{auswahl([], v.bester_deutscher ?? '', WM_DEUTSCHE, x => setV(o => ({ ...o, bester_deutscher: x })), 'Deutschen Spieler', 'Keine Auswahl', offen ? !dOffen : nZu(nFrei.bester_deutscher))}</div>
           {offen && dSchluss !== schluss && <span style={{ display: 'block', marginTop: 4, fontSize: 12 }}>{dOffen
             ? <>Diese Frage schließt schon mit dem Anpfiff{dSpieler ? ` von ${dSpieler}` : ''} am {tagText(dSchluss)} um {zeitText(dSchluss)} Uhr.</>
             : <>Gesperrt: {dSpieler ?? 'Ein deutscher Spieler'} hat schon gespielt.</>}</span>}
         </label>
       </Block>
-      {offen && <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-        <button type="button" onClick={speichern} style={{ ...knopf(true), border: 'none', cursor: 'pointer' }}>Vorab-Tipps speichern</button>
+      {(offen || (nach && (nochFrei || msg))) && <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        {(offen || nochFrei) && <button type="button" onClick={speichern} style={{ ...knopf(true), border: 'none', cursor: 'pointer' }}>{offen ? 'Vorab-Tipps speichern' : 'Nachtrag speichern'}</button>}
         {msg && <span style={{ ...leise, color: msg.ok ? 'var(--th-win)' : 'var(--th-loss)', fontWeight: 700 }}>{msg.text}</span>}
       </div>}
-      {offen && msg?.ok && <button type="button" onClick={weiter} style={{ ...knopf(false), cursor: 'pointer', alignSelf: 'flex-start' }}>Weiter zu den Spielen ›</button>}
+      {bearbeitbar && msg?.ok && <button type="button" onClick={weiter} style={{ ...knopf(false), cursor: 'pointer', alignSelf: 'flex-start' }}>Weiter zu den Spielen ›</button>}
       {ergebnis && <div style={karte}><span style={leise}>Bisher aus Vorab-Tipps: </span><strong style={{ fontFamily: font }}>{ergebnis.summe} Punkte</strong> <span style={leise}>(HF {ergebnis.hf} · Finale {ergebnis.finale} · Weltmeister {ergebnis.weltmeister}; Bonusfragen kommen am Ende dazu)</span></div>}
     </div>
   );
