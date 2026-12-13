@@ -53,7 +53,10 @@ export function WmTipp() {
   const [uebersprungen, setUebersprungen] = useState(() => { try { return typeof window !== 'undefined' && !!localStorage.getItem('mdu-wm-tippname-frage'); } catch { return false; } });
   const [reiter, setReiter] = useState<Reiter | null>(null);
   const [tagIdx, setTagIdx] = useState(0);
-  const [jetzt] = useState(() => new Date());
+  // „jetzt“ zieht bei jedem Laden mit (Aktualisieren-Knopf), sonst blieben Tippschluss/„live“ beim Öffnen der Seite stehen.
+  const [jetzt, setJetzt] = useState(() => new Date());
+  const [aktualisiert, setAktualisiert] = useState<Date | null>(null);
+  const [laedt, setLaedt] = useState(false);
   const erstesLaden = useRef(true);
   const darf = !!user && (WM_TIPP_LIVE || admin);
 
@@ -73,6 +76,7 @@ export function WmTipp() {
     const v = (vo as WmVorab | null) ?? null;
     setTipps(new Map(((ti ?? []) as { spiel_id: string; sets_a: number; sets_b: number }[]).map(x => [x.spiel_id, [x.sets_a, x.sets_b]])));
     setVorab(v); setStand(st); setFehler(null);
+    const nun = new Date(); setJetzt(nun); setAktualisiert(nun);
     // Beim ersten Laden: Spieltag aus ?tag= (Link aus der Erinnerung) bzw. heute/nächster; Reiter: erst die Vorab-Tipps,
     // solange sie offen und nicht vollständig sind (Betreiber 09.12.2026), sonst Tippen.
     if (erstesLaden.current) {
@@ -88,6 +92,8 @@ export function WmTipp() {
     }
   }, []);
   useEffect(() => { if (darf) queueMicrotask(() => void laden()); }, [darf, laden]);
+  // Knopf „Aktualisieren“ (Betreiber 13.12.2026): holt Stand, Ergebnisse und Tipps neu, ohne die Seite neu zu laden.
+  const neuLaden = async () => { if (laedt) return; setLaedt(true); try { await laden(); } finally { setLaedt(false); } };
 
   const tage = useMemo(() => spieltage(stand?.spiele ?? []), [stand]);
 
@@ -136,6 +142,13 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
+      {stand && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: -6 }}>
+        {aktualisiert && <span style={{ ...leise, fontSize: 11.5 }}>Stand {aktualisiert.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })} Uhr</span>}
+        <button type="button" onClick={() => void neuLaden()} disabled={laedt} style={{ ...chip, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: laedt ? 0.6 : 1 }}>
+          <span aria-hidden="true" style={{ display: 'inline-block', animation: laedt ? 'mdu-wm-dreh 0.8s linear infinite' : undefined }}>↻</span>{laedt ? 'Lädt …' : 'Aktualisieren'}
+        </button>
+        <style>{'@keyframes mdu-wm-dreh { to { transform: rotate(360deg); } }'}</style>
+      </div>}
       {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <StartFrage t={teilnahme} mitName={nameFrage} ueberspringen={ueberspringen} /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
