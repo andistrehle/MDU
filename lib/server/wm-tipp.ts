@@ -4,7 +4,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
-import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, vorabOffen, WM_TIPP_LIVE, type WmBonusZeile, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, vorabOffen, nachtragOffen, vorabVollstaendig, WM_TIPP_LIVE, type WmBonusZeile, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
 /** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
  *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
@@ -14,6 +14,8 @@ export interface WmStand {
   zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[];
   /** Bonus-Tipps aller, die ich sehen darf — erst wenn die Vorab-Tipps zu sind, vorher leer (Betreiber 12.12.2026). */
   bonus: WmBonusZeile[];
+  /** Nachzügler (Betreiber 13.12.2026): solange ich im Nachtrag noch Lücken habe, bleiben die Bonus-Tipps der anderen zu. */
+  bonusGesperrt?: boolean;
   /** Ob Migration 0080 (Teilnahme „nur im Team“) schon ausgeführt ist — ohne sie zählen alle wie „Gesamt + Team“. */
   teilnahmeAn: boolean;
   /** Ob Migration 0081 (Tippname) schon ausgeführt ist. */
@@ -22,7 +24,7 @@ export interface WmStand {
   echt?: Record<string, string>;
 }
 
-export async function ladeWmStand(ich: { teamId: string | null; liga: string | null; admin?: boolean } = { teamId: null, liga: null }): Promise<WmStand | null> {
+export async function ladeWmStand(ich: { id?: string; teamId: string | null; liga: string | null; admin?: boolean } = { teamId: null, liga: null }): Promise<WmStand | null> {
   const db = supabaseAdmin;
   if (!db) return null;
   const [sp, ti, vo, au, tn] = await Promise.all([
@@ -68,11 +70,12 @@ export async function ladeWmStand(ich: { teamId: string | null; liga: string | n
   const jetzt = new Date();
   const begonnen = new Set(spiele.filter(s => !tippOffen(s, jetzt)).map(s => s.id));
   const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id) && darfSehen.has(t.user_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
-  const bonus: WmBonusZeile[] = vorabOffen(jetzt, spiele) ? [] : vorab.filter(v => darfSehen.has(v.user_id))
+  const bonusGesperrt = !!ich.id && nachtragOffen(jetzt, spiele) && !vorabVollstaendig(vorab.find(v => v.user_id === ich.id) ?? null);
+  const bonus: WmBonusZeile[] = vorabOffen(jetzt, spiele) || bonusGesperrt ? [] : vorab.filter(v => darfSehen.has(v.user_id))
     .map(v => [v.user_id, v.hf ?? [], v.finale ?? [], v.weltmeister, v.n180, v.neun_darter, v.bester_deutscher]);
   const zeilenLiga = ich.liga ? gruppenRangliste(offen, t => t.liga === ich.liga, spiele, tippsOffen, vorabOffen_, auswertung) : [];
   const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
-  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, bonus, zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
+  return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, bonus, ...(bonusGesperrt ? { bonusGesperrt } : {}), zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
 }
 
 /** Teilnahme + Tippname aller (0080/0081). Fehlt die Spalte tippname noch, ohne sie; fehlt die Tabelle, leer. */

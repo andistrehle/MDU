@@ -18,7 +18,7 @@ import {
   type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; bonusGesperrt?: boolean; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -163,7 +163,7 @@ export function WmTipp() {
               </div>}
               <Spiele tag={tag} tipps={tipps} setTipps={setTipps} ich={stand.ich.id} jetzt={jetzt} weiter={tagIdx < tage.length - 1 ? () => { setTagIdx(tagIdx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); } : null} />
             </>
-            : reiter === 'vorab' ? <Vorab spiele={stand.spiele} vorab={vorab} setVorab={setVorab} ich={stand.ich.id} jetzt={jetzt} weiter={() => { setReiter('tippen'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
+            : reiter === 'vorab' ? <Vorab spiele={stand.spiele} vorab={vorab} setVorab={nv => { setVorab(nv); if (stand.bonusGesperrt && vorabVollstaendig(nv)) void laden(); }} ich={stand.ich.id} jetzt={jetzt} weiter={() => { setReiter('tippen'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
             : reiter === 'uebersicht' ? <Uebersicht stand={stand} tag={tag} jetzt={jetzt} />
             : reiter === 'rangliste' ? <Rangliste stand={stand} tag={tag} teilnahme={teilnahme} />
             : <Regeln teilnahme={teilnahme} />}
@@ -322,6 +322,7 @@ const statusStil = (st: BonusStatus): CSSProperties => st === 'treffer'
 function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
   const { ich, spiele, auswertung } = stand;
   const vonUser = useMemo(() => new Map((stand.bonus ?? []).map(b => [b[0], b])), [stand.bonus]);
+  if (stand.bonusGesperrt) return <div style={karte}><p style={{ ...leise, margin: 0 }}>Die Bonus-Tipps der anderen siehst du, sobald du deine Vorab-Tipps nachgetragen hast (Reiter „Vorab nachtragen“) – spätestens mit dem Anpfiff der 2. Runde am {new Date(nachtragSchluss(spiele)).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr.</p></div>;
   if (vorabOffen(jetzt, spiele)) return <div style={karte}><p style={{ ...leise, margin: 0 }}>Die Bonus-Tipps der anderen siehst du, sobald die Vorab-Tipps geschlossen sind ({new Date(vorabSchluss(spiele)).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr).</p></div>;
   const zeilen = filtern(basis(stand, sicht), sicht, ich).filter(z => vonUser.has(z.user_id));
   const daten = zeilen.map(z => vonUser.get(z.user_id)!);
