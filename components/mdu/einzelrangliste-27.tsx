@@ -80,7 +80,7 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGe
   });
 
   const punkteCols = '34px minmax(0,1.6fr) minmax(0,1fr) 50px 54px 38px 38px 64px 60px 40px';
-  const hlCols = '34px minmax(0,1.6fr) minmax(0,1fr) 40px 40px 80px 70px 50px';
+  const hlCols = '34px minmax(0,1.5fr) minmax(0,1fr) 52px 52px 104px 104px 96px';
   const statCols = '34px minmax(0,1.6fr) minmax(0,1fr) 70px 90px';
   const kopf: React.CSSProperties = { display: 'grid', gap: 6, padding: '8px 14px', borderBottom: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--th-text-muted)' };
   const rang = (z: EinzelZeile) => <span style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 800, fontSize: 14, color: z.pos <= 3 ? 'var(--th-gold, #B8860B)' : 'var(--th-text-faint)' }}>{z.pos}.</span>;
@@ -113,6 +113,17 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGe
             <button type="button" onClick={() => setGesamt(true)} style={chip(gesamt)}>Alle Ligen</button>
           </span>
         )}
+      </div>
+
+      {/* Erklärung OBEN (Betreiber 13.12.2026) */}
+      <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontSize: 12, color: 'var(--th-text-muted)', background: 'var(--th-bg-card2)', lineHeight: 1.5 }}>
+        {art === 'punkte'
+          ? <>Nur Einzel: {bestOf === 5 ? '3:0 = 5 · 3:1 = 4 · 3:2 = 3 · 2:3 = 2 · 1:3 = 1 · 0:3 = 0' : '2:0 = 3 · 2:1 = 2 · 1:2 = 1 · 0:2 = 0'} Punkte. Reihenfolge: Punkte, dann Legdifferenz, dann Siege. HF = High Finishes (höchstes), SL = Short Legs (kürzestes, Darts).</>
+          : art === 'highlights'
+            ? <><b>Sortiert nach Highlight-Punkten:</b> 180er und 171er je 3 · High Finish 100–129 = 2, 130–159 = 3, ab 160 = 4 · Short Leg bis 12 Darts = 4, 13–15 = 3, 16–20 = 2.{gesamt ? ` Bei „Alle Ligen“ zählen Highlights aus der La Liga zwei Drittel (Best of 5, also mehr Legs). Weil die Ligen unterschiedlich viele Spiele haben, werden die Punkte auf gleich viele Begegnungen hochgerechnet${faktorText(abende)}. Angezeigt gerundet, die Reihenfolge rechnet genau.` : ''} Bei Punktgleichheit entscheidet die Zahl der Highlights. Bei High Finishes und Short Legs steht die Anzahl, in Klammern das höchste Finish bzw. das kürzeste Leg.</>
+          : art === 'hf' || art === 'sl'
+            ? <>Sortiert nach Anzahl, bei Gleichstand nach dem {art === 'hf' ? 'höchsten Finish' : 'kürzesten Leg'}. Aus den Highlights der Spielberichte.</>
+            : <>Sortiert nach Anzahl. Aus den Highlights der Spielberichte.</>}
       </div>
 
       {!liste.length ? (
@@ -150,11 +161,11 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGe
               <>
                 <div style={{ ...kopf, gridTemplateColumns: hlCols }}>
                   <span>#</span><span>Spieler</span><span>Team</span>
-                  <span style={{ textAlign: 'right' }}>180</span>
-                  <span style={{ textAlign: 'right' }}>171</span>
-                  <span style={{ textAlign: 'right' }} title="High Finishes (höchstes)">HF</span>
-                  <span style={{ textAlign: 'right' }} title="Short Legs (kürzestes, Darts)">SL</span>
-                  <span style={{ textAlign: 'right' }}>Pkt.</span>
+                  <span style={{ textAlign: 'right' }}>180er</span>
+                  <span style={{ textAlign: 'right' }}>171er</span>
+                  <span style={{ textAlign: 'right' }} title="Anzahl High Finishes, in Klammern das höchste">High Fin. (best)</span>
+                  <span style={{ textAlign: 'right' }} title="Anzahl Short Legs, in Klammern das kürzeste in Darts">Short Legs (best)</span>
+                  <span style={{ textAlign: 'right', color: 'var(--th-text-strong)' }} title="Summe der Highlight-Punkte (Erklärung oben)">Highlight-Pkt.</span>
                 </div>
                 {liste.map((z, i) => (
                   <div key={z.key} style={{ display: 'grid', gridTemplateColumns: hlCols, gap: 6, alignItems: 'center', padding: '8px 14px', borderBottom: i < liste.length - 1 ? '1px solid var(--th-line-3)' : 'none' }}>
@@ -188,6 +199,10 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGe
           {/* Handy: Rang, Name, Team, Bilanz und Punkte (bzw. Anzahl) in einer Zeile — das bestimmt die
               Reihenfolge; Legs und Highlights klein darunter. */}
           <div className="e27-m">
+            <div style={{ ...kopf, display: 'flex', justifyContent: 'space-between' }}>
+              <span>Spieler</span>
+              <span>{art === 'punkte' ? 'S-N · Punkte' : art === 'highlights' ? 'Highlight-Punkte' : 'Anzahl'}</span>
+            </div>
             {liste.map((z, i) => {
               const zweite = art === 'highlights'
                 ? [z.b180 > 0 && `180×${z.b180}`, z.b171 > 0 && `171×${z.b171}`,
@@ -221,16 +236,11 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGe
         </>
       )}
 
-      <div style={{ padding: '8px 14px', borderTop: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontSize: 11, color: 'var(--th-text-faint)', lineHeight: 1.5 }}>
-        {art === 'punkte'
-          ? <>Nur Einzel: {bestOf === 5 ? '3:0 = 5 · 3:1 = 4 · 3:2 = 3 · 2:3 = 2 · 1:3 = 1 · 0:3 = 0' : '2:0 = 3 · 2:1 = 2 · 1:2 = 1 · 0:2 = 0'} Punkte. Reihenfolge: Punkte, dann Legdifferenz, dann Siege. HF = High Finishes (höchstes), SL = Short Legs (kürzestes, Darts).</>
-          : art === 'highlights'
-            ? <>Punkte je Highlight: 180er und 171er je 3 · High Finish 100–129 = 2, 130–159 = 3, ab 160 = 4 · Short Leg bis 12 Darts = 4, 13–15 = 3, 16–20 = 2.{gesamt ? ` Bei „Alle Ligen“ zählen Highlights aus der La Liga zwei Drittel (Best of 5, also mehr Legs). Weil die Ligen unterschiedlich viele Spiele haben, werden die Punkte auf gleich viele Begegnungen hochgerechnet${faktorText(abende)}. Angezeigt gerundet, die Reihenfolge rechnet genau.` : ''} Bei Punktgleichheit entscheidet die Zahl der Highlights. HF/SL: Anzahl (höchstes Finish / kürzestes Leg).</>
-          : art === 'hf' || art === 'sl'
-            ? <>Sortiert nach Anzahl, bei Gleichstand nach dem {art === 'hf' ? 'höchsten Finish' : 'kürzesten Leg'}. Aus den Highlights der Spielberichte.</>
-            : <>Sortiert nach Anzahl. Aus den Highlights der Spielberichte.</>}
-        {offen && <div><span style={{ color: '#9A6B00', fontWeight: 800 }}>*</span> enthält Ergebnisse, die der Gegner noch nicht bestätigt hat.</div>}
-      </div>
+      {offen && (
+        <div style={{ padding: '8px 14px', borderTop: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontSize: 11, color: 'var(--th-text-faint)', lineHeight: 1.5 }}>
+          <span style={{ color: '#9A6B00', fontWeight: 800 }}>*</span> enthält Ergebnisse, die der Gegner noch nicht bestätigt hat.
+        </div>
+      )}
       {mehrLink && (
         <Link href={mehrLink} style={{ display: 'block', padding: '10px 14px', borderTop: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 13, color: 'var(--th-accent)', textDecoration: 'none' }}>
           Ligaübergreifend: Highlights aller Ligen und Ligavergleich →
