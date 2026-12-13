@@ -45,6 +45,37 @@ Scrollen jeden Besucher nach dem Passwort. So passiert erst beim Tippen etwas,
 und dann ist die Abfrage gewollt. Der direkte Weg bleibt daneben bestehen:
 `mdc-ranking.de/admin/ansetzen`, am besten auf den Home-Bildschirm gelegt.
 
+### Wenn gar keine Abfrage kommt (13.12.2026)
+
+Einem Wirt zeigte sein Browser das kleine Passwort-Fenster nie — er sah nur
+die Hinweisseite. Die Seite antwortete nachweislich richtig (am 13.12.2026
+live gemessen: echter Seitenaufruf, Prerender und ein Browser ohne
+`Sec-Fetch`-Köpfe bekommen alle `WWW-Authenticate`). Es gibt aber Browser, die
+den Dialog trotzdem nicht zeigen: die eingebauten Ansichten von Facebook und
+WhatsApp etwa, oder ein Chrome, der sich einmal ein falsches Passwort gemerkt
+hat und es stumm wieder schickt. Dagegen hilft kein Kopf, den der Server
+setzt.
+
+Deshalb steht auf der Hinweisseite jetzt zusätzlich ein **gewöhnliches
+Formular**: Passwort eintippen, „Weiter" — fertig. Es schickt das Passwort als
+`?zugang=<Passwort>` an dieselbe Adresse, und mehr als ein Textfeld und ein
+Knopf ist es nicht, das kann jeder Browser.
+
+Was man dazu wissen sollte:
+
+- **Das Passwort steht danach in der Adresszeile.** Das ist der Preis dafür,
+  dass die MDC kein Cookie setzt (so steht es in Ziffer 8 der
+  Datenschutzhinweise). Am eigenen Handy ist das in Ordnung; an einem fremden
+  Gerät nimmt man besser die normale Abfrage. Genau das steht auch unter dem
+  Formular.
+- **Ein falsches Passwort fliegt sofort wieder aus der Adresse** (303 auf
+  `?pwfalsch=1`, rotes Kästchen „Das Passwort hat nicht gepasst"). Sonst
+  schickte jedes Neuladen dasselbe falsche Passwort noch einmal, und zehnmal
+  Herunterziehen hätte den Wirt für zehn Minuten ausgesperrt.
+- **Beide Wege gelten nebeneinander.** Hätte die Kopfzeile Vorrang, bliebe das
+  eingetippte Passwort wirkungslos, sobald der Browser stumm ein gemerktes
+  falsches mitschickt — also genau in dem Fall, für den das Formular da ist.
+
 ## Das Passwort in Vercel anlegen (geht auch am Handy)
 
 Im **MDC-Projekt** (das mit der Domain `mdc-ranking.de`), nicht im MDU-Projekt.
@@ -124,6 +155,14 @@ Geht nicht, mit Absicht:
   `werDaIst()` → `'leitung' | 'wirt' | null`. Doppelt mit Absicht — eine
   Server-Aktion ist eine eigene Adresse im Netz, und eine Aktions-Kennung
   ließe sich auch an eine andere Seite schicken.
+- **Das Anhängsel `?zugang=`** heißt an beiden Stellen gleich, weil der Name
+  in `lib/mdc/zugang-param.ts` steht (eigene Datei: `lib/mdc/zugang.ts` ist
+  `server-only`, und der Proxy läuft davor, darf daraus also nichts holen).
+  Der Proxy liest es aus der Adresse, die Server-Aktionen aus dem `zugang` des
+  `referer` — eine Aktion läuft an die Adresse ihrer Seite und schickt sie samt
+  Anhängsel mit (am fertigen Build nachgemessen). Nur gleicher Host; und
+  verglichen wird ohnehin mit dem echten Passwort aus der Umgebung, der
+  fälschbare `referer` sagt also nichts weiter aus.
 - **Jede Änderung schreibt einen News-Beitrag mit** (Betreiber, 09.11.2026 —
   „künftig: automatisch anlegen wenn jemand ein Termin absagt oder ansetzt").
   `lib/mdc/termin-news.ts` baut aus dem Eintrag einen kurzen Beitrag unter
@@ -180,3 +219,24 @@ nichts committet.
 | Absage zurücknehmen | richtige Kennung (`…-absage`), Meldung „findet wieder statt" |
 | **Server allein** (Browser schickt absichtlich Unsinn, den das Formular nicht zuließe): Vergangenheit / Tag ohne festen Abend / Grund zu kurz / 210 Tage voraus | jeweils abgelehnt, mit Begründung, vor jedem Commit |
 | Öffentlich: Wochenplan `/turniere` und Lokal-Seite | Abend durchgestrichen mit „Fällt aus: …" |
+
+## Nachgeprüft am 13.12.2026 (lokal, gegen den fertigen Build)
+
+Anlass: „Es geht immer noch nicht bei ihm." Erst live gemessen, dass die Seite
+richtig antwortet — dann der Weg ohne Dialog. Nichts wurde committet (der
+Test-Token hat kein Schreibrecht).
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `/admin/ansetzen` ohne Passwort | 401, Hinweisseite mit Formular |
+| `?zugang=<Wirt-Passwort>` | 200, die Ansetz-Seite |
+| `?zugang=<falsch>` | 303 → `?pwfalsch=1`, dort 401 mit rotem Kästchen |
+| `?zugang=` (leeres Feld) | 303 → Adresse ohne Anhängsel, kein rotes Kästchen |
+| zwölfmal `?pwfalsch=1` neu laden | zwölfmal 401, keine Sperre |
+| Wirt-Passwort auf `/admin/ergebnis` | kommt nicht herein |
+| Leitungs-Passwort auf `/admin/ergebnis` | 200 |
+| Passwortabfrage des Browsers (Basic) | unverändert 200 |
+| Vorabruf (`Sec-Fetch-Dest: empty`) | 401 **ohne** `WWW-Authenticate` |
+| **Im Browser:** Formular ausgefüllt → Termin angesetzt | Aktion erkennt den Zugang, scheitert erst am Test-Token |
+| **Im Browser:** dasselbe, während der Browser ein gemerktes FALSCHES Passwort mitschickt | ebenso — das Eingetippte zählt |
+| **Im Browser:** falsches Passwort im Formular | bleibt auf der Hinweisseite, keine Aktion |

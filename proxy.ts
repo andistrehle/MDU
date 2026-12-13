@@ -16,6 +16,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { COMING_SOON, PREVIEW_KEY } from '@/lib/site-config';
 import { MDC_STANDALONE, MDC_ORIGIN } from '@/lib/mdc/site';
 import { SESSION_COOKIE_PREFIX, SESSION_COOKIE_MAX_AGE } from '@/lib/auth/session-storage';
+import { ZUGANG_PARAM } from '@/lib/mdc/zugang-param';
 
 /**
  * Ist die MDC auf ihre eigene Domain umgezogen? Dann führt `mdudarts.de/mdc`
@@ -145,12 +146,69 @@ function passwortAus(header: string): string | null {
 }
 
 /**
+ * Der Name des Anhängsels, mit dem sich jemand auch OHNE die Passwortabfrage
+ * des Browsers anmelden kann — `…/admin/ansetzen?zugang=<Passwort>`.
+ *
+ * Warum es das gibt (Betreiber, 13.12.2026, zweiter Anlauf): Ein Wirt bekam
+ * auf seinem Gerät nie das kleine Fenster zu sehen, in das das Passwort
+ * gehört. Die Seite selbst antwortete nachweislich richtig — es gibt aber
+ * Browser, die den Dialog nicht zeigen: die eingebauten Ansichten von
+ * Facebook und WhatsApp etwa, oder ein Chrome, der sich ein falsches Passwort
+ * gemerkt hat und es stumm wieder schickt. Dagegen hilft kein Kopf, den der
+ * Server setzt.
+ *
+ * Deshalb steht auf der Abweisungsseite zusätzlich ein gewöhnliches Formular.
+ * Es schickt das Passwort als Anhängsel an dieselbe Adresse, und der Proxy
+ * nimmt es genauso an wie die Kopfzeile. Das funktioniert in JEDEM Browser,
+ * denn mehr als ein Textfeld und ein Knopf ist es nicht.
+ *
+ * KEIN COOKIE, mit Absicht: Die MDC verspricht in Ziffer 8 des Datenschutzes
+ * ausdrücklich, keine zu setzen. Der Preis dafür ist, dass das Anhängsel in
+ * der Adresszeile stehen bleibt — die Server-Aktionen der Ansetz-Seite laufen
+ * an dieselbe Adresse (nachgemessen am fertigen Build, 13.12.2026), also
+ * reicht das für die ganze Seite. Auf der Abweisungsseite steht dazu, was das
+ * heißt: Wer an einem fremden Gerät sitzt, nimmt besser den normalen Weg.
+ *
+ * Der Name des Anhängsels steht in `lib/mdc/zugang-param.ts` — die
+ * Server-Aktionen lesen ihn ebenfalls.
+ */
+
+/**
+ * Merker, dass das Passwort aus dem Anhängsel nicht gepasst hat. Steht nach
+ * einem Fehlversuch anstelle des Passworts in der Adresse — er verrät nichts
+ * und zählt bei jedem Neuladen als nichts.
+ */
+const DANEBEN_PARAM = 'pwfalsch';
+
+/**
+ * Die Passwörter dieser Anfrage — BEIDE Wege, nicht einer statt des anderen.
+ *
+ * Das ist keine Kleinigkeit, sondern der eigentliche Fall: Ein Chrome, der
+ * sich einmal ein falsches Passwort gemerkt hat, schickt es bei jedem Aufruf
+ * stumm mit. Hätte die Kopfzeile Vorrang, bliebe das frisch eingetippte
+ * Passwort wirkungslos — der Wirt stünde wieder vor derselben Seite und
+ * wüsste nicht, warum. Also zählt, ob EINES von beiden stimmt.
+ *
+ * Eine leere Liste heißt: Es wurde gar nichts geschickt, also hat auch
+ * niemand geraten.
+ */
+function passwoerterDerAnfrage(request: NextRequest): string[] {
+  const gefunden: string[] = [];
+  // Das Eingetippte zuerst — es ist das Frischere.
+  const ausLink = request.nextUrl.searchParams.get(ZUGANG_PARAM);
+  if (ausLink) gefunden.push(ausLink);
+  const ausKopf = passwortAus(request.headers.get('authorization') ?? '');
+  if (ausKopf !== null) gefunden.push(ausKopf);
+  return gefunden;
+}
+
+/**
  * Was bei einer Abweisung im Browser steht. Eine nackte Zeile Text hilft
  * niemandem, der abends im Lokal davorsteht — hier steht, dass der Browser
  * fragt, dass der Benutzername beliebig ist und wie man es noch einmal
  * versucht.
  */
-function abweisungsSeite(ansetzen: boolean): string {
+function abweisungsSeite(ansetzen: boolean, danebenGetippt: boolean): string {
   return `<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -162,13 +220,25 @@ function abweisungsSeite(ansetzen: boolean): string {
          border-radius:14px; padding:26px 24px; }
   h1 { margin:0 0 14px; font-size:1.25rem; color:#1F3B73; }
   ul, ol { padding-left:20px; } li { margin:6px 0; }
-  details { margin:16px 0; padding:12px 14px; background:#F3F7FC;
+  details, form.rein { margin:16px 0; padding:12px 14px; background:#F3F7FC;
             border:1px solid #DDE5F0; border-radius:10px; }
   summary { cursor:pointer; }
+  form.rein .zeile { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  form.rein input { flex:1 1 11rem; min-width:0; padding:10px 12px; font-size:1rem;
+            border:1px solid #BCCBE0; border-radius:9px; }
+  form.rein button { padding:10px 18px; font-size:1rem; border:0; border-radius:9px;
+            background:#1F3B73; color:#fff; cursor:pointer; }
+  form.rein .klein { margin:8px 0 0; font-size:.85rem; color:#4A5A72; }
+  p.daneben { margin:0 0 14px; padding:10px 12px; border-radius:10px;
+            background:#FDECEC; border:1px solid #F3C4C4; color:#8A1414; }
   a { color:#D61A1A; }
 </style></head>
 <body><main>
   <h1>${ansetzen ? 'Zugang für die Lokale' : 'Zugang nur für die Turnierverwaltung'}</h1>
+  ${danebenGetippt
+    ? '<p class="daneben"><strong>Das Passwort hat nicht gepasst.</strong> '
+      + 'Bitte noch einmal — achte auf Groß- und Kleinschreibung.</p>'
+    : ''}
   <p>Diese Seite ist mit einem Passwort geschützt. Der Browser fragt danach in
      einem eigenen kleinen Fenster.</p>
   <ul>
@@ -182,6 +252,16 @@ function abweisungsSeite(ansetzen: boolean): string {
   <p>Diese Meldung erscheint, wenn die Abfrage abgebrochen wurde oder das
      Passwort nicht gepasst hat. <strong>Seite neu laden</strong>, dann fragt
      der Browser erneut.</p>
+  <form method="get" class="rein">
+    <label for="zugang"><strong>Oder hier eintippen</strong> — falls der Browser nicht fragt:</label>
+    <div class="zeile">
+      <input type="password" id="zugang" name="${ZUGANG_PARAM}" autocomplete="current-password"
+             autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Passwort">
+      <button type="submit">Weiter</button>
+    </div>
+    <p class="klein">Dieser Weg schreibt das Passwort in die Adresszeile und funktioniert in
+       jedem Browser. An einem fremden Gerät nimmst du besser die Abfrage oben.</p>
+  </form>
   <details>
     <summary><strong>Es kommt gar keine Abfrage?</strong></summary>
     <p>Dann hat sich der Browser etwas gemerkt oder zeigt das kleine Fenster
@@ -336,8 +416,8 @@ function mdcAdminGuard(request: NextRequest, pfad: string): NextResponse | null 
     : [MDC_ADMIN_PASSWORD];
 
   const schluessel = absender(request);
-  const passwort = passwortAus(request.headers.get('authorization') ?? '');
-  if (passwort !== null && erlaubt.some(p => gleich(passwort, p))) {
+  const geschickt = passwoerterDerAnfrage(request);
+  if (geschickt.some(g => erlaubt.some(p => gleich(g, p)))) {
     FEHLVERSUCHE.delete(schluessel);   // richtig geraten ist kein Fehlversuch
     return null;
   }
@@ -351,9 +431,26 @@ function mdcAdminGuard(request: NextRequest, pfad: string): NextResponse | null 
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '600' },
       }));
     }
-    // Nur ein ECHTER Versuch zählt: Ohne Kopfzeile hat niemand etwas geraten,
+    // Nur ein ECHTER Versuch zählt: Ohne Passwort hat niemand etwas geraten,
     // das ist bloß der erste Aufruf, bevor der Browser fragt.
-    if (passwort !== null) merkeFehlversuch(schluessel);
+    if (geschickt.length > 0) merkeFehlversuch(schluessel);
+  }
+
+  // Ein falsches Passwort aus dem Anhängsel muss WIEDER AUS DER ADRESSE heraus.
+  // Sonst schickt jedes Neuladen dasselbe falsche Passwort noch einmal, und
+  // nach zehnmal Herunterziehen wäre der Wirt für zehn Minuten ausgesperrt —
+  // genau die Falle, die diese Tür verhindern sollte. Also: zurück auf
+  // dieselbe Seite, ohne Passwort, mit einem Merker fürs rote Kästchen.
+  if (istSeitenaufruf(request) && request.nextUrl.searchParams.has(ZUGANG_PARAM)) {
+    const url = request.nextUrl.clone();
+    url.searchParams.delete(ZUGANG_PARAM);
+    // Leeres Feld abgeschickt? Dann hat nichts „nicht gepasst" — nur die
+    // Adresse aufräumen und die Seite noch einmal zeigen.
+    if (geschickt.length > 0) url.searchParams.set(DANEBEN_PARAM, '1');
+    else url.searchParams.delete(DANEBEN_PARAM);
+    const weiter = withSecurityHeaders(NextResponse.redirect(url, 303));
+    weiter.headers.set('Cache-Control', 'no-store');
+    return weiter;
   }
 
   const kopf: Record<string, string> = {
@@ -366,7 +463,8 @@ function mdcAdminGuard(request: NextRequest, pfad: string): NextResponse | null 
     kopf['WWW-Authenticate'] = 'Basic realm="MDC Turnierverwaltung", charset="UTF-8"';
   }
 
-  return withSecurityHeaders(new NextResponse(abweisungsSeite(ansetzen), { status: 401, headers: kopf }));
+  const daneben = request.nextUrl.searchParams.get(DANEBEN_PARAM) === '1';
+  return withSecurityHeaders(new NextResponse(abweisungsSeite(ansetzen, daneben), { status: 401, headers: kopf }));
 }
 
 function withSecurityHeaders(res: NextResponse): NextResponse {

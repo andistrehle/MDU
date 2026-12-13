@@ -36,6 +36,8 @@
 import 'server-only';
 import { headers } from 'next/headers';
 
+import { ZUGANG_PARAM } from './zugang-param';
+
 /** Wer darf hier gerade etwas — und was. */
 export type Rolle = 'leitung' | 'wirt';
 
@@ -52,20 +54,55 @@ function gleich(a: string, b: string): boolean {
 }
 
 /**
- * Das Passwort aus der `Authorization`-Kopfzeile, als UTF-8 gelesen.
+ * Die Passwörter dieser Anfrage — BEIDE Wege:
+ *
+ *  1. die `Authorization`-Kopfzeile (die Passwortabfrage des Browsers),
+ *  2. das Anhängsel der Seitenadresse (`…/admin/ansetzen?zugang=…`, siehe
+ *     `proxy.ts`) — eine Server-Aktion läuft an die Adresse der Seite, auf der
+ *     sie steht, und schickt sie als `Referer` mit, samt Anhängsel
+ *     (nachgemessen am fertigen Build, 13.12.2026).
+ *
+ * Beide, nicht eines statt des anderen: Ein Browser, der sich einmal ein
+ * falsches Passwort gemerkt hat, schickt es bei jedem Aufruf stumm mit —
+ * hätte die Kopfzeile Vorrang, bliebe das eingetippte wirkungslos.
+ *
+ * Dass der `Referer` fälschbar ist, macht hier nichts: Verglichen wird gleich
+ * darauf mit dem echten Passwort aus der Umgebung. Wer eines mitschickt, das
+ * stimmt, darf ohnehin herein — mehr sagt diese Zeile nicht aus. Adressen
+ * eines fremden Hosts bleiben außen vor.
  *
  * Der Benutzername ist gleichgültig und wird nicht geprüft — es gibt keine
  * Benutzer, nur zwei Passwörter.
  */
-async function passwort(): Promise<string | null> {
-  const header = (await headers()).get('authorization') ?? '';
-  if (!header.startsWith('Basic ')) return null;
-  try {
-    const text = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
-    return text.slice(text.indexOf(':') + 1);
-  } catch {
-    return null;
+async function passwoerter(): Promise<string[]> {
+  const kopf = await headers();
+  const gefunden: string[] = [];
+
+  const referer = kopf.get('referer') ?? '';
+  if (referer) {
+    try {
+      const url = new URL(referer);
+      const erwartet = kopf.get('host');
+      if (!erwartet || url.host === erwartet) {
+        const ausLink = url.searchParams.get(ZUGANG_PARAM);
+        if (ausLink) gefunden.push(ausLink);
+      }
+    } catch {
+      // Kein brauchbarer Referer — dann eben nur die Kopfzeile.
+    }
   }
+
+  const header = kopf.get('authorization') ?? '';
+  if (header.startsWith('Basic ')) {
+    try {
+      const text = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
+      gefunden.push(text.slice(text.indexOf(':') + 1));
+    } catch {
+      // Unlesbare Kopfzeile ist wie keine.
+    }
+  }
+
+  return gefunden;
 }
 
 /**
@@ -75,14 +112,14 @@ async function passwort(): Promise<string | null> {
  * auch wenn beide Passwörter zufällig gleich wären.
  */
 export async function werDaIst(): Promise<Rolle | null> {
-  const geschickt = await passwort();
-  if (geschickt === null) return null;
+  const geschickt = await passwoerter();
+  if (geschickt.length === 0) return null;
 
   const admin = wert('MDC_ADMIN_PASSWORD');
-  if (admin && gleich(geschickt, admin)) return 'leitung';
+  if (admin && geschickt.some(g => gleich(g, admin))) return 'leitung';
 
   const termin = wert('MDC_TERMIN_PASSWORD');
-  if (termin && gleich(geschickt, termin)) return 'wirt';
+  if (termin && geschickt.some(g => gleich(g, termin))) return 'wirt';
 
   return null;
 }

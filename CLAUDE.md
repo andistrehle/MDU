@@ -1177,6 +1177,22 @@ frühere, `app/mdc/spieler/[id]/page.tsx` leitet von dort dauerhaft um.
   zu viel als jemanden aussperren. Die Abweisungsseite hat dazu den Block „Es kommt gar keine Abfrage?"
   (neu laden · privates Fenster · aus der Facebook-/WhatsApp-Ansicht in Chrome/Safari öffnen ·
   gespeichertes falsches Passwort löschen).
+  **Anmeldung OHNE den Browser-Dialog** (13.12.2026, derselbe Wirt kam auch nach dem Fix vom 11.12.
+  nicht herein): Auf der Abweisungsseite steht ein gewöhnliches Formular, das das Passwort als
+  `?zugang=<Passwort>` an dieselbe Adresse schickt — mehr als ein Textfeld und ein Knopf ist es nicht,
+  das kann jeder Browser. Name des Anhängsels in `lib/mdc/zugang-param.ts` (eigene Datei, weil
+  `lib/mdc/zugang.ts` `server-only` ist und der Proxy daraus nichts importieren darf). Gelesen wird es
+  an BEIDEN Stellen: `proxy.ts` für die Seite, `lib/mdc/zugang.ts` für die Server-Aktionen (aus dem
+  `zugang` des `referer` — eine Server-Aktion läuft an die Adresse ihrer Seite und schickt sie samt
+  Anhängsel mit, nachgemessen am fertigen Build; nur gleicher Host, und geprüft wird ohnehin gegen das
+  echte Passwort, also ist der fälschbare `referer` hier harmlos). Beide Wege gelten NEBENEINANDER
+  (`passwoerterDerAnfrage`/`passwoerter` liefern eine Liste): Hätte die Kopfzeile Vorrang, bliebe das
+  eingetippte Passwort wirkungslos, sobald der Browser stumm ein gemerktes falsches mitschickt — genau
+  der Fall des Wirts. Ein falsches Passwort fliegt per 303 wieder aus der Adresse (`?pwfalsch=1`, rotes
+  Kästchen „Das Passwort hat nicht gepasst"), sonst zählte jedes Neuladen als Fehlversuch und zehnmal
+  Herunterziehen sperrte ihn für zehn Minuten aus. **KEIN COOKIE** — Ziffer 8 des MDC-Datenschutzes
+  sagt ausdrücklich keine zu; der Preis ist, dass das Passwort in der Adresszeile stehen bleibt, und
+  genau das steht auch am Formular. Nicht auf ein Cookie umbauen, ohne den Rechtstext mitzuändern.
   Dieselben Verweise tragen seit 26.11.2026 `rel="nofollow"` (Fußzeile, Kopfzeile, Wirte-Login auf
   `/spielorte`): Google folgte ihnen von JEDER Seite aus, prallte an `Disallow: /admin` ab und meldete
   „Durch robots.txt blockiert" in der Search Console. Gesperrt bleibt der Bereich, die Meldung entsteht
