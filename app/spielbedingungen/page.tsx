@@ -122,7 +122,7 @@ export default function SpielbedingungenPage() {
             schriftlich durch beide Teamkapitäne möglich.</li>
           <li>Die Ligaleitung / der Sportwart ist über Verlegungen und Absagen <strong>mindestens
             48&nbsp;Stunden vor Spielbeginn</strong>{' '}von beiden TCs schriftlich (z.&nbsp;B. per E-Mail oder
-            Nachricht) zu informieren. Ein abgesagtes Spiel ist in der darauffolgenden Woche nachzuholen.</li>
+            Nachricht) zu informieren. Ein abgesagtes Spiel ist bis zum Ende der laufenden Hin- bzw. Rückrunde nachzuholen.</li>
           <li>Bei Unstimmigkeiten gilt der Fixtermin aus dem Masterplan.</li>
           <li>Spiele dürfen vorverlegt werden – auch die der letzten beiden Spieltage.</li>
           <li>Je Hin- und Rückrunde dürfen höchstens <strong>drei</strong> Spiele verlegt werden.</li>
