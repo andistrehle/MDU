@@ -161,6 +161,9 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   → `setzeTerminDirekt` (lib/server/verlegung.ts, `/api/verlegung` `art: 'direkt'`): Zeile in `match_reschedules` gleich `bestaetigt`, übernommen wie
   eine Verlegung (Commit in verlegungen-2027.json), auch rückwirkend (Rückfrage im Browser); Glocke NUR an die Kapitäne beider Teams, Zu-/Absagen BLEIBEN
   (`uebernehmen(…, { zusagen: false })`).
+  **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
+  so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team
+  spielt an dem Tag selbst, drei Spiele im Lokal, Termin nach dem Ende der Hin-/Rückrunde (Spielbedingungen 7.2).
   **Mein Spielplan aufgeräumt** (Betreiber 30.11.2026, Klick-Umfrage): `app/mein-team/spielplan/page.tsx` (Server, legt `ladeErgebnisse27` bei,
   neu gebaut über `ergebnisSeitenMarkieren`) → `components/mdu/mein-spielplan.tsx`: Reiter „Spiele“ (TM-Hinweis, nächste Spiele, gespielte mit
   Ergebnis hinter „Frühere Spiele (n)“, Liga nur als Link `/spielplan#liga-<code>`, unter jedem offenen Spiel für TCs mit Recht verlegung „✎ Termin bearbeiten“ → Werkzeuge mit vorgewähltem Spiel, `SpielVerlegen vorwahl`) · „Werkzeuge (Kalender · Drucken · Verlegen)“ (`#werkzeuge`: Kalender-Abo, Drucken, Spiel
