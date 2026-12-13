@@ -36,8 +36,16 @@ on:
       modus:
         description: 'Was soll der Bot tun?'
         type: choice
-        options: [anmelden, anmelden-qr, test, umfrage, signal-umfrage]
+        options: [anmelden, anmelden-qr, test, umfrage, signal-umfrage, frei-umfrage]
         default: anmelden
+      frage:
+        description: 'Nur frei-umfrage: Frage'
+        type: string
+        required: false
+      optionen:
+        description: 'Nur frei-umfrage: Antworten, durch ; getrennt (2–12)'
+        type: string
+        required: false
 
 concurrency:
   group: bazis-bot
@@ -115,6 +123,8 @@ jobs:
           WA_GRUPPE: ${{ secrets.WA_GRUPPE }}
           WA_NUMMER: ${{ secrets.WA_NUMMER }}
           WA_SITZUNG: ${{ secrets.WA_SITZUNG }}
+          FREI_FRAGE: ${{ inputs.frage }}
+          FREI_OPTIONEN: ${{ inputs.optionen }}
         run: node bot.mjs "$MODUS"
 
       - name: Anmeldung (verschlüsselt) sichern

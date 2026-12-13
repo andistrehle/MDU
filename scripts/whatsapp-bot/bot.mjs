@@ -419,6 +419,13 @@ async function main() {
     if (stundeBerlin() < 11) { sag('Noch vor 11 Uhr – der nächste Lauf postet.'); return; }
     if (merker.gepostet.includes(u.datum)) { sag('Umfrage für heute ist schon in der Gruppe.'); return; }
   }
+  // Freie Umfrage von Hand (Betreiber 13.12.2026, z. B. Ausweichtermine fürs Nachholspiel): Frage + Antworten
+  // kommen über die Workflow-Eingaben (FREI_FRAGE, FREI_OPTIONEN durch „;“ getrennt), Ziel ist WA_GRUPPE.
+  const freiFrage = (process.env.FREI_FRAGE || '').trim();
+  const freiOptionen = (process.env.FREI_OPTIONEN || '').split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
+  if (modus === 'frei-umfrage' && (!freiFrage || freiOptionen.length < 2 || freiOptionen.length > 12)) {
+    throw new Error('Freie Umfrage braucht eine Frage und 2–12 Antworten (durch „;“ getrennt).');
+  }
   let live = null;
   if (modus === 'live' || modus === 'live-test') {
     const gruppeName = (process.env.WA_GRUPPE_LIVE || '').trim();
@@ -539,6 +546,12 @@ async function main() {
         if (Date.now() - ruhigSeit > 20_000) break;
         await delay(3000);
       }
+    } else if (modus === 'frei-umfrage') {
+      const gruppe = await gruppeFinden(sock);
+      const raus = await sock.sendMessage(gruppe, { poll: { name: freiFrage, values: freiOptionen, selectableCount: 0 } });
+      if (raus?.key?.id) merker.spiegelIds = [...(merker.spiegelIds || []), raus.key.id].slice(-500);
+      sag(`Freie Umfrage mit ${freiOptionen.length} Antworten gepostet ✓`);
+      await delay(120_000); // wie oben: Geräte, die nicht entschlüsseln konnten, fordern neu an
     } else if (modus === 'test') {
       const u = umfrageLesen();
       if (!u) throw new Error('Kein kommendes Spiel mit fester Uhrzeit gefunden.');
