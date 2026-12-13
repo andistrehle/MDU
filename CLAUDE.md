@@ -90,6 +90,10 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   = 4/3/2), bei „Alle Ligen“ La Liga × ⅔ UND × Liga-Faktor (Betreiber 14.11.2026: meiste Begegnungen je Team einer Liga ÷ die der eigenen
   Liga, fest aus dem Spielplan — La × 16/10, B1 × 16/14, B2/C × 16/12; `spieleJeTeam`/`ligaFaktor`, NICHT nach gespielten Abenden), Gleichstand → mehr Highlights; Formel steht öffentlich unter der Liste
   (anders als die interne Wertung des Spieltagsberichts, die bewusst getrennt bleibt). Handy: zwei Zeilen je Spieler (Werte klein unter dem Namen).
+  **Ligaübergreifend** (Betreiber 13.12.2026, Klick-Umfrage): Kachel unter `/ligen` → `/ligen/uebergreifend` (statisch, neu gebaut über
+  `ergebnisSeitenMarkieren`): Highlight-Listen aller Ligen (`Einzelrangliste27 nurGesamt`, ohne Punkte-Reiter) + Ligavergleich (`ligaVergleich`
+  in lib/ligauebergreifend.ts, getestet: je Begegnung bei der Liga der Heimmannschaft, Highlights je Begegnung, höchstes HF/kürzestes SL).
+  Wege dahin: Verweis unter der Einzelrangliste jeder Ligaseite (`mehrLink`), Suche, Startseite „Highlights · alle Ligen“ (Top 3, `hlRanglisteAlle`), FAQ `statistiken`.
   **Öffentlicher Spielbericht** (Betreiber, 23.10.2026): `/spielbericht/<heim>--<gast>` (`ladeBericht27`,
   nur zählende Berichte) ist der ganze Bericht im Aufbau des Papierbogens: Kopf, Mannschaften, Aufstellung
   H1–H8/G1–G8 mit Einzelranglisten-Punkten des Abends, Spielablauf 1–18 inkl. Doppel mit Zwischenstand,

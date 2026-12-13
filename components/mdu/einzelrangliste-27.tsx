@@ -59,9 +59,15 @@ function statListe(zeilen: EinzelZeile[], a: Exclude<Art, 'highlights'>): Einzel
 const mono: React.CSSProperties = { fontFamily: 'var(--font-jetbrains-mono)', fontSize: 12, textAlign: 'right', color: 'var(--th-text-muted)' };
 const mitBest = (n: number, b: number | null, einheit = '') => n ? <>{n}{b != null && <span style={{ color: 'var(--th-text-faint)' }}> ({b}{einheit})</span>}</> : '';
 
-export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {} }: { zeilen: EinzelZeile[]; alle?: EinzelZeile[]; bestOf?: 3 | 5; /** Begegnungen je Team je Liga */ abende?: Record<string, number> }) {
-  const [art, setArt] = useState<Art>('punkte');
-  const [gesamt, setGesamt] = useState(false);
+export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {}, nurGesamt = false, mehrLink }: {
+  zeilen: EinzelZeile[]; alle?: EinzelZeile[]; bestOf?: 3 | 5; /** Begegnungen je Team je Liga */ abende?: Record<string, number>;
+  /** Seite „Ligaübergreifend“: nur die Highlight-Listen über alle Ligen, ohne Punkte-Reiter und ohne Umschalter */
+  nurGesamt?: boolean;
+  /** Ligaseite: Verweis „Ligaübergreifend ansehen →“ unter der Liste */
+  mehrLink?: string;
+}) {
+  const [art, setArt] = useState<Art>(nurGesamt ? 'highlights' : 'punkte');
+  const [gesamt, setGesamt] = useState(nurGesamt);
   if (!zeilen.length && !alle?.length) {
     return <p style={{ fontFamily: 'var(--font-manrope)', fontSize: 13.5, color: 'var(--th-text-muted)', margin: 0, padding: '14px 16px' }}>Noch keine Einzel gespielt. Die Rangliste füllt sich mit dem ersten eingereichten Spielbericht.</p>;
   }
@@ -100,8 +106,8 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {} }: { z
       <style>{`.e27 .e27-m{display:none}@media (max-width:640px){.e27 .e27-d{display:none}.e27 .e27-m{display:block}}`}</style>
       {/* Umschalter */}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '12px 14px', borderBottom: '1px solid var(--th-line-4)', alignItems: 'center' }}>
-        {ARTEN.map(a => <button key={a.key} type="button" onClick={() => setArt(a.key)} style={chip(art === a.key)}>{a.label}</button>)}
-        {art !== 'punkte' && alle && (
+        {ARTEN.filter(a => !nurGesamt || a.key !== 'punkte').map(a => <button key={a.key} type="button" onClick={() => setArt(a.key)} style={chip(art === a.key)}>{a.label}</button>)}
+        {art !== 'punkte' && alle && !nurGesamt && (
           <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
             <button type="button" onClick={() => setGesamt(false)} style={chip(!gesamt)}>Diese Liga</button>
             <button type="button" onClick={() => setGesamt(true)} style={chip(gesamt)}>Alle Ligen</button>
@@ -225,6 +231,11 @@ export function Einzelrangliste27({ zeilen, alle, bestOf = 3, abende = {} }: { z
             : <>Sortiert nach Anzahl. Aus den Highlights der Spielberichte.</>}
         {offen && <div><span style={{ color: '#9A6B00', fontWeight: 800 }}>*</span> enthält Ergebnisse, die der Gegner noch nicht bestätigt hat.</div>}
       </div>
+      {mehrLink && (
+        <Link href={mehrLink} style={{ display: 'block', padding: '10px 14px', borderTop: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 13, color: 'var(--th-accent)', textDecoration: 'none' }}>
+          Ligaübergreifend: Highlights aller Ligen und Ligavergleich →
+        </Link>
+      )}
     </div>
   );
 }

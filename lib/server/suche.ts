@@ -10,6 +10,7 @@ const SEITEN: [string, string, string][] = [
   ['Ergebnisse', '/ergebnisse', 'resultate spielberichte'],
   ['Tabellen', '/tabellen', 'tabelle platz punkte auf abstieg'],
   ['Ligen', '/ligen', 'liga übersicht einzelrangliste'],
+  ['Ligaübergreifend', '/ligen/uebergreifend', 'alle ligen highlights 180er 171er high finish short leg statistik ligavergleich'],
   ['Teams', '/teams', 'mannschaften'],
   ['Spielstätten', '/spielstaetten', 'lokale kneipen adresse route'],
   ['Live-Ticker', '/live', 'live heute zwischenstand'],

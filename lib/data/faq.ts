@@ -327,8 +327,8 @@ Bei Punktgleichheit entscheidet die Legdifferenz, danach die Zahl der Siege; ist
       {
         id: 'statistiken',
         frage: 'Gibt es Spielerstatistiken wie 180er oder High Finishes?',
-        antwort: `Die Highlights (180er, 171er, High Finish ab 100, Short Leg) werden im Spielbericht erfasst. Weitere Statistiken in den Spielerprofilen kommen im Laufe der Saison dazu.`,
-        stichworte: ['180', 'highlights', 'finish'],
+        antwort: `Ja. Die Highlights (180er, 171er, High Finish ab 100, Short Leg) werden im Spielbericht erfasst. Auf jeder Ligaseite stehen sie unter „Einzelrangliste“ als eigene Listen. Über alle Ligen hinweg findest du sie unter [Ligen → Ligaübergreifend](/ligen/uebergreifend): die Highlight-Listen aller Ligen und ein Vergleich der Ligen (Highlights je Begegnung, höchstes Finish, kürzestes Leg). Deine eigenen Werte stehen in deinem Spielerprofil.`,
+        stichworte: ['180', 'highlights', 'finish', 'ligaübergreifend', 'alle ligen', 'short leg'],
       },
       {
         id: 'spieltagsbericht',

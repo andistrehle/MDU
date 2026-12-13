@@ -15,6 +15,7 @@ export function ergebnisSeitenMarkieren() {
   revalidatePath('/ergebnisse');
   revalidatePath('/spielplan');
   revalidatePath('/ligen/[code]', 'page');
+  revalidatePath('/ligen/uebergreifend');
   revalidatePath('/teams/[id]', 'page');
   revalidatePath('/spieler/[playerId]', 'page');
   revalidatePath('/spielbericht/[spiel]', 'page');

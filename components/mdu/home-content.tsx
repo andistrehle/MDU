@@ -26,7 +26,8 @@ import {
 import { TeamChip27 } from '@/components/mdu/spielplan-27';
 import { NaechsteSpieleRotator } from '@/components/mdu/naechste-spiele-rotator';
 import { naechstesWochenende27, wochenendeText, terminKurz, LIGEN_2027, team27, findLiga27, NEUE_SAISON } from '@/lib/data/saison-2027';
-import { ladeErgebnisse27 } from '@/lib/server/ergebnisse-2027';
+import { ladeErgebnisse27, ladeEinzel27 } from '@/lib/server/ergebnisse-2027';
+import { hlRanglisteAlle } from '@/lib/ligauebergreifend';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.mdudarts.de';
 
@@ -83,7 +84,9 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
     : getRecentResults(undefined, 5).map(m => ({ homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, leagueName: findLeague(m.leagueId)?.name ?? m.leagueId, date: m.date, result: m.result, offen: false, neu: false as const, bericht: null }));
   // Nächstes Spielwochenende der Saison 2026/27 (vorläufiger Plan), alle Ligen.
   const naechstes = naechstesWochenende27();
-  const [newsArticles, banner, deinTeam] = await Promise.all([getHomepageNews(), ladeSpieltagBanner(), ladeDeinTeam()]);
+  const [newsArticles, banner, deinTeam, einzel] = await Promise.all([getHomepageNews(), ladeSpieltagBanner(), ladeDeinTeam(), ladeEinzel27()]);
+  // Top 3 der Highlights über alle Ligen (Seite /ligen/uebergreifend, Betreiber 13.12.2026).
+  const hlTop = hlRanglisteAlle(Object.values(einzel.jeLiga).flat(), t => team27(t)?.league, einzel.spieleJeTeam).filter(p => p.pos <= 3).slice(0, 5);
   const tmBanner = tmBannerAktiv();
 
   return (
@@ -366,6 +369,38 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ── Highlights aller Ligen (Top 3) → /ligen/uebergreifend ── */}
+          {hlTop.length > 0 && (
+            <div style={{ marginTop: 36 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 14 }}>
+                <div>
+                  <h2 className="section-heading" style={{ margin: 0 }}>Highlights · alle Ligen</h2>
+                  <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 12.5, color: 'var(--th-text-muted)', marginTop: 6 }}>Saison {NEUE_SAISON.kurz} · 180er, 171er, High Finishes, Short Legs</div>
+                </div>
+                <Link href="/ligen/uebergreifend" style={{ fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 13, color: 'var(--th-accent)', textDecoration: 'none' }}>
+                  Ligaübergreifend
+                </Link>
+              </div>
+              <Link href="/ligen/uebergreifend" className="mdu-match-card" style={{ display: 'block', textDecoration: 'none', borderRadius: 12, background: 'var(--th-bg-card)', border: '1px solid var(--th-line-6)', overflow: 'hidden' }}>
+                {hlTop.map((p, i) => {
+                  const t = team27(p.zeile.teamId);
+                  return (
+                    <div key={p.zeile.key} style={{ display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) auto', alignItems: 'center', gap: 10, padding: '11px 16px', borderTop: i ? '1px solid var(--th-line-4)' : 'none' }}>
+                      <span style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 800, fontSize: 16, color: 'var(--th-gold, #B8860B)' }}>{p.pos}.</span>
+                      <span style={{ minWidth: 0 }}>
+                        <span style={{ display: 'block', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 14, color: 'var(--th-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.zeile.name}</span>
+                        <span style={{ display: 'block', fontFamily: 'var(--font-manrope)', fontSize: 12, color: 'var(--th-text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {t?.name ?? p.zeile.teamId}{t ? ` · ${findLiga27(t.league)?.name ?? ''}` : ''}
+                        </span>
+                      </span>
+                      <span style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 900, fontSize: 20, color: 'var(--th-text-strong)' }}>{Math.round(p.wert)}<span style={{ fontFamily: 'var(--font-manrope)', fontWeight: 600, fontSize: 11, color: 'var(--th-text-faint)', marginLeft: 3 }}>Pkt.</span></span>
+                    </div>
+                  );
+                })}
+              </Link>
             </div>
           )}
         </div>
