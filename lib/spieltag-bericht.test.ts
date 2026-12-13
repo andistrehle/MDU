@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  einordnen, fenster, HF_PUNKTE, meisteHighlights, SL_PUNKTE, spielerDesSpieltages, spielerWertung, spielverlauf, tabellenAenderung, tagDanach,
+  einordnen, fenster, HF_PUNKTE, liveRechtzeitig, liveZaehlung, meisteHighlights, SL_PUNKTE, spielerDesSpieltages, spielerWertung, spielverlauf, tabellenAenderung, tagDanach,
   type BegegnungDaten, type BerichtSpiel,
 } from './spieltag-bericht';
 import type { Ergebnis27, TabellenZeile } from './tabelle-2027';
@@ -220,5 +220,31 @@ describe('Einordnung: Nachholspiel, vorgezogen, nachgereicht', () => {
     expect(einordnen({ ...n, planFri: '2026-10-23', datum: '2026-10-30' })).toBe('nachgereicht');
     expect(einordnen({ ...n, planFri: '2026-11-13', datum: '2026-10-30' })).toBe('gespielt');
     expect(einordnen({ ...n, planFri: '2026-10-23', datum: '2026-10-24' })).toBe('nachgereicht');
+  });
+});
+
+// Live-Zahl (Betreiber 13.12.2026): erstes Ergebnis bis 60 Min. nach Anpfiff; fehlende Berichte zählen in „von“.
+describe('Live-Zahl im Spieltagsbericht', () => {
+  const beginn = '2026-12-11T19:00:00.000Z'; // 20:00 Berlin
+  it('bis genau 60 Minuten nach Anpfiff zählt, danach nicht', () => {
+    expect(liveRechtzeitig('2026-12-11T19:16:00.000Z', beginn)).toBe(true);
+    expect(liveRechtzeitig('2026-12-11T20:00:00.000Z', beginn)).toBe(true);
+    expect(liveRechtzeitig('2026-12-11T20:01:00.000Z', beginn)).toBe(false);
+    expect(liveRechtzeitig('2026-12-11T21:23:00.000Z', beginn)).toBe(false); // Alptraum: 2 h 23 nach Beginn
+    expect(liveRechtzeitig('2026-12-11T18:44:00.000Z', beginn)).toBe(true);  // vor Anpfiff begonnen
+    expect(liveRechtzeitig(null, beginn)).toBe(false);
+  });
+  it('Wochenende 11.–13.12.: 13 live von 14 Berichten + 1 fehlender = 13 von 15', () => {
+    const z = (min: number) => ({ erstes: new Date(Date.parse(beginn) + min * 60_000).toISOString(), beginn, foto: false, geschaetzt: false });
+    const zeilen = [...Array.from({ length: 13 }, (_, i) => z(i * 4)), z(143)];
+    expect(liveZaehlung(zeilen, 1)).toEqual({ live: 13, von: 15 });
+  });
+  it('Foto-Upload und geschätzte Zeilen zählen nie als live, aber in „von“', () => {
+    const t = '2026-12-11T19:10:00.000Z';
+    expect(liveZaehlung([
+      { erstes: t, beginn, foto: true, geschaetzt: false },
+      { erstes: t, beginn, foto: false, geschaetzt: true },
+      { erstes: t, beginn, foto: false, geschaetzt: false },
+    ], 0)).toEqual({ live: 1, von: 3 });
   });
 });

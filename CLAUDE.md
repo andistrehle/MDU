@@ -418,6 +418,9 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Hinweis; Link-Sticker/Musik setzt man in Instagram. Bildunterschrift fürs Reel (`instaText`: Teaser + „mdudarts.de/news“
   als Text + Hashtags, editierbar, „kopieren“); „Reel teilen“ kopiert sie vorher in die Zwischenablage (01.11.2026). Neu erzeugen per Knopf (nur solange Entwurf). News kennen jetzt `## Zwischenüberschrift`,
   `[Text](/pfad)` und Zeilenumbrüche im Absatz.
+  **Live-Zahl im Spieltagsbericht** („13 von 15 Begegnungen live“, Betreiber 13.12.2026, Klick-Umfrage): live = erstes Ergebnis spätestens
+  `LIVE_BIS_MIN` = 60 Min. nach Anpfiff (`liveZaehlung`/`liveRechtzeitig` in lib/spieltag-bericht.ts, getestet; Admin → Erfassung rechnet weiter
+  mit „vor Spielende“); gespielte Begegnungen OHNE Bericht („Bericht steht noch aus“) zählen in der Gesamtzahl mit.
   **Nachzügler zum Spieltagsbericht** (Betreiber 01.12.2026, Anlass Desaster Mädels – Würmtal Bazis zwei Tage zu spät): beim Erzeugen merkt
   sich `social.offen` die FEHLENDEN Berichte (nicht verlegt, nicht „spielt noch“); kommt einer herein, schickt `nachzueglerPruefen()`
   (lib/server/spieltag-nachzuegler.ts, per `after` in `ergebnisSeitenMarkieren`) EINE Glocke „Spielbericht nachgereicht“ an die Ligaleitung

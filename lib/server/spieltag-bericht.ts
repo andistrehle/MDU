@@ -31,7 +31,7 @@ import { berichtLink, facebookKopf, type SocialDaten } from '@/lib/spieltag-soci
 import { LIVE_TICKER_AN } from '@/lib/live-ticker';
 import { ladeErfassung } from '@/lib/server/erfassung';
 import {
-  einordnen, fenster, tagDanach, spielverlauf, spielerWertung, spielerDesSpieltages, meisteHighlights, tabellenAenderung,
+  einordnen, fenster, tagDanach, spielverlauf, spielerWertung, spielerDesSpieltages, meisteHighlights, tabellenAenderung, liveZaehlung,
   type BegegnungDaten, type EintragArt, type SpielerWertung,
 } from '@/lib/spieltag-bericht';
 
@@ -468,7 +468,10 @@ async function liveZahl(f: Fakten): Promise<{ live: number; von: number } | unde
     const keys = new Set([...f.eintraege, ...f.vorab].filter(x => !x.e.wertung && x.datum >= von && x.datum <= bis).map(x => x.b.key));
     const { bereit, zeilen } = await ladeErfassung();
     if (!bereit || !keys.size) return undefined;
-    return { live: zeilen.filter(z => keys.has(z.key) && z.weg === 'live' && !z.geschaetzt).length, von: keys.size };
+    // Gespielt, aber ohne Bericht (nicht verlegt, nicht „spielt noch“, kein Hinweis wie „nicht stattgefunden“) zählt in „von“ mit.
+    const ohneBericht = f.offen.filter(x => !x.verlegt && x.grund === 'Bericht steht noch aus').length;
+    const mit = zeilen.filter(z => keys.has(z.key)).map(z => ({ erstes: z.erstes, beginn: z.beginn, foto: z.weg === 'foto', geschaetzt: z.geschaetzt }));
+    return liveZaehlung(mit, ohneBericht + Math.max(0, keys.size - mit.length));
   } catch { return undefined; }
 }
 

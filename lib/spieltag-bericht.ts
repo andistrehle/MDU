@@ -216,3 +216,25 @@ export function fenster(wochenenden: { fri: string; sun: string }[], fri: string
   if (i < 0) return null;
   return { von: i === 0 ? '0000-01-01' : tagDanach(s[i - 1].sun), bis: s[i].sun };
 }
+
+// ── Live-Zahl im Spieltagsbericht (Betreiber 13.12.2026, Klick-Umfrage) ──────
+// „Live eingetragen“ = erstes Ergebnis spätestens LIVE_BIS_MIN Minuten nach Anpfiff (vorher genügte
+// „vor Spielende“ — so zählte Alptraum – Kneipenterroristen mit, erstes Ergebnis 2 h 20 nach Beginn).
+// Gespielte Begegnungen OHNE Bericht zählen in der Gesamtzahl mit („13 von 15“).
+export const LIVE_BIS_MIN = 60;
+
+/** Kam das erste Ergebnis rechtzeitig, um als live zu gelten? Ohne Zeit (kein Protokoll) nie. */
+export function liveRechtzeitig(erstes: string | null | undefined, beginn: string): boolean {
+  if (!erstes) return false;
+  return new Date(erstes).getTime() <= new Date(beginn).getTime() + LIVE_BIS_MIN * 60_000;
+}
+
+/** live = Begegnungen mit Bericht, die rechtzeitig getippt wurden; von = mit Bericht + gespielt ohne Bericht. */
+export function liveZaehlung(
+  mitBericht: { erstes: string | null; beginn: string; foto: boolean; geschaetzt: boolean }[], ohneBericht: number,
+): { live: number; von: number } {
+  return {
+    live: mitBericht.filter(z => !z.foto && !z.geschaetzt && liveRechtzeitig(z.erstes, z.beginn)).length,
+    von: mitBericht.length + ohneBericht,
+  };
+}
