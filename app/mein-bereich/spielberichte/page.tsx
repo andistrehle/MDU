@@ -361,6 +361,11 @@ function SpielberichteInner() {
   const [geladenFuer, setGeladenFuer] = useState<string | null>(null);
   const geladen = geladenFuer === (idParam ?? 'neu');
   const [wiederhergestellt, setWiederhergestellt] = useState<number | null>(null);
+  // Sicherung, die NICHT zurückgeholt wird, weil der Bericht hier nur zum Lesen ist (z. B. schon bestätigt).
+  // Vorher wurde sie trotzdem eingesetzt: Das Formular zeigte Eingaben, die nie in der DB standen, und
+  // speichern ging nicht (Short Leg Manuel Rauch, Spartans VI – Freibad Bazis, 13.12.2026).
+  type Sicherung = { header: ReportHeaderDraft; homePlayers: ReportPlayer[]; guestPlayers: ReportPlayer[]; games: ReportGame[]; regId: string | null; zeit: number };
+  const [liegtNurHier, setLiegtNurHier] = useState<{ d: Sicherung; liste: string[] } | null>(null);
   // Stand direkt nach dem Laden (je Bericht) — Vergleich für „ungespeichert“.
   const basisRef = useRef<{ key: string; json: string } | null>(null);
   const sicherungsKey = user ? `mdu-sb-entwurf:${user.id}:${idParam ?? 'neu'}` : null;
@@ -372,13 +377,22 @@ function SpielberichteInner() {
       basisRef.current = { key: sicherungsKey, json: standJson };
       try {
         const roh = localStorage.getItem(sicherungsKey);
-        const d = roh ? JSON.parse(roh) as { header: ReportHeaderDraft; homePlayers: ReportPlayer[]; guestPlayers: ReportPlayer[]; games: ReportGame[]; regId: string | null; zeit: number } : null;
+        const d = roh ? JSON.parse(roh) as Sicherung : null;
         const frisch = d && Date.now() - d.zeit < 3 * 24 * 3600 * 1000;
         // Neues Formular: Hat die Sicherung schon einen Bericht in der DB, gehört sie NICHT hierher — der Bericht
         // öffnet sich über seine ?id= bzw. über die Begegnungs-Auswahl. Sonst sprang das leere Formular am
         // nächsten Tag in den alten (schon abgesendeten) Bericht zurück (Treff Nix Freimann, 05.12.2026).
         if (d && !idParam && d.regId) { localStorage.removeItem(sicherungsKey); return; }
         if (d && frisch && JSON.stringify({ header: d.header, homePlayers: d.homePlayers, guestPlayers: d.guestPlayers, games: d.games }) !== standJson) {
+          if (readOnly) {
+            // Nur-Lese-Ansicht: nicht einsetzen, sondern zeigen, was auf dem Gerät liegt, und den Weg zum Speichern nennen.
+            const liste = unterschiede(
+              { players: [...homePlayers, ...guestPlayers], games, highlights: header.highlights ?? [] },
+              { players: [...d.homePlayers, ...d.guestPlayers], games: d.games, highlights: d.header?.highlights ?? [] });
+            if (liste.length) queueMicrotask(() => setLiegtNurHier({ d, liste }));
+            else localStorage.removeItem(sicherungsKey);
+            return;
+          }
           queueMicrotask(() => {
             setHeader(d.header); setHomePlayers(d.homePlayers); setGuestPlayers(d.guestPlayers); setGames(d.games);
             if (d.regId) setRegId(r => r ?? d.regId);
@@ -400,7 +414,7 @@ function SpielberichteInner() {
     queueMicrotask(() => setUngespeichert(anders));
     if (!anders) return;
     try { localStorage.setItem(sicherungsKey, JSON.stringify({ header, homePlayers, guestPlayers, games, regId, zeit: Date.now() })); } catch { /* voll/privat */ }
-  }, [geladen, sicherungsKey, standJson, header, homePlayers, guestPlayers, games, regId, idParam]);
+  }, [geladen, sicherungsKey, standJson, header, homePlayers, guestPlayers, games, regId, idParam, readOnly]);
   useEffect(() => {
     if (!ungespeichert || readOnly) return;
     const warnen = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -600,6 +614,15 @@ function SpielberichteInner() {
   }, [geladen, erfassungKey, gefuellt, readOnly]);
   function erfassungLesen(): { erstes: number; letztes: number } | null {
     try { return erfassungKey ? JSON.parse(localStorage.getItem(erfassungKey) ?? 'null') : null; } catch { return null; }
+  }
+  /** Sicherung aus der Nur-Lese-Ansicht als Korrektur übernehmen (TC, bestätigter Bericht, Frist offen). */
+  function sicherungAlsKorrektur() {
+    if (!liegtNurHier) return;
+    const d = liegtNurHier.d;
+    setKorrBasis(jetztStand()); setKorrigieren(true); setKorrGrund(''); setMsg(null);
+    setHomePlayers(d.homePlayers); setGuestPlayers(d.guestPlayers); setGames(d.games);
+    setHeader(h => ({ ...h, highlights: d.header?.highlights ?? h.highlights }));
+    setLiegtNurHier(null);
   }
   function sicherungVerwerfen() {
     try { if (sicherungsKey) localStorage.removeItem(sicherungsKey); } catch { /* egal */ }
@@ -952,6 +975,7 @@ function SpielberichteInner() {
     const { error } = await frageKorrekturAn(regId, korrGrund.trim(), jetztStand());
     setBusy(false);
     if (error) { setMsg({ kind: 'err', text: error, ort: 'korrektur' }); return; }
+    try { if (sicherungsKey) localStorage.removeItem(sicherungsKey); } catch { /* egal */ }
     await loadExisting(regId);
     setMsg({ kind: 'ok', text: 'Korrektur angefragt. Der Gegner und die Ligaleitung sind benachrichtigt – bis zur Bestätigung gilt der bisherige Stand.', ort: 'korrektur-status' });
   }
@@ -1043,6 +1067,25 @@ function SpielberichteInner() {
                 <Link href={ocrHref} style={{ flexShrink: 0, padding: '9px 16px', borderRadius: 8, background: 'transparent', color: 'var(--th-accent)', border: '1.5px solid var(--th-accent)', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5, textDecoration: 'none', whiteSpace: 'nowrap' }}>
                   📷 Foto/PDF hochladen
                 </Link>
+              </div>
+            )}
+            {liegtNurHier && (
+              <div role="status" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 16px', borderRadius: 12, background: 'rgba(232,184,74,0.14)', border: '1px solid rgba(232,184,74,0.5)', fontFamily: 'var(--font-manrope)', fontSize: 13, color: 'var(--th-text-body)', lineHeight: 1.5 }}>
+                <span>
+                  <strong style={{ color: 'var(--th-text-strong)' }}>Nicht gespeichert:</strong> Auf diesem Gerät liegen Eingaben vom{' '}
+                  {new Date(liegtNurHier.d.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr, die nie im Spielbericht angekommen sind.
+                  {loadedStatus === 'confirmed' ? ' Der Bericht ist bestätigt und hier nur zum Lesen – unten siehst du den gespeicherten Stand.' : ' Du kannst den Bericht hier nicht bearbeiten – unten siehst du den gespeicherten Stand.'}
+                </span>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>{liegtNurHier.liste.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  {adminKonto && !isAdminRole && regId && (
+                    <Link href={`/mein-bereich/spielberichte?id=${regId}&from=admin`} style={{ ...ghost, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: 'var(--th-gold)', borderColor: 'var(--th-gold)' }}>Im Admin-Modus öffnen und speichern</Link>
+                  )}
+                  {kannKorrekturAnfragen && fristOffen && !korrigieren && (
+                    <button type="button" onClick={sicherungAlsKorrektur} style={{ ...ghost, color: 'var(--th-gold)', borderColor: 'var(--th-gold)' }}>Als Korrektur anfragen</button>
+                  )}
+                  <button type="button" onClick={sicherungVerwerfen} style={ghost}>Verwerfen</button>
+                </span>
               </div>
             )}
             {wiederhergestellt && (
