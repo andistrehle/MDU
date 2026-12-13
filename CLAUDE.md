@@ -577,7 +577,7 @@ WM-Tipp: Spielplan einfügen (`spielplanLesen`, Runde; Datum; A; B), Ergebnisse,
 **Abgleich mit Sport1** (Betreiber 09.12.2026, Klick-Umfrage): `lib/wm-sport1.ts` (getestet) liest die Daten hinter sport1.de/daten/darts-sport/
 pdc-darts-wm/spielplan (POST an deren remote-data-Schnittstelle, ganze WM in einer Antwort), `lib/server/wm-sport1.ts` schreibt: neue Paarungen
 automatisch, Ergebnisse zählen sofort, ein eingetragenes Ergebnis wird NIE überschrieben (Abweichung nur gemeldet), Namen/Zeiten folgen Sport1
-(Heim/Gast der DB bleiben), Tippschluss = Anpfiff des Spiels (läuft es laut Sport1 schon, sofort zu; ein vorbeigegangener Beginn geht nie wieder auf), Vorab bis zum Anpfiff des ersten Spiels (`vorabSchluss`, SQL `wm_vorab_offen()` Migration 0079). Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
+(Heim/Gast der DB bleiben), Tippschluss = Anpfiff des Spiels (läuft es laut Sport1 schon, sofort zu; ein vorbeigegangener Beginn geht nie wieder auf; nach HINTEN wandert er nur, solange er mehr als 3 h weg ist — `NICHT_SPAETER_MS`, Anlass van Veen 13.12.2026), Vorab bis zum Anpfiff des ersten Spiels (`vorabSchluss`, SQL `wm_vorab_offen()` Migration 0079). Stündlich im Postfach-Cron (nur 01.12.–05.01.) + Knopf „Jetzt abgleichen“.
 **Aufbau wie Kicktipp** (Betreiber 09.12.2026, Klick-Umfrage): Spieltag = jeder WM-Tag (Berliner Datum, `spieltage`), Leiste ‹ n. Spieltag › + alle Tage
 (Punkt = Tipps offen, ✓ = alles getippt), vorn heute bzw. der nächste Tag (`aktuellerSpieltag`), `?tag=JJJJ-MM-TT` springt hin. Solange Vorab offen und
 nicht vollständig (`vorabVollstaendig`), öffnet die Seite ZUERST die Vorab-Tipps (Countdown, danach „Weiter zu den Spielen“). Reiter Tippübersicht =
