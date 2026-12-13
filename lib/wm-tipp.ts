@@ -436,3 +436,66 @@ export function bonusZaehlung(zeilen: WmBonusZeile[]) {
     n180: n180.length ? { min: n180[0], max: n180[n180.length - 1], mitte: mitte! } : null,
   };
 }
+
+// ── Tippübersicht im Kicktipp-Aufbau (Betreiber 13.12.2026) ─────────────
+
+const PARTIKEL = new Set(['van', 'von', 'de', 'der', 'den', 'da', 'di', 'le', 'la']);
+
+/** Dreibuchstaben-Kürzel aus dem Nachnamen („Gian van Veen“ → „VEE“, „Luke Littler“ → „LIT“). */
+export function kuerzel(name: string, laenge = 3): string {
+  const w = name.trim().split(/\s+/).filter(Boolean);
+  const nach = w.length > 1 ? w.slice(1).filter(x => !PARTIKEL.has(x.toLowerCase())).at(-1) ?? w.at(-1)! : w[0] ?? '';
+  return nach.replace(/[^\p{L}]/gu, '').slice(0, laenge).toUpperCase();
+}
+
+/** Kürzel für alle Spieler eines Spieltags — gleiche Kürzel werden auf vier Buchstaben verlängert. */
+export function kuerzelFuer(spiele: WmSpiel[]): Map<string, string> {
+  const namen = [...new Set(spiele.flatMap(s => [s.spieler_a, s.spieler_b]))];
+  const drei = new Map(namen.map(n => [n, kuerzel(n)]));
+  const zahl = new Map<string, number>();
+  for (const k of drei.values()) zahl.set(k, (zahl.get(k) ?? 0) + 1);
+  return new Map(namen.map(n => [n, (zahl.get(drei.get(n)!) ?? 0) > 1 ? kuerzel(n, 4) : drei.get(n)!]));
+}
+
+export interface TagesStandZeile { user_id: string; name: string; platz: number; vorher: number; punkteTag: number; gesamt: number }
+
+/**
+ * Stand NACH einem Spieltag wie in der Kicktipp-Tippübersicht: Pos = Gesamtplatz nach dem Tag, +/- gegenüber
+ * dem Platz vor dem Tag (vorher − platz, positiv = hochgeklettert), P = Punkte des Tages, G = Gesamt nach dem Tag.
+ * Abgezogen werden nur Spielpunkte späterer Tage (Vorab/Bonus bleiben, wie sie in `zeilen` stehen).
+ * Gleichstand wie überall: mehr genaue, mehr richtige Sieger, sonst geteilter Platz.
+ */
+export function tagesStand(zeilen: WmZeile[], alleSpiele: WmSpiel[], tag: WmSpieltag, tipps: WmTipp[]): TagesStandZeile[] {
+  const imTag = new Set(tag.spiele.map(s => s.id));
+  const ende = tag.spiele.map(s => s.beginn ?? '').sort().at(-1) ?? '';
+  const spater = new Set(alleSpiele.filter(s => !imTag.has(s.id) && !!s.beginn && s.beginn > ende).map(s => s.id));
+  const byId = new Map(alleSpiele.map(s => [s.id, s]));
+  type W = { p: number; g: number; s: number };
+  const tagW = new Map<string, W>(), spaetW = new Map<string, W>();
+  for (const t of tipps) {
+    const s = byId.get(t.spiel_id);
+    if (!s) continue;
+    const ziel = imTag.has(s.id) ? tagW : spater.has(s.id) ? spaetW : null;
+    if (!ziel) continue;
+    const p = punkteSpiel(t, s), x = ziel.get(t.user_id) ?? { p: 0, g: 0, s: 0 };
+    x.p += p; if (p === PUNKTE.genau) x.g++; if (p > 0) x.s++;
+    ziel.set(t.user_id, x);
+  }
+  const leer: W = { p: 0, g: 0, s: 0 };
+  const nach = zeilen.map(z => {
+    const sp = spaetW.get(z.user_id) ?? leer, tg = tagW.get(z.user_id) ?? leer;
+    const n = { p: z.punkte - sp.p, g: z.genau - sp.g, s: z.sieger - sp.s };
+    return { z, n, v: { p: n.p - tg.p, g: n.g - tg.g, s: n.s - tg.s }, tag: tg.p };
+  });
+  const plaetze = (k: 'n' | 'v') => {
+    const l = [...nach].sort((a, b) => b[k].p - a[k].p || b[k].g - a[k].g || b[k].s - a[k].s || a.z.name.localeCompare(b.z.name, 'de'));
+    const m = new Map<string, number>();
+    l.forEach((x, i) => {
+      const v = l[i - 1];
+      m.set(x.z.user_id, i > 0 && v[k].p === x[k].p && v[k].g === x[k].g && v[k].s === x[k].s ? m.get(v.z.user_id)! : i + 1);
+    });
+    return { l, m };
+  };
+  const jetzt = plaetze('n'), vorher = plaetze('v').m;
+  return jetzt.l.map(x => ({ user_id: x.z.user_id, name: x.z.name, platz: jetzt.m.get(x.z.user_id)!, vorher: vorher.get(x.z.user_id)!, punkteTag: x.tag, gesamt: x.n.p }));
+}

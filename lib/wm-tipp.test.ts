@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, kuerzel, kuerzelFuer, tagesStand, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -354,5 +354,53 @@ describe('Bonus-Tipps in der Tippübersicht', () => {
     expect(r.neunJa).toBe(2);
     expect(r.neunNein).toBe(1);
     expect(r.n180).toEqual({ min: 1100, max: 1200, mitte: 1150 });
+  });
+});
+
+describe('Tippübersicht im Kicktipp-Aufbau', () => {
+  const sp = (id: string, a: string, b: string, beginn: string, sa: number | null, sb: number | null): WmSpiel =>
+    ({ id, runde: 'r1', nr: 1, beginn, spieler_a: a, spieler_b: b, ziel: 3, sets_a: sa, sets_b: sb });
+  const keine = { n180: null, neun_darter: null, bester_deutscher: null };
+
+  it('Kürzel: drei Buchstaben des Nachnamens, ohne „van“', () => {
+    expect(kuerzel('Luke Littler')).toBe('LIT');
+    expect(kuerzel('Gian van Veen')).toBe('VEE');
+    expect(kuerzel('Raymond van Barneveld')).toBe('BAR');
+    expect(kuerzel('Dirk van Duijvenbode')).toBe('DUI');
+  });
+
+  it('gleiche Kürzel am selben Tag werden vierstellig', () => {
+    const k = kuerzelFuer([sp('1', 'Luke Humphries', 'Max Hopp', 'x', null, null), sp('2', 'Luke Humbert', 'Ricardo Pietreczko', 'x', null, null)]);
+    expect(k.get('Luke Humphries')).toBe('HUMP');
+    expect(k.get('Luke Humbert')).toBe('HUMB');
+    expect(k.get('Max Hopp')).toBe('HOP');
+  });
+
+  // Tag 1: g1 A–B 3:1. Tag 2: g2 C–D 3:0.
+  // u1: g1 3:1 genau (5), g2 kein Tipp → nach Tag 1: 5, nach Tag 2: 5
+  // u2: g1 3:2 Sieger (3), g2 3:0 genau (5) → nach Tag 1: 3, nach Tag 2: 8
+  const spiele = [sp('g1', 'Anton A', 'Bert B', '2026-12-11T20:00:00Z', 3, 1), sp('g2', 'Carl C', 'Dirk D', '2026-12-12T20:00:00Z', 3, 0)];
+  const tipps = [
+    { spiel_id: 'g1', user_id: 'u1', sets_a: 3, sets_b: 1 },
+    { spiel_id: 'g1', user_id: 'u2', sets_a: 3, sets_b: 2 },
+    { spiel_id: 'g2', user_id: 'u2', sets_a: 3, sets_b: 0 },
+  ];
+  const leute = [{ user_id: 'u1', name: 'Uli', teamId: null, liga: null }, { user_id: 'u2', name: 'Udo', teamId: null, liga: null }];
+  const zeilen = rangliste(leute, spiele, tipps, [], keine);
+
+  it('Tag 2: u2 klettert von Platz 2 auf 1, P = Punkte des Tages, G = Gesamt', () => {
+    const r = tagesStand(zeilen, spiele, { nr: 2, datum: '2026-12-12', spiele: [spiele[1]] }, tipps);
+    expect(r).toEqual([
+      { user_id: 'u2', name: 'Udo', platz: 1, vorher: 2, punkteTag: 5, gesamt: 8 },
+      { user_id: 'u1', name: 'Uli', platz: 2, vorher: 1, punkteTag: 0, gesamt: 5 },
+    ]);
+  });
+
+  it('zurückgeblättert auf Tag 1 zählt der spätere Tag nicht mit', () => {
+    const r = tagesStand(zeilen, spiele, { nr: 1, datum: '2026-12-11', spiele: [spiele[0]] }, tipps);
+    expect(r).toEqual([
+      { user_id: 'u1', name: 'Uli', platz: 1, vorher: 1, punkteTag: 5, gesamt: 5 },
+      { user_id: 'u2', name: 'Udo', platz: 2, vorher: 1, punkteTag: 3, gesamt: 3 },
+    ]);
   });
 });

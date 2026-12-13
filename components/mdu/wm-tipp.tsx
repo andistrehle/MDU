@@ -14,7 +14,7 @@ import { supabase } from '@/lib/supabase/client';
 import { findLiga27, team27 } from '@/lib/data/saison-2027';
 import {
   WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, deutscherOffen, deutscherSchluss, deutscherSchlussSpieler, ausschnitt, punkteVorab,
-  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung,
+  spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung, kuerzelFuer, tagesStand,
   type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
@@ -371,48 +371,92 @@ function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetz
   );
 }
 
+/**
+ * Tippübersicht im Aufbau wie bei Kicktipp (Betreiber 13.12.2026, Vorbild-Screenshot): Spalten Pos · +/- · Name ·
+ * je Spiel ein Kürzelpaar mit Ergebnis · P (Punkte des Spieltags) · G (Gesamt nach dem Spieltag). Die Spiele des Tages
+ * blättert man mit ◀ ▶, so viele wie aufs Bild passen. Tipps anderer gibt der Server erst ab Anpfiff heraus.
+ */
 function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
   const { ich } = stand;
   const alle = useMemo(() => tippsAus(stand), [stand]);
+  const [proSeite, setProSeite] = useState(3);
+  const [seite, setSeite] = useState(0);
+  useEffect(() => {
+    const messen = () => setProSeite(Math.max(3, Math.min(8, Math.floor((Math.min(window.innerWidth, 900) - 230) / 60))));
+    messen(); window.addEventListener('resize', messen);
+    return () => window.removeEventListener('resize', messen);
+  }, []);
+  useEffect(() => { setSeite(0); }, [tag?.nr]);
   if (!tag) return null;
-  const spiele = tag.spiele.filter(s => !tippOffen(s, jetzt));
-  const zeilen = filtern(spieltagZeilen(basis(stand, sicht), spiele, alle), sicht, ich);
+  const spiele = [...tag.spiele].sort((x, y) => (x.beginn ?? '').localeCompare(y.beginn ?? '') || x.nr - y.nr);
+  const seiten = Math.max(1, Math.ceil(spiele.length / proSeite));
+  const s0 = Math.min(seite, seiten - 1);
+  const sichtbar = spiele.slice(s0 * proSeite, s0 * proSeite + proSeite);
+  const kz = kuerzelFuer(spiele);
+  const grund = sicht === 'liga' ? stand.zeilenLiga : sicht === 'team' ? stand.zeilenTeam : stand.zeilen;
+  const zeilen = tagesStand(grund, stand.spiele, tag, alle);
   const tippVon = new Map(alle.map(t => [`${t.user_id}|${t.spiel_id}`, t]));
-  const zelle: CSSProperties = { padding: '8px 6px', borderTop: '1px solid var(--th-line-4)', textAlign: 'center', fontFamily: 'var(--font-jetbrains-mono)', fontSize: 12.5, whiteSpace: 'nowrap' };
-  const kopf: CSSProperties = { ...zelle, fontFamily: font, fontSize: 10.5, fontWeight: 700, color: 'var(--th-text-muted)', borderTop: 'none', verticalAlign: 'bottom', lineHeight: 1.3 };
-  const links: CSSProperties = { position: 'sticky', left: 0, background: 'var(--th-bg-card)', textAlign: 'left', zIndex: 1 };
+  const zelle: CSSProperties = { padding: '9px 4px', borderTop: '1px solid var(--th-line-4)', textAlign: 'center', fontFamily: 'var(--font-jetbrains-mono)', fontSize: 13, whiteSpace: 'nowrap' };
+  const kopf: CSSProperties = { ...zelle, fontFamily: font, fontSize: 13, fontWeight: 600, color: 'var(--th-text-body)', borderTop: 'none', verticalAlign: 'bottom', lineHeight: 1.5, padding: '4px 4px 8px' };
+  const pfeil = (an: boolean): CSSProperties => ({ background: 'none', border: 'none', fontSize: 20, lineHeight: 1, padding: '2px 6px', cursor: an ? 'pointer' : 'default', color: an ? 'var(--th-text-strong)' : 'var(--th-line-8)' });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
-      <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels – vorher bleiben sie geheim. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}).</p>
-      {!spiele.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>An diesem Spieltag hat noch kein Spiel begonnen.</p></div>
-        : !zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier hat für diesen Spieltag niemand getippt.</p></div> : (
-        <div style={{ ...karte, padding: 0, overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', fontFamily: font, fontSize: 13 }}>
+      <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}). P = Punkte an diesem Spieltag, G = gesamt, +/- = Plätze gegenüber vor dem Spieltag.</p>
+      {!zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier tippt noch niemand mit.</p></div> : (
+        <div style={{ ...karte, padding: '6px 0 0' }}>
+          <table style={{ borderCollapse: 'collapse', width: '100%', fontFamily: font, fontSize: 13, tableLayout: 'auto' }}>
             <thead>
               <tr>
-                <th style={{ ...kopf, ...links, paddingLeft: 12 }}>Tipper</th>
-                {spiele.map(s => <th key={s.id} style={kopf} title={`${s.spieler_a} – ${s.spieler_b}`}>{nachname(s.spieler_a)}<br />{nachname(s.spieler_b)}<br /><span style={{ color: 'var(--th-text-strong)', fontFamily: 'var(--font-jetbrains-mono)', fontSize: 12 }}>{fertig(s) ? `${s.sets_a}:${s.sets_b}` : '● läuft'}</span></th>)}
-                <th style={kopf}>Pkt.</th>
+                <th colSpan={3} style={{ ...kopf, textAlign: 'left', paddingLeft: 8 }}>
+                  <button type="button" aria-label="Vorige Spiele" disabled={s0 === 0} onClick={() => setSeite(s0 - 1)} style={pfeil(s0 > 0)}>◀</button>
+                </th>
+                {sichtbar.map(s => (
+                  <th key={s.id} rowSpan={1} title={`${s.spieler_a} – ${s.spieler_b}`} style={{ ...kopf, letterSpacing: '0.02em' }}>
+                    {kz.get(s.spieler_a)}<br />{kz.get(s.spieler_b)}
+                  </th>
+                ))}
+                <th colSpan={2} style={{ ...kopf, textAlign: 'right', paddingRight: 8 }}>
+                  <button type="button" aria-label="Weitere Spiele" disabled={s0 >= seiten - 1} onClick={() => setSeite(s0 + 1)} style={pfeil(s0 < seiten - 1)}>▶</button>
+                </th>
+              </tr>
+              <tr style={{ borderBottom: '2px solid var(--th-line-8)' }}>
+                <th style={{ ...kopf, paddingLeft: 10, textAlign: 'right', width: 34 }}>Pos</th>
+                <th style={{ ...kopf, width: 34 }}>+/-</th>
+                <th style={{ ...kopf, textAlign: 'left' }}>Name</th>
+                {sichtbar.map(s => {
+                  const laeuft = !fertig(s) && !tippOffen(s, jetzt);
+                  return <th key={s.id} style={{ ...kopf, fontFamily: 'var(--font-jetbrains-mono)', color: laeuft ? 'var(--th-loss)' : 'var(--th-text-strong)' }}>{fertig(s) ? `${s.sets_a}:${s.sets_b}` : laeuft ? '● live' : '-:-'}</th>;
+                })}
+                <th style={{ ...kopf, width: 34 }}>P</th>
+                <th style={{ ...kopf, width: 38, paddingRight: 10, fontWeight: 800, color: 'var(--th-text-strong)' }}>G</th>
               </tr>
             </thead>
             <tbody>
-              {zeilen.map(z => (
-                <tr key={z.user_id} style={{ background: z.user_id === ich.id ? 'var(--th-accent-a07)' : undefined }}>
-                  <td style={{ ...zelle, ...links, fontFamily: font, fontSize: 13, paddingLeft: 12, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', background: z.user_id === ich.id ? 'var(--th-accent-a07)' : 'var(--th-bg-card)' }}>
-                    <span style={{ color: 'var(--th-text-muted)', fontWeight: 700 }}>{z.platz}.</span> <span style={{ fontWeight: 700, color: 'var(--th-text-strong)' }}>{z.name}</span>
-                    {stand.echt?.[z.user_id] && <span style={{ display: 'block', ...leise, fontSize: 10.5 }}>{stand.echt[z.user_id]}</span>}
-                  </td>
-                  {spiele.map(s => {
-                    const t = tippVon.get(`${z.user_id}|${s.id}`);
-                    const p = t && fertig(s) ? punkteSpiel(t, s) : null;
-                    return <td key={s.id} style={{ ...zelle, background: p === PUNKTE.genau ? 'var(--th-win)' : p === PUNKTE.sieger ? 'color-mix(in srgb, var(--th-win) 22%, transparent)' : undefined, color: p === PUNKTE.genau ? '#fff' : t ? 'var(--th-text-strong)' : 'var(--th-text-faint)', fontWeight: p ? 800 : 500 }}>{t ? `${t.sets_a}:${t.sets_b}` : '–'}</td>;
-                  })}
-                  <td style={{ ...zelle, fontFamily: font, fontWeight: 800, color: 'var(--th-text-strong)' }}>{z.punkte}</td>
-                </tr>
-              ))}
+              {zeilen.map(z => {
+                const meins = z.user_id === ich.id;
+                const diff = z.vorher - z.platz;
+                return (
+                  <tr key={z.user_id} style={{ background: meins ? 'color-mix(in srgb, var(--th-gold) 30%, transparent)' : undefined }}>
+                    <td style={{ ...zelle, fontFamily: font, textAlign: 'right', paddingLeft: 10, color: 'var(--th-text-body)' }}>{z.platz}.</td>
+                    <td style={{ ...zelle, fontFamily: font, fontSize: 11.5, fontWeight: 700, color: diff > 0 ? 'var(--th-win)' : 'var(--th-loss)' }}>{diff > 0 ? `▲${diff}` : diff < 0 ? `▼${-diff}` : ''}</td>
+                    <td style={{ ...zelle, fontFamily: font, textAlign: 'left', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', color: 'var(--th-text-strong)', fontWeight: meins ? 800 : 500 }}>
+                      {z.name}
+                      {stand.echt?.[z.user_id] && <span style={{ display: 'block', ...leise, fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis' }}>{stand.echt[z.user_id]}</span>}
+                    </td>
+                    {sichtbar.map(s => {
+                      const t = tippVon.get(`${z.user_id}|${s.id}`);
+                      const p = t && fertig(s) ? punkteSpiel(t, s) : null;
+                      return <td key={s.id} style={{ ...zelle, background: p === PUNKTE.genau ? 'var(--th-win)' : p === PUNKTE.sieger ? 'color-mix(in srgb, var(--th-win) 22%, transparent)' : undefined, color: p === PUNKTE.genau ? '#fff' : 'var(--th-text-strong)', fontWeight: p ? 800 : 500 }}>{t ? `${t.sets_a}:${t.sets_b}` : ''}</td>;
+                    })}
+                    <td style={{ ...zelle, fontFamily: font, color: 'var(--th-text-body)' }}>{z.punkteTag}</td>
+                    <td style={{ ...zelle, fontFamily: font, fontWeight: 800, color: 'var(--th-text-strong)', paddingRight: 10 }}>{z.gesamt}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+          {seiten > 1 && <p style={{ ...leise, fontSize: 11.5, margin: 0, padding: '8px 12px', textAlign: 'center' }}>Spiele {s0 * proSeite + 1}–{Math.min(spiele.length, (s0 + 1) * proSeite)} von {spiele.length}</p>}
         </div>
       )}
     </div>
@@ -514,6 +558,14 @@ function Block({ titel, children }: { titel: string; children: React.ReactNode }
 
 // ── Rangliste ─────────────────────────────────────────────
 
+/** Zweite Zeile der Gesamtwertung (Betreiber 13.12.2026: „Spiele 37“ las sich wie eine Anzahl). */
+const zusammensetzung = (z: WmZeile) => [
+  `${z.genau}× genau`,
+  `${z.sieger - z.genau}× richtiger Sieger`,
+  z.vorab ? `+${z.vorab} Halbfinale/Finale/Weltmeister` : '',
+  z.bonus ? `+${z.bonus} Bonusfragen` : '',
+].filter(Boolean).join(' · ');
+
 function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | null; teilnahme: Teilnahme | null }) {
   const { ich } = stand;
   const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
@@ -531,7 +583,7 @@ function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | 
       <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
       <p style={{ ...leise, margin: 0 }}>{art === 'tag'
         ? 'Nur die Spiele dieses Spieltags (oben umschalten). Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.'
-        : `${stand.teilnehmer} tippen mit. Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.`}</p>
+        : `${stand.teilnehmer} tippen mit. Punkte je Spiel: genaues Ergebnis ${PUNKTE.genau}, richtiger Sieger ${PUNKTE.sieger}. Halbfinale, Finale und Weltmeister aus den Vorab-Tipps zählen, sobald die Runde erreicht ist; die Bonusfragen (180er, Neun-Darter, bester Deutscher), sobald sie feststehen. Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.`}</p>
       {sicht === 'team' && <p style={{ ...leise, margin: 0 }}>{WM_TEAM_HINWEIS}</p>}
       {sicht !== 'team' && teilnahme?.nurTeam && <p style={{ ...leise, margin: 0, color: 'var(--th-text-strong)' }}>Du spielst nur im Team mit – hier tauchst du deshalb nicht auf.</p>}
       {!liste.length ? <p style={leise}>{art === 'tag' ? 'Für diesen Spieltag gibt es noch keine gewerteten Tipps.' : 'Hier tippt noch niemand.'}</p> : (
@@ -542,8 +594,8 @@ function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | 
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ fontWeight: 700, color: 'var(--th-text-strong)' }}>{z.name}</span>
                 {stand.echt?.[z.user_id] && <span style={{ ...leise, fontSize: 11 }}> ({stand.echt[z.user_id]})</span>}
-                {sicht !== 'team' && z.teamId && <span style={{ ...leise, fontSize: 11.5 }}> · {team27(z.teamId)?.name ?? ''}</span>}
-                <span style={{ display: 'block', ...leise, fontSize: 11 }}>{art === 'tag' ? `${z.genau}× genau · ${z.sieger}× richtiger Sieger` : `Spiele ${z.spiele} · Vorab ${z.vorab} · Bonus ${z.bonus} · ${z.genau}× genau`}</span>
+                {sicht !== 'team' && z.teamId && !stand.echt?.[z.user_id] && <span style={{ ...leise, fontSize: 11.5 }}> · {team27(z.teamId)?.name ?? ''}</span>}
+                <span style={{ display: 'block', ...leise, fontSize: 11 }}>{art === 'tag' ? `${z.genau}× genau · ${z.sieger}× richtiger Sieger` : zusammensetzung(z)}</span>
               </span>
               <strong style={{ fontSize: 16, color: 'var(--th-text-strong)' }}>{z.punkte}</strong>
             </div>
