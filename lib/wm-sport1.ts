@@ -79,6 +79,9 @@ export interface Abgleich {
   abweichungen: string[];
 }
 
+/** So kurz vor dem Beginn wandert er nicht mehr nach hinten. */
+export const NICHT_SPAETER_MS = 3 * 3600_000;
+
 const zeitGleich = (x: string | null, y: string | null) => (x && y ? new Date(x).getTime() === new Date(y).getTime() : x === y);
 
 /** Vergleicht die DB mit Sport1. Paarungen ohne beide Spieler werden übersprungen. */
@@ -117,24 +120,23 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Dat
     if (treffer.spieler_a !== a) { felder.spieler_a = a; text.push(`${treffer.spieler_a} → ${a}`); }
     if (treffer.spieler_b !== b) { felder.spieler_b = b; text.push(`${treffer.spieler_b} → ${b}`); }
     // Verschobener Anpfiff (Betreiber 11.12.2026: „wenn das erste Spiel schneller ist, geht das zweite auch schneller los“).
-    // Gespielt wird nacheinander: Läuft das Spiel davor noch, beginnt dieses frühestens in 10 Min. (der Abgleich läuft alle
-    // 5 Min. und schiebt rechtzeitig weiter); ist es fertig, beginnt dieses spätestens in 5 Min. Lieber ein paar Minuten zu
-    // früh zu als ein Tipp nach dem Anwurf.
+    // Gespielt wird nacheinander: Ist das Spiel davor fertig, beginnt dieses spätestens in 5 Min. NIE nach hinten schieben
+    // (13.12.2026, van Veen – Krueger: Sport1 meldete Wenig – Pruim noch als laufend, der Tippschluss wanderte auf 22:30,
+    // angeworfen wurde vor 22:20) — lieber ein paar Minuten zu früh zu als ein Tipp nach dem Anwurf.
     let ziel = beginn, grund = '';
     const vor = davor(i);
-    if (!q.laeuft && !q.fertig && q.start && vor && !vorbei(treffer.beginn)) {
-      const jetztMs = jetzt.getTime(), plan = new Date(q.start).getTime();
-      if (vor.laeuft) {
-        const frueh = jetztMs + 10 * 60_000;
-        if (plan < frueh) { ziel = new Date(frueh).toISOString(); grund = 'Spiel davor läuft noch – später'; }
-      } else if (vor.fertig) {
-        const bisher = treffer.beginn ? new Date(treffer.beginn).getTime() : plan;
-        const spaet = Math.min(plan, bisher, jetztMs + 5 * 60_000);
-        if (spaet < plan) { ziel = new Date(spaet).toISOString(); grund = 'Spiel davor fertig – früher'; }
-      }
+    if (!q.laeuft && !q.fertig && q.start && vor?.fertig && !vorbei(treffer.beginn)) {
+      const plan = new Date(q.start).getTime();
+      const bisher = treffer.beginn ? new Date(treffer.beginn).getTime() : plan;
+      const spaet = Math.min(plan, bisher, jetzt.getTime() + 5 * 60_000);
+      if (spaet < plan) { ziel = new Date(spaet).toISOString(); grund = 'Spiel davor fertig – früher'; }
     }
-    // Ein schon vorbeigegangener Beginn bleibt (nie wieder aufmachen); sonst folgt er Sport1.
-    if (ziel && !vorbei(treffer.beginn) && !zeitGleich(treffer.beginn, ziel)) { felder.beginn = ziel; text.push(grund || ((q.laeuft || q.fertig) && ziel === jetztIso ? 'läuft schon – Tipps zu' : 'Termin')); }
+    // Ein schon vorbeigegangener Beginn bleibt (nie wieder aufmachen); sonst folgt er Sport1 — nach HINTEN aber nur, solange
+    // er noch mehr als 3 h weg ist (13.12.2026: Sport1 legte van Veen – Krueger eine Stunde vorher 10 Min. später, angeworfen
+    // wurde zur alten Zeit, und der Tipp ließ sich mitten im ersten Satz noch ändern).
+    const spaeter = !!ziel && !!treffer.beginn && new Date(ziel).getTime() > new Date(treffer.beginn).getTime();
+    const bald = !!treffer.beginn && new Date(treffer.beginn).getTime() - jetzt.getTime() < NICHT_SPAETER_MS;
+    if (ziel && !vorbei(treffer.beginn) && !(spaeter && bald) && !zeitGleich(treffer.beginn, ziel)) { felder.beginn = ziel; text.push(grund || ((q.laeuft || q.fertig) && ziel === jetztIso ? 'läuft schon – Tipps zu' : 'Termin')); }
     if (q.fertig) {
       if (treffer.sets_a == null || treffer.sets_b == null) { felder.sets_a = sa; felder.sets_b = sb; text.push(`Ergebnis ${sa}:${sb}`); ergebnisse++; }
       else if (treffer.sets_a !== sa || treffer.sets_b !== sb) abweichungen.push(`${a} – ${b}: eingetragen ${treffer.sets_a}:${treffer.sets_b}, Sport1 ${sa}:${sb}`);

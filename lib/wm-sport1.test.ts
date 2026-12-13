@@ -97,8 +97,17 @@ describe('abgleichen: Anpfiff folgt dem Spiel davor', () => {
   const beginnVonY = (db: WmSpiel[], quelle: object[], jetzt: string) =>
     abgleichen(db, sport1Lesen(antwort(quelle)), new Date(jetzt)).aendern.find(x => x.id === 'y')?.felder.beginn;
 
-  it('Spiel davor läuft noch kurz vor dem Plan: frühestens in 10 Minuten', () => {
-    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T21:10:00Z')).toBe('2026-12-11T21:20:00.000Z');
+  it('Spiel davor läuft laut Sport1 noch: Beginn wird NIE nach hinten geschoben (van Veen 13.12.2026)', () => {
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T21:10:00Z')).toBeUndefined();
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T21:14:00Z')).toBeUndefined();
+  });
+  it('Sport1 legt das Spiel kurz vorher später: Beginn bleibt (van Veen 13.12.2026)', () => {
+    const spaeter = roh('2', 'ROUND_OF_128', '2026-12-11T21:25:00.000Z', 'Littler, Luke', 'Kist, Christian');
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [a, spaeter], '2026-12-11T20:15:00Z')).toBeUndefined();
+  });
+  it('Sport1 legt das Spiel lange vorher später: folgt', () => {
+    const spaeter = roh('2', 'ROUND_OF_128', '2026-12-11T21:25:00.000Z', 'Littler, Luke', 'Kist, Christian');
+    expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [a, spaeter], '2026-12-11T17:00:00Z')).toBe('2026-12-11T21:25:00.000Z');
   });
   it('Spiel davor läuft, Plan noch weit weg: bleibt', () => {
     expect(beginnVonY(dbMit('2026-12-11T21:15:00.000Z'), [live(a), b], '2026-12-11T20:30:00Z')).toBeUndefined();
