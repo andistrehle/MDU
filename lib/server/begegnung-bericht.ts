@@ -30,6 +30,10 @@ import { begegnungFakten, faktenText, vorlageText, type BegegnungFakten } from '
 
 const MODELL = process.env.SPIELTAG_MODEL || 'claude-opus-5-5';
 const SPERRE_MIN = 10;
+/** Weniger Abschnitte = unvollständiger Text (Spielverlauf und Spieler gibt es immer). */
+const MIN_ABSCHNITTE = 2;
+/** Text ohne einen einzigen Abschnitt — so kam er bei Claude manchmal zurück. */
+const unvollstaendig = (inhalt: string[] | null | undefined) => !(inhalt ?? []).some(x => x.startsWith('## '));
 
 export interface EinzelBericht { titel: string; inhalt: string[]; quelle: 'claude' | 'vorlage' | 'hand'; ausgeblendet: boolean }
 
@@ -96,21 +100,28 @@ async function mitClaude(f: BegegnungFakten): Promise<{ titel: string; inhalt: s
   if (!key) return null;
   try {
     const client = new Anthropic({ apiKey: key });
-    const r = await client.beta.messages.parse({
-      model: MODELL,
-      max_tokens: 8000,
-      betas: ['server-side-fallback-2026-06-01'],
-      fallbacks: [{ model: 'claude-opus-4-8' }],
-      output_config: { effort: 'low', format: betaZodOutputFormat(TextSchema) },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: JSON.stringify(f) }],
-    });
-    if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens' || !r.parsed_output) return null;
-    const t = r.parsed_output;
-    return {
-      titel: t.titel.trim(),
-      inhalt: [...t.einleitung, ...t.abschnitte.filter(a => a.absaetze.length).flatMap(a => [`## ${a.ueberschrift.trim()}`, ...a.absaetze])].map(s => s.trim()).filter(Boolean),
-    };
+    // Bis zu zwei Anläufe: Manchmal kam nur die Einleitung ohne Abschnitte zurück (3 von 77 Texten,
+    // u. a. Black Devils – DartPromillos, Hinweis Daniel Förster 14.12.2026) — so ein Text gilt nicht.
+    for (let versuch = 1; versuch <= 2; versuch++) {
+      const r = await client.beta.messages.parse({
+        model: MODELL,
+        max_tokens: 8000,
+        betas: ['server-side-fallback-2026-06-01'],
+        fallbacks: [{ model: 'claude-opus-4-8' }],
+        output_config: { effort: 'low', format: betaZodOutputFormat(TextSchema) },
+        system: SYSTEM,
+        messages: [{ role: 'user', content: JSON.stringify(f) }],
+      });
+      if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens' || !r.parsed_output) continue;
+      const t = r.parsed_output;
+      const abschnitte = t.abschnitte.filter(a => a.absaetze.some(x => x.trim()));
+      if (abschnitte.length < MIN_ABSCHNITTE) { console.error(`Einzelbericht: nur ${abschnitte.length} Abschnitte (Versuch ${versuch})`); continue; }
+      return {
+        titel: t.titel.trim(),
+        inhalt: [...t.einleitung, ...abschnitte.flatMap(a => [`## ${a.ueberschrift.trim()}`, ...a.absaetze])].map(x => x.trim()).filter(Boolean),
+      };
+    }
+    return null;
   } catch (e) {
     console.error('Einzelbericht: Claude fehlgeschlagen', e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
     return null;
@@ -184,22 +195,25 @@ export async function nachziehen(max = 2): Promise<{ geschrieben: number; offen:
   if (!zaehlende.length) return { geschrieben: 0, offen: 0 };
   const [{ data: reps }, { data: rows, error }] = await Promise.all([
     db.from('match_reports').select('id, updated_at').in('id', zaehlende.map(e => e.reportId)),
-    db.from('begegnung_berichte').select('match_key, titel, quelle, updated_at'),
+    db.from('begegnung_berichte').select('match_key, titel, quelle, updated_at, inhalt'),
   ]);
   if (error) return { geschrieben: 0, offen: 0 }; // Migration 0076 fehlt
   const geaendert = new Map(((reps ?? []) as { id: string; updated_at: string }[]).map(r => [r.id, r.updated_at]));
-  const vorhanden = new Map(((rows ?? []) as { match_key: string; titel: string; quelle: string; updated_at: string }[]).map(r => [r.match_key, r]));
+  const vorhanden = new Map(((rows ?? []) as { match_key: string; titel: string; quelle: string; updated_at: string; inhalt: string[] | null }[]).map(r => [r.match_key, r]));
   const kandidaten = zaehlende
     .filter(e => {
       const r = vorhanden.get(e.key);
       if (!r || !r.titel) return true;
       if (r.quelle === 'hand') return false;
+      if (r.quelle === 'claude' && unvollstaendig(r.inhalt)) return true;
       return (geaendert.get(e.reportId) ?? '') > r.updated_at;
     })
     .sort((a, b) => (geaendert.get(b.reportId) ?? '').localeCompare(geaendert.get(a.reportId) ?? ''));
   let geschrieben = 0;
   for (const e of kandidaten.slice(0, max)) {
-    const s = await schreiben(e.key);
+    const r = vorhanden.get(e.key);
+    // Unvollständiger Claude-Text: gleiche Fakten, trotzdem neu schreiben.
+    const s = await schreiben(e.key, { erzwingen: !!r && r.quelle === 'claude' && unvollstaendig(r.inhalt) });
     if (s === 'geschrieben') geschrieben += 1;
     else if (s === 'unveraendert') await db.from('begegnung_berichte').update({ updated_at: new Date().toISOString() }).eq('match_key', e.key);
   }
