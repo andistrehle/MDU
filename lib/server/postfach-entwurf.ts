@@ -24,6 +24,7 @@ import { FAQ } from '@/lib/data/faq';
 import { LIGEN_2027, team27 } from '@/lib/data/saison-2027';
 import { SEASON_TEAM_ASSIGNMENTS } from '@/lib/data/assignments';
 import { RUECKRUNDE_AB, SAISON_BIS, HINRUNDE_ENDE, heuteBerlin } from '@/lib/mannschaftswechsel';
+import { berichtPfad } from '@/lib/spieltag';
 import { mitSignatur, namenKandidaten, vorname } from '@/lib/postfach';
 
 const MODELL = process.env.SPIELTAG_MODEL || 'claude-opus-5-5';
@@ -44,6 +45,7 @@ Regeln:
 - Nur Fakten aus den mitgelieferten Daten und der FAQ verwenden. Nichts erfinden, nichts zusagen, was die Ligaleitung erst prüfen oder entscheiden muss — dann im Entwurf neutral formulieren („Ich schaue mir das an …“) und in der Notiz sagen, was zu prüfen ist.
 - Geht etwas selbst über die Plattform (z. B. Spieler nachmelden, Spiel verlegen), den Weg kurz und konkret beschreiben, mit Link auf mdudarts.de wenn passend.
 - Spielbedingungen sind verbindlich; nie davon abweichen.
+- Öffentlicher Spielbericht (Tipp auf ein Ergebnis): Reiter „Bericht“ (ausführlicher Text mit den Abschnitten Spielverlauf · Spieler · Highlights · Tabelle) und Reiter „Spielbogen“ (alle 18 Spiele mit Legs, Aufstellung, Highlights). Ein Text ohne diese Abschnitte ist unvollständig — ein Fehler der Plattform, nicht des Teams; in der Notiz so benennen.
 - Nachmeldungen: Ligen von oben nach unten La Liga (la) > A (a, 2025/26 a1/a2) > B1 > B2 > C. Hat ein nachgemeldeter Spieler zuletzt HÖHER gespielt als die Liga des Teams, in der Notiz deutlich darauf hinweisen (Spielbedingungen 4: werden so viele höherklassige Spieler nachgemeldet, dass die Mannschaft in ihrer Klasse nicht mehr spielberechtigt wäre, werden sie für die ganze Saison gesperrt) — die Ligaleitung entscheidet, im Entwurf NICHT „ja, das geht“ zusagen, sondern auf die Prüfung bei der Freigabe verweisen.
 - Entwurf: Deutsch, Du-Form, freundlich, kurz, kein Marketing-Sprech. Beginnt mit „Hallo <Vorname>,“ (ohne Vorname nur „Hallo,“). KEINE Grußformel und KEINE Signatur am Ende.
 - Notiz: knapp, Stichpunkte mit „- “, nennt die geprüften Fakten (z. B. „Daniel Resch: 2025/26 Les Dartagnons, 2026/27 in keinem Kader“) und offene Punkte.
@@ -99,6 +101,27 @@ async function kontext(m: Mail) {
     }
   }
 
+  // Letzte Spiele des Absender-Teams (Betreiber 14.12.2026: Fragen beziehen sich meist auf „unser Spiel vom Wochenende“)
+  const teamIds = [...new Set(((prof ?? []) as { team_id: string | null }[]).map(p => p.team_id).filter((x): x is string => !!x))];
+  const letzteSpiele: Record<string, unknown>[] = [];
+  for (const t of teamIds.slice(0, 2)) {
+    const { data: rs } = await db.from('match_reports')
+      .select('home_team_id, guest_team_id, match_date, status, source, spiele_home, spiele_guest, legs_home, legs_guest, forfeit')
+      .not('season_id', 'is', null).or(`home_team_id.eq.${t},guest_team_id.eq.${t}`).order('match_date', { ascending: false }).limit(3);
+    for (const r of (rs ?? []) as { home_team_id: string; guest_team_id: string; match_date: string; status: string; source: string; spiele_home: number; spiele_guest: number; legs_home: number; legs_guest: number; forfeit: unknown }[]) {
+      const key = `${r.home_team_id}|${r.guest_team_id}`;
+      const { data: eb } = await db.from('begegnung_berichte').select('quelle, inhalt, ausgeblendet').eq('match_key', key).maybeSingle();
+      const e = eb as { quelle: string; inhalt: string[] | null; ausgeblendet: boolean } | null;
+      const inhalt = e?.inhalt ?? [];
+      letzteSpiele.push({
+        datum: r.match_date, heim: teamName(r.home_team_id), gast: teamName(r.guest_team_id), status: r.status, erfasst: r.source,
+        spiele: `${r.spiele_home}:${r.spiele_guest}`, legs: `${r.legs_home}:${r.legs_guest}`, wertung: !!r.forfeit,
+        oeffentliche_seite: `https://www.mdudarts.de${berichtPfad(key)}`,
+        text_reiter_bericht: e ? { quelle: e.quelle, ausgeblendet: e.ausgeblendet, absaetze: inhalt.length, abschnitte: inhalt.filter(x => x.startsWith('## ')).map(x => x.slice(3)) } : 'noch kein Text',
+      });
+    }
+  }
+
   // Verlauf derselben Person/desselben Betreffs
   const { data: vl } = await db.from('postfach_mails').select('richtung, datum, text').eq('faden', m.faden).neq('id', m.id).order('datum', { ascending: false }).limit(3);
   const verlauf = ((vl ?? []) as { richtung: string; datum: string; text: string }[]).map(v => ({ richtung: v.richtung === 'aus' ? 'von MDU' : 'an MDU', datum: v.datum, text: (v.text ?? '').slice(0, 2000) }));
@@ -107,6 +130,7 @@ async function kontext(m: Mail) {
     heute: heuteBerlin(),
     saison: { aktuell: '2026/27', hinrunde_ende: HINRUNDE_ENDE, rueckrunde_ab: RUECKRUNDE_AB, saison_bis: SAISON_BIS },
     absender_konto: absender.length ? absender : 'kein Konto mit dieser Adresse',
+    letzte_spiele_des_teams: letzteSpiele.length ? letzteSpiele : 'keine',
     genannte_spieler: spieler.length ? spieler : 'keine bekannten Spieler im Text gefunden',
     verlauf,
   };
