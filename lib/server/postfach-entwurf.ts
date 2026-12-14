@@ -22,6 +22,7 @@ import * as z from 'zod/v4';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { FAQ } from '@/lib/data/faq';
 import { LIGEN_2027, team27 } from '@/lib/data/saison-2027';
+import { SEASON_TEAM_ASSIGNMENTS } from '@/lib/data/assignments';
 import { RUECKRUNDE_AB, SAISON_BIS, HINRUNDE_ENDE, heuteBerlin } from '@/lib/mannschaftswechsel';
 import { mitSignatur, namenKandidaten, vorname } from '@/lib/postfach';
 
@@ -43,6 +44,7 @@ Regeln:
 - Nur Fakten aus den mitgelieferten Daten und der FAQ verwenden. Nichts erfinden, nichts zusagen, was die Ligaleitung erst prüfen oder entscheiden muss — dann im Entwurf neutral formulieren („Ich schaue mir das an …“) und in der Notiz sagen, was zu prüfen ist.
 - Geht etwas selbst über die Plattform (z. B. Spieler nachmelden, Spiel verlegen), den Weg kurz und konkret beschreiben, mit Link auf mdudarts.de wenn passend.
 - Spielbedingungen sind verbindlich; nie davon abweichen.
+- Nachmeldungen: Ligen von oben nach unten La Liga (la) > A (a, 2025/26 a1/a2) > B1 > B2 > C. Hat ein nachgemeldeter Spieler zuletzt HÖHER gespielt als die Liga des Teams, in der Notiz deutlich darauf hinweisen (Spielbedingungen 4: werden so viele höherklassige Spieler nachgemeldet, dass die Mannschaft in ihrer Klasse nicht mehr spielberechtigt wäre, werden sie für die ganze Saison gesperrt) — die Ligaleitung entscheidet, im Entwurf NICHT „ja, das geht“ zusagen, sondern auf die Prüfung bei der Freigabe verweisen.
 - Entwurf: Deutsch, Du-Form, freundlich, kurz, kein Marketing-Sprech. Beginnt mit „Hallo <Vorname>,“ (ohne Vorname nur „Hallo,“). KEINE Grußformel und KEINE Signatur am Ende.
 - Notiz: knapp, Stichpunkte mit „- “, nennt die geprüften Fakten (z. B. „Daniel Resch: 2025/26 Les Dartagnons, 2026/27 in keinem Kader“) und offene Punkte.
 - Spam/Werbung/automatische Mails: Notiz „Kein Handlungsbedarf (Werbung/automatisch)“, Entwurf leer.
@@ -80,7 +82,11 @@ async function kontext(m: Mail) {
       spieler.push({
         name: `${p.first_name} ${p.last_name}`, passnummer: p.license_number,
         kader_2026_27: ((k27 ?? []) as { team_id: string; is_captain: boolean; status: string }[]).map(r => ({ team: teamName(r.team_id), liga: ligaVon(r.team_id), kapitaen: r.is_captain, status: r.status })),
-        team_2025_26: ((k26 ?? []) as { team_id: string }[]).map(r => r.team_id),
+        // Liga 2025/26 dazu (Betreiber 14.12.2026: höherklassige Nachmeldungen, Spielbedingungen 4)
+        team_2025_26: ((k26 ?? []) as { team_id: string }[]).map(r => ({
+          team: r.team_id,
+          liga: SEASON_TEAM_ASSIGNMENTS.filter(a => a.seasonId === 'season-2026' && a.teamId === r.team_id).map(a => a.leagueId).join(', ') || null,
+        })),
       });
     }
     // Nachmeldungen zu genannten Namen (auch ohne Spielerprofil)
