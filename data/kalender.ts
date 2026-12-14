@@ -252,6 +252,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": "Samstags Ranking"
   },
   {
+    "id": "2026-12-18-fiakerstueberl-zusatz",
+    "date": "2026-12-18",
+    "venueId": "fiakerstueberl",
+    "art": "zusatz",
+    "time": "19:30",
+    "note": null
+  },
+  {
     "id": "2026-12-26-fiakerstueberl-zusatz",
     "date": "2026-12-26",
     "venueId": "fiakerstueberl",
