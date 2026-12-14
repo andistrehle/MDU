@@ -201,3 +201,25 @@ export function waLink(telefon: string | null | undefined, text: string): string
   const t = (text ?? '').trim();
   return `https://wa.me/${n}?text=${encodeURIComponent(t.length > 3500 ? `${t.slice(0, 3499)}…` : t)}`;
 }
+
+// ── Automatischer Antwort-Entwurf (Betreiber, 14.12.2026) ─────
+
+/** Mögliche Personennamen im Text: je zwei aufeinanderfolgende großgeschriebene Wörter („Daniel Resch“). */
+export function namenKandidaten(text: string, max = 12): { vorname: string; nachname: string }[] {
+  const woerter = (text ?? '').replace(/[^\p{L}\s'-]/gu, ' ').split(/\s+/).filter(Boolean);
+  const gross = (w: string) => /^\p{Lu}[\p{Ll}'-]{1,}$/u.test(w);
+  const aus = new Map<string, { vorname: string; nachname: string }>();
+  for (let i = 0; i + 1 < woerter.length && aus.size < max; i++) {
+    const a = woerter[i], b = woerter[i + 1];
+    if (gross(a) && gross(b)) aus.set(`${a} ${b}`.toLowerCase(), { vorname: a, nachname: b });
+  }
+  return [...aus.values()];
+}
+
+/** Entwurf endet immer mit der Signatur des Betreibers — eine schon vorhandene wird nicht verdoppelt. */
+export function mitSignatur(text: string): string {
+  let t = (text ?? '').replace(/\r\n/g, '\n').trim();
+  const i = t.search(/\n\s*(viele|liebe|beste|sportliche)?\s*grüße\b[^\n]*\n[\s\S]*$/i);
+  if (i >= 0) t = t.slice(0, i).trimEnd();
+  return `${t}\n\n${SIGNATUR}`;
+}

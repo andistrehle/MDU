@@ -8,15 +8,16 @@
 // Alles per service_role (Tabelle ohne Policies), Zugang nur Ligaleitung.
 // ============================================================
 
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { authenticateRequest, isAdminUser } from '@/lib/server/auth';
 import { abholen, anhangLink, antworten, entwurfSpeichern, neueMailSenden, postfachEingerichtet, telefonZu } from '@/lib/server/postfach';
+import { entwuerfeSchreiben } from '@/lib/server/postfach-entwurf';
 import { antwortPruefen, neueMailPruefen } from '@/lib/postfach';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const SPALTEN = 'id, richtung, von_name, von_email, an, betreff, text, datum, faden, status, automatisch, anhaenge, entwurf, notiz, erledigt_von, erledigt_am, gesendet_von, bezug';
 const fehlt = (m: string) => (/postfach_/.test(m) ? 'Migration 0070 fehlt noch.' : m);
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
 
   if (aktion === 'abholen') {
     const r = await abholen();
+    if (r.status === 'ok') after(async () => { try { await entwuerfeSchreiben(); } catch (e) { console.error('Postfach-Entwürfe fehlgeschlagen', e); } });
     if (r.status === 'nicht_eingerichtet') return NextResponse.json({ error: 'Die Zugangsdaten für Strato fehlen noch in Vercel (POSTFACH_IMAP_USER, POSTFACH_IMAP_PASSWORD).' }, { status: 503 });
     if (r.status === 'fehler') return NextResponse.json({ error: r.fehler ?? 'Abholen fehlgeschlagen.' }, { status: 502 });
     return NextResponse.json({ ok: true, neu: r.neu });

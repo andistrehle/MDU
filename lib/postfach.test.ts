@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { waLink, waNummer, neueMailPruefen, NEUE_MAIL_VORLAGE, htmlZuText, istNewsletter, antwortBetreff, antwortPruefen, antwortText, betreffKern, fadenSchluessel, istAutomatisch, leererEntwurf, vorname, vorschau, zitat } from './postfach';
+import { waLink, waNummer, neueMailPruefen, NEUE_MAIL_VORLAGE, htmlZuText, istNewsletter, antwortBetreff, antwortPruefen, antwortText, betreffKern, fadenSchluessel, istAutomatisch, leererEntwurf, vorname, vorschau, zitat, namenKandidaten, mitSignatur, SIGNATUR } from './postfach';
 
 describe('Postfach', () => {
   it('Betreff-Kern: alle Antwort- und Weiterleitungs-Vorsätze fallen weg', () => {
@@ -101,5 +101,18 @@ describe('Postfach', () => {
     expect(waNummer(null)).toBe('');
     expect(waLink('0163 7181163', ' Servus Stephan,\nkurze Bitte ')).toBe('https://wa.me/491637181163?text=Servus%20Stephan%2C%0Akurze%20Bitte');
     expect(waLink('', 'Text')).toBeNull();
+  });
+});
+
+describe('Automatischer Entwurf: Hilfen', () => {
+  it('findet Vor- und Nachname im Text', () => {
+    const k = namenKandidaten('Servus, ich wollte Fragen, ob ich bei mir in der B2 bei den JP Sound Warriors den Daniel Resch nachmelden darf.');
+    expect(k).toContainEqual({ vorname: 'Daniel', nachname: 'Resch' });
+    expect(k).toContainEqual({ vorname: 'Sound', nachname: 'Warriors' });
+    expect(k.some(x => x.vorname === 'JP')).toBe(false);
+  });
+  it('setzt die Signatur genau einmal', () => {
+    expect(mitSignatur('Hallo Thorsten,\n\nja, das geht.')).toBe(`Hallo Thorsten,\n\nja, das geht.\n\n${SIGNATUR}`);
+    expect(mitSignatur('Hallo,\n\nok.\n\nViele Grüße\n\nAndi\nMünchner Dart Union')).toBe(`Hallo,\n\nok.\n\n${SIGNATUR}`);
   });
 });

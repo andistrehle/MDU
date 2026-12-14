@@ -485,6 +485,11 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   der Anmeldung per Adresse → Kapitäns-Konto → Spielerprofil → Absendername, wenn er auf GENAU eine Nummer führt); öffnet wa.me mit
   dem Text (`waLink`), gesendet wird in WhatsApp von Hand. Werbung/Spam (`istNewsletter`: Kopfzeile `list`, X-Spam-Flag, bekannte
   Werbe-Absender) landet ohne Glocke unter „Erledigt“.
+  **Automatischer Antwort-Entwurf** (Betreiber 14.12.2026, Klick-Umfrage): direkt nach dem Abholen (Postfach-Cron + „Jetzt abholen“, per `after`)
+  schreibt `entwuerfeSchreiben()` (lib/server/postfach-entwurf.ts) für jede neue offene Mail ohne Notiz/Entwurf (nicht automatisch, ≤ 3 Tage)
+  Notiz („🤖 Automatisch vorbereitet – bitte prüfen“) + Entwurf (Signatur setzt `mitSignatur`). Claude bekommt NUR lesend ermittelte Daten:
+  Absender-Konto (Rolle/Team/Liga), im Text genannte Spieler (`namenKandidaten` → Kader 26/27, Team 25/26, Nachmeldungen), Saisondaten, Verlauf, FAQ.
+  Sperre über den Platzhalter in `notiz`; scheitert Claude, bleibt alles leer und der nächste Lauf versucht es erneut. Gesendet wird nie automatisch.
   Dazu ein geplanter Claude-Lauf „MDU-Postfach durchsehen“ (seit 18.11.2026, täglich 8:40/13:40/19:40 Berliner Zeit, je eine frische
   Cloud-Sitzung, Push an den Betreiber): liest offene Mails ohne `notiz`, schaut nur LESEND in die DB und schreibt je Mail `notiz`
   (Vorschlag) und IMMER `entwurf` (Antwort mit der Signatur des Betreibers) — sonst nichts. Anpassen/Abschalten: geplante Aufgaben in Claude.
