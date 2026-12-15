@@ -415,10 +415,17 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
     const ro = new ResizeObserver(messen); ro.observe(el);
     return () => ro.disconnect();
   }, [tag?.nr, ganz]);
-  // Ganze WM: vorn die neuesten Spiele (letzte Seite; `s0` begrenzt die Zahl unten auf die echte Seitenzahl).
-  useEffect(() => { setSeite(ganz ? 9999 : 0); }, [tag?.nr, ganz]);
+  const spiele = useMemo(() => [...(tag?.spiele ?? [])].sort((x, y) => (x.beginn ?? '').localeCompare(y.beginn ?? '') || x.nr - y.nr), [tag]);
+  // Immer zum aktuellen Spiel springen (Betreiber 15.12.2026): das laufende (bei mehreren das früheste), sonst das zuletzt
+  // begonnene; hat am Tag noch keines begonnen, die erste Seite. Springt neu, sobald ein anderes Spiel „aktuell“ wird —
+  // von Hand geblättert bleibt es solange, wie es ist.
+  const aktuellIdx = useMemo(() => {
+    const begonnen = spiele.map((s, i) => ({ s, i })).filter(({ s }) => !tippOffen(s, jetzt));
+    const laeuft = begonnen.find(({ s }) => !fertig(s));
+    return (laeuft ?? begonnen[begonnen.length - 1])?.i ?? 0;
+  }, [spiele, jetzt]);
+  useEffect(() => { setSeite(Math.floor(aktuellIdx / proSeite)); }, [tag?.nr, ganz, aktuellIdx, proSeite]);
   if (!tag) return null;
-  const spiele = [...tag.spiele].sort((x, y) => (x.beginn ?? '').localeCompare(y.beginn ?? '') || x.nr - y.nr);
   const seiten = Math.max(1, Math.ceil(spiele.length / proSeite));
   const s0 = Math.min(seite, seiten - 1);
   const sichtbar = spiele.slice(s0 * proSeite, s0 * proSeite + proSeite);
@@ -437,7 +444,7 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
       <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}). {ganz
-        ? <>Alle bisher begonnenen Spiele der WM, vorn die neuesten – mit ◀ zurückblättern. P = Punkte aus allen Spieltipps, G = gesamt (mit Vorab- und Bonuspunkten).</>
+        ? <>Alle bisher begonnenen Spiele der WM, geöffnet beim aktuellen – mit ◀ zurückblättern. P = Punkte aus allen Spieltipps, G = gesamt (mit Vorab- und Bonuspunkten).</>
         : <>P = Punkte an diesem Spieltag, G = gesamt, +/- = Plätze gegenüber vor dem Spieltag.</>}</p>
       {ganz && !spiele.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Es hat noch kein Spiel begonnen.</p></div>
         : !zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier tippt noch niemand mit.</p></div> : (
