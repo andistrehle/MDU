@@ -73,6 +73,10 @@ export const PLAYERS_UPLOADED_MEN_RAW: string[] = [
   '0|586|TATTOO|CHRIS|0|0||',
   '0|587|KVASNICLA|JOSEPH|0|0||',
   '0|588|HACAY|RICHARD|0|0||',
+  '0|589|MACH2|ZAHIR|0|0||',
+  '0|590|MACH2|MAYO|0|0||',
+  '0|591|MACH2|FERREIRA|0|0||',
+  '0|592|MACH2|ARMINIUS|0|0||',
 ];
 
 /** Neue Spielerinnen der Damenwertung, aus hochgeladenen Ergebniszetteln. */
