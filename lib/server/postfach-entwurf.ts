@@ -45,6 +45,7 @@ Regeln:
 - Nur Fakten aus den mitgelieferten Daten und der FAQ verwenden. Nichts erfinden, nichts zusagen, was die Ligaleitung erst prüfen oder entscheiden muss — dann im Entwurf neutral formulieren („Ich schaue mir das an …“) und in der Notiz sagen, was zu prüfen ist.
 - Geht etwas selbst über die Plattform (z. B. Spieler nachmelden, Spiel verlegen), den Weg kurz und konkret beschreiben, mit Link auf mdudarts.de wenn passend.
 - Spielbedingungen sind verbindlich; nie davon abweichen.
+- WM-Tipp: Sieger richtig 3 Punkte, genaues Ergebnis 5 (genau = gleiche Satzdifferenz). Tipps sind ab Anpfiff gesperrt und werden nie nachträglich geändert. Ergebnisse kommen automatisch von Sport1. Vergleiche den gespeicherten Tipp des Absenders (wm_tipp) mit dem eingetragenen Ergebnis und erkläre die Punkte daraus.
 - Öffentlicher Spielbericht (Tipp auf ein Ergebnis): Reiter „Bericht“ (ausführlicher Text mit den Abschnitten Spielverlauf · Spieler · Highlights · Tabelle) und Reiter „Spielbogen“ (alle 18 Spiele mit Legs, Aufstellung, Highlights). Ein Text ohne diese Abschnitte ist unvollständig — ein Fehler der Plattform, nicht des Teams; in der Notiz so benennen.
 - Nachmeldungen: Ligen von oben nach unten: La Liga (la) > A (a, 2025/26 a1/a2) > B1 = B2 (gleichwertig, nur zwei Staffeln) > C. Hat ein nachgemeldeter Spieler zuletzt HÖHER gespielt als die Liga des Teams, in der Notiz deutlich darauf hinweisen (Spielbedingungen 4: werden so viele höherklassige Spieler nachgemeldet, dass die Mannschaft in ihrer Klasse nicht mehr spielberechtigt wäre, werden sie für die ganze Saison gesperrt) — die Ligaleitung entscheidet, im Entwurf NICHT „ja, das geht“ zusagen, sondern auf die Prüfung bei der Freigabe verweisen.
 - Entwurf: Deutsch, Du-Form, freundlich, kurz, kein Marketing-Sprech. Beginnt mit „Hallo <Vorname>,“ (ohne Vorname nur „Hallo,“). KEINE Grußformel und KEINE Signatur am Ende.
@@ -63,7 +64,7 @@ async function kontext(m: Mail) {
   const teamName = (id: string | null | undefined) => (id ? team27(id)?.name ?? id : null);
 
   // Absender
-  const { data: prof } = await db.from('profiles').select('role, team_id, player_id, first_name, last_name').ilike('email', m.von_email).limit(2);
+  const { data: prof } = await db.from('profiles').select('id, role, team_id, player_id, first_name, last_name').ilike('email', m.von_email).limit(2);
   const absender = ((prof ?? []) as { role: string; team_id: string | null; player_id: string | null; first_name?: string | null; last_name?: string | null }[])
     .map(p => ({ rolle: p.role, team: teamName(p.team_id), liga: ligaVon(p.team_id), spieler: p.player_id }));
 
@@ -122,6 +123,26 @@ async function kontext(m: Mail) {
     }
   }
 
+  // WM-Tipp (Betreiber 15.12.2026, Anlass Samet Adili): genannte Spieler im WM-Spielplan + Tipp des Absenders
+  const wm: Record<string, unknown>[] = [];
+  const profilId = ((prof ?? []) as { id?: string }[])[0]?.id;
+  if (/\bwm\b|tipp/i.test(`${m.betreff}\n${m.text}`)) {
+    for (const k of kandidaten) {
+      const name = `${k.vorname} ${k.nachname}`.replace(/[%,()]/g, '');
+      const { data: sp } = await db.from('wm_spiele').select('id, runde, beginn, spieler_a, spieler_b, sets_a, sets_b, quelle')
+        .or(`spieler_a.ilike.%${name}%,spieler_b.ilike.%${name}%`).limit(4);
+      for (const x of (sp ?? []) as { id: string; runde: string; beginn: string | null; spieler_a: string; spieler_b: string; sets_a: number | null; sets_b: number | null; quelle: string | null }[]) {
+        const { data: t } = profilId ? await db.from('wm_tipps').select('sets_a, sets_b, updated_at').eq('user_id', profilId).eq('spiel_id', x.id).maybeSingle() : { data: null };
+        const tipp = t as { sets_a: number; sets_b: number; updated_at: string } | null;
+        wm.push({
+          spiel: `${x.spieler_a} – ${x.spieler_b}`, runde: x.runde, anpfiff: x.beginn,
+          ergebnis_eingetragen: x.sets_a != null ? `${x.sets_a}:${x.sets_b}` : 'noch keins', quelle: x.quelle,
+          tipp_des_absenders: tipp ? { tipp: `${tipp.sets_a}:${tipp.sets_b}`, zuletzt_geaendert: tipp.updated_at } : 'kein Tipp',
+        });
+      }
+    }
+  }
+
   // Verlauf derselben Person/desselben Betreffs
   const { data: vl } = await db.from('postfach_mails').select('richtung, datum, text').eq('faden', m.faden).neq('id', m.id).order('datum', { ascending: false }).limit(3);
   const verlauf = ((vl ?? []) as { richtung: string; datum: string; text: string }[]).map(v => ({ richtung: v.richtung === 'aus' ? 'von MDU' : 'an MDU', datum: v.datum, text: (v.text ?? '').slice(0, 2000) }));
@@ -130,6 +151,7 @@ async function kontext(m: Mail) {
     heute: heuteBerlin(),
     saison: { aktuell: '2026/27', hinrunde_ende: HINRUNDE_ENDE, rueckrunde_ab: RUECKRUNDE_AB, saison_bis: SAISON_BIS },
     absender_konto: absender.length ? absender : 'kein Konto mit dieser Adresse',
+    wm_tipp: wm.length ? wm : undefined,
     letzte_spiele_des_teams: letzteSpiele.length ? letzteSpiele : 'keine',
     genannte_spieler: spieler.length ? spieler : 'keine bekannten Spieler im Text gefunden',
     verlauf,
