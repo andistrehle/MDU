@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-20-machete-1-zusatz",
+    "date": "2026-12-16",
+    "title": "Zusätzliches Ranking am 20.12.2026 im Machete 1",
+    "teaser": "Am Sonntag, 20.12.2026 gibt es im Machete 1 ein zusätzliches Ranking, Beginn 19:00 Uhr.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Sonntag, 20.12.2026** gibt es im **Machete 1** ein zusätzliches Ranking. Beginn: **19:00 Uhr**. Angemeldet wird wie immer vor Ort im Lokal."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2026-12-18-fiakerstueberl-zusatz",
     "date": "2026-12-14",
     "title": "Zusätzliches Ranking am 18.12.2026 im Fiakerstüberl",

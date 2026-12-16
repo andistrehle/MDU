@@ -260,6 +260,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": null
   },
   {
+    "id": "2026-12-20-machete-1-zusatz",
+    "date": "2026-12-20",
+    "venueId": "machete-1",
+    "art": "zusatz",
+    "time": "19:00",
+    "note": null
+  },
+  {
     "id": "2026-12-26-fiakerstueberl-zusatz",
     "date": "2026-12-26",
     "venueId": "fiakerstueberl",
