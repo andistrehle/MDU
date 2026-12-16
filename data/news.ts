@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-20-aubinger-boazn-zusatz",
+    "date": "2026-12-17",
+    "title": "Zusätzliches Ranking am 20.12.2026 im Aubinger Boazn",
+    "teaser": "Am Sonntag, 20.12.2026 gibt es im Aubinger Boazn ein zusätzliches Ranking, Beginn 17:00 Uhr.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Sonntag, 20.12.2026** gibt es im **Aubinger Boazn** ein zusätzliches Ranking. Beginn: **17:00 Uhr**. Angemeldet wird wie immer vor Ort im Lokal."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2026-12-18-fiakerstueberl-zusatz",
     "date": "2026-12-17",
     "title": "Zusätzliches Ranking am 18.12.2026 im Fiakerstüberl",
