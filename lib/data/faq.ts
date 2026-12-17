@@ -353,10 +353,12 @@ Spiele, deren Bericht am Sonntagabend noch fehlt oder die verlegt sind, stehen a
 
 Bis zur Bestätigung bleibt im Spielplan der alte Termin stehen, mit dem Hinweis „Verlegung angefragt“. Liegt der neue Termin an einem anderen Tag, werden die Zu- und Absagen für dieses Spiel zurückgesetzt – wer schon geantwortet hatte, bekommt eine Benachrichtigung und sagt für den neuen Termin neu zu oder ab. Ändert sich nur die Uhrzeit, bleiben alle Zu- und Absagen bestehen, und beide Teams bekommen eine kurze Info.
 
+Steht der Nachholtermin noch nicht fest, kreuzt der TC „Neuer Termin steht noch nicht fest“ an. Auch das bestätigt der TC des Gegners. Danach steht im Spielplan „Verlegt – neuer Termin folgt“, und die Zu- und Absagen für den alten Termin werden zurückgesetzt. Die Teamkapitäne beider Teams bekommen am Tag nach dem alten Termin und danach alle drei Tage eine Erinnerung, bis der neue Termin über „Spiel verlegen“ eingetragen ist.
+
 Laut [Spielbedingungen](/spielbedingungen) gilt außerdem: Die Ligaleitung muss mindestens 48 Stunden vor Spielbeginn Bescheid wissen, und je Hin- und Rückrunde dürfen höchstens drei Spiele verlegt werden.
 
 Setzt die Ligaleitung einen Termin selbst fest, bekommen beide Teamkapitäne eine Benachrichtigung. Die Zu- und Absagen bleiben dann stehen – prüft am besten kurz, ob der neue Termin für alle passt.`,
-        stichworte: ['verschieben', 'termin ändern', 'verlegung'],
+        stichworte: ['verschieben', 'termin ändern', 'verlegung', 'nachholtermin', 'termin offen'],
       },
       {
         id: 'heimrecht-tauschen',

@@ -78,6 +78,7 @@ export function teamKalender(teamId: string, jetzt = new Date(), eigene: TeamTer
 
   for (const b of alleBegegnungen27()) {
     if (b.home !== teamId && b.away !== teamId) continue;
+    if (b.terminOffen) continue; // verlegt, neuer Termin folgt — fällt aus dem Kalender, bis er feststeht
     const heim = b.home === teamId;
     const gegner = team27(heim ? b.away : b.home)?.name ?? '';
     const ort = venue27(team27(b.home)?.venueId);

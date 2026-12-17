@@ -1,7 +1,7 @@
 // ============================================================
 // /api/verlegung — Spielverlegungen (Migration 0050, lib/server/verlegung.ts)
 //   GET  → Anfragen des eigenen Teams (Ligaleitung: alle)
-//   POST → neue Anfrage { key, datum, uhrzeit?, grund? } (nur TCs der beiden Teams)
+//   POST → neue Anfrage { key, datum, uhrzeit?, grund? } bzw. { key, offen: true, grund? } = verlegt, Termin offen (nur TCs der beiden Teams)
 //          bzw. Heimrechttausch { art: 'heimrecht', key, grund? } (Migration 0053)
 //          bzw. Ligaleitung direkt { art: 'direkt', key, datum, uhrzeit?, grund? } (05.12.2026)
 // ============================================================
@@ -27,13 +27,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await authenticateRequest(request);
   if (!auth.ok) return NextResponse.json({ error: auth.message }, { status: auth.status });
-  const body = (await request.json().catch(() => ({}))) as { art?: string; key?: string; datum?: string; uhrzeit?: string | null; grund?: string | null };
+  const body = (await request.json().catch(() => ({}))) as { art?: string; key?: string; datum?: string; uhrzeit?: string | null; grund?: string | null; offen?: boolean };
   try {
     const v = body.art === 'heimrecht'
       ? await frageHeimrechtAn(auth.user, { key: body.key ?? '', grund: body.grund })
       : body.art === 'direkt'
-      ? await setzeTerminDirekt(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund })
-      : await frageVerlegungAn(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund });
+      ? await setzeTerminDirekt(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund, offen: body.offen === true })
+      : await frageVerlegungAn(auth.user, { key: body.key ?? '', datum: body.datum ?? '', uhrzeit: body.uhrzeit, grund: body.grund, offen: body.offen === true });
     return NextResponse.json({ verlegung: v });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });

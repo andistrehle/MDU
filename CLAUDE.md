@@ -165,6 +165,14 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   → `setzeTerminDirekt` (lib/server/verlegung.ts, `/api/verlegung` `art: 'direkt'`): Zeile in `match_reschedules` gleich `bestaetigt`, übernommen wie
   eine Verlegung (Commit in verlegungen-2027.json), auch rückwirkend (Rückfrage im Browser); Glocke NUR an die Kapitäne beider Teams, Zu-/Absagen BLEIBEN
   (`uebernehmen(…, { zusagen: false })`).
+  **Verlegen OHNE Termin** (Migration 0087, Betreiber 17.12.2026, Klick-Umfrage; Anlass Würmtal Bazis): Häkchen „Neuer Termin steht noch nicht fest“
+  in „Spiel verlegen“ (und für die Ligaleitung in „Termin direkt ändern“) → Anfrage mit `new_date null`, Gegner-TC bestätigt wie sonst, Übernehmen schreibt
+  `{ offen: true, alt, am }` nach verlegungen-2027.json → `Begegnung27.terminOffen` (`termin` = null, `istTerminOffen`/`TERMIN_OFFEN_2027`). Öffentlich
+  „Verlegt – neuer Termin folgt“; zählt NICHT als fehlender Bericht (Admin → Spielberichte, Spieltagsbericht „verlegt, neuer Termin folgt“), fällt aus
+  Kalender-Abo, Zusagen-Fenster, „nächstes Spiel“, Lokal-Belegung; Zu-/Absagen werden zurückgesetzt. Erinnerung „Nachholtermin fehlt“ (Glocke + Push) an
+  die Captains BEIDER Teams am Tag nach dem alten Termin, dann alle 3 Tage (`erinnerungFaellig`, lib/verlegung-erinnerung.ts, getestet;
+  `nachholterminErinnern` im Cron zusagen-mails), nicht solange eine Anfrage mit neuem Termin läuft. Den Nachholtermin trägt man als normale Verlegung ein.
+  Admin → Verlegungen zeigt oben „Verlegt – neuer Termin fehlt (n)“. NEUE Stellen, die mit `b.termin ?? b.fri` rechnen: `terminOffen` bedenken.
   **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
   so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team
   spielt an dem Tag selbst, drei Spiele im Lokal, Termin nach dem Ende der Hin-/Rückrunde (Spielbedingungen 7.2).

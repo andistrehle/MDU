@@ -66,7 +66,7 @@ export default function AdminSpielberichtePage() {
   const alle = useMemo(() => alleBegegnungen27().map(b => {
     const r = berichtJeBegegnung.get(b.key) ?? null;
     const datum = b.termin?.datum ?? b.fri;
-    const vorbei = (b.termin?.datum ?? b.sun) < heute;
+    const vorbei = !b.terminOffen && (b.termin?.datum ?? b.sun) < heute; // verlegt ohne Termin zählt nicht als fehlend
     const st: PStatus = !r || r.status === 'draft' ? (vorbei ? 'fehlt' : 'kommend')
       : r.forfeit ? 'wertung' : r.status === 'confirmed' ? 'bestaetigt' : 'eingereicht';
     const ueberfaellig = st === 'fehlt' && heute > fristFuer(datum);
@@ -381,7 +381,7 @@ interface Partie {
 function PartieZeile({ x, busy, aenderungen, onDelete, onProtestErledigt }: { x: Partie; busy: string | null; aenderungen?: BerichtAenderung[]; onDelete: (r: MatchReport) => void; onProtestErledigt: (r: MatchReport) => void }) {
   const { b, r } = x;
   const t = b.termin;
-  const etikett = x.st === 'kommend' ? { text: 'kommt noch', farbe: 'var(--th-text-faint)' }
+  const etikett = x.st === 'kommend' ? (b.terminOffen ? { text: 'verlegt – neuer Termin fehlt', farbe: 'var(--th-gold)' } : { text: 'kommt noch', farbe: 'var(--th-text-faint)' })
     : x.st === 'fehlt' ? { text: r ? 'Entwurf – nicht eingereicht' : x.ueberfaellig ? 'fehlt – überfällig' : 'fehlt', farbe: 'var(--th-loss)' }
     : x.st === 'wertung' ? { text: WERTUNG_LABELS[r!.forfeit!], farbe: 'var(--th-loss)' }
     : { text: `${r!.spiele_home}:${r!.spiele_guest} · ${REPORT_STATUS_LABELS[r!.status]}`, farbe: x.st === 'bestaetigt' ? 'var(--th-win)' : r!.status === 'changes_requested' ? 'var(--th-gold)' : '#9A6B00' };
@@ -389,7 +389,7 @@ function PartieZeile({ x, busy, aenderungen, onDelete, onProtestErledigt }: { x:
   return (
     <div id={r ? `bericht-${r.id}` : undefined} style={{ display: 'flex', alignItems: 'center', gap: '6px 12px', flexWrap: 'wrap', padding: '9px 0', borderTop: '1px solid var(--th-line-4)', fontFamily: 'var(--font-manrope)', fontSize: 12.5 }}>
       <span style={{ width: 118, flexShrink: 0, color: 'var(--th-text-muted)' }}>
-        {t ? <>{tagKurz(t.datum)}{t.uhrzeit && ` ${t.uhrzeit}`}</> : wochenendeText(b.fri, b.sun, false)}
+        {t ? <>{tagKurz(t.datum)}{t.uhrzeit && ` ${t.uhrzeit}`}</> : b.terminOffen ? 'verlegt – Termin offen' : wochenendeText(b.fri, b.sun, false)}
       </span>
       <span style={{ flexShrink: 0, minWidth: 54, padding: '2px 7px', borderRadius: 6, background: 'var(--th-line-6)', fontWeight: 800, fontSize: 11, textAlign: 'center', color: 'var(--th-text-body)' }}>{findLiga27(b.liga)?.name ?? b.liga}</span>
       <span style={{ flex: '1 1 240px', minWidth: 0, fontWeight: 700, color: 'var(--th-text-strong)' }}>{team27(b.home)?.name ?? b.home} – {team27(b.away)?.name ?? b.away}</span>

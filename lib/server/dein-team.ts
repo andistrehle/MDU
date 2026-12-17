@@ -1,5 +1,5 @@
 import 'server-only';
-import { alleTeams27, spieleFuerTeam27, team27, venue27, findLiga27, begegnungKey, termin27 } from '@/lib/data/saison-2027';
+import { alleTeams27, spieleFuerTeam27, team27, venue27, findLiga27, begegnungKey, termin27, istTerminOffen } from '@/lib/data/saison-2027';
 import { ladeErgebnisse27, alleTabellen27 } from '@/lib/server/ergebnisse-2027';
 import { naechstesUndLetztes, type DeinTeamDaten, type TeamSpielKurz } from '@/lib/dein-team';
 
@@ -11,7 +11,7 @@ export async function ladeDeinTeam(): Promise<Record<string, DeinTeamDaten>> {
   for (const t of alleTeams27()) {
     const liga = findLiga27(t.league);
     if (!liga) continue;
-    const spiele: TeamSpielKurz[] = spieleFuerTeam27(t.id).filter(s => s.gegner).map(s => {
+    const spiele: TeamSpielKurz[] = spieleFuerTeam27(t.id).filter(s => s.gegner && !istTerminOffen(s.heim ? begegnungKey(t.id, s.gegner) : begegnungKey(s.gegner, t.id))).map(s => {
       const [home, away] = s.heim ? [t.id, s.gegner] : [s.gegner, t.id];
       const termin = termin27(home, away);
       return { key: begegnungKey(home, away), heim: s.heim, gegner: s.gegner, datum: termin?.datum ?? s.fri, uhrzeit: termin?.uhrzeit ?? null, spieltag: s.spieltag };

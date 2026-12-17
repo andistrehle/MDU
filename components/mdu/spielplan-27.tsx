@@ -7,7 +7,7 @@ import { MeinSpielLink } from './mein-spiel-link';
 import { SpieltageGeteilt } from './spieltage-geteilt';
 import {
   team27, venue27, spieltage27, spieleFuerTeam27, wochenendeText, begegnungKey,
-  termin27, terminVerlegt,
+  termin27, terminVerlegt, istTerminOffen,
   type Liga27, type Spieltag27,
 } from '@/lib/data/saison-2027';
 import type { Ergebnis27 } from '@/lib/tabelle-2027';
@@ -88,9 +88,10 @@ function TerminKopf({ t, fri, sun, derby, k }: { t: Termin27 | null; fri: string
   return (
     <div className="mdu-sp-kopf" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
       <span style={{ fontFamily: 'var(--font-manrope)', fontSize: 12.5, fontWeight: 800, letterSpacing: '0.02em', color: t ? 'var(--th-text-strong)' : 'var(--th-text-faint)' }}>
-        {t ? <>{tagKurz(t.datum)}{t.uhrzeit && <span style={{ color: 'var(--th-text-muted)', fontWeight: 700 }}>{'  ·  '}{t.uhrzeit} Uhr</span>}</> : <>Wochenende {wochenendeText(fri, sun, false)}</>}
+        {t ? <>{tagKurz(t.datum)}{t.uhrzeit && <span style={{ color: 'var(--th-text-muted)', fontWeight: 700 }}>{'  ·  '}{t.uhrzeit} Uhr</span>}</> : istTerminOffen(k) ? <>Neuer Termin folgt</> : <>Wochenende {wochenendeText(fri, sun, false)}</>}
       </span>
       <span style={{ display: 'flex', gap: 6 }}>
+        {istTerminOffen(k) && <Etikett>verlegt</Etikett>}
         {t?.vorlaeufig && <Etikett>wird geprüft</Etikett>}
         {terminVerlegt(t, fri, sun) && <Etikett>verlegt</Etikett>}
         <VerlegungEtikett k={k} />
@@ -217,6 +218,8 @@ export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max, aktion }: 
     return { s, t, sort: t?.datum ?? s.fri };
   }).sort((a, b) => a.sort.localeCompare(b.sort) || a.s.spieltag - b.s.spieltag);
   if (nur === 'offen') zeilen = zeilen.filter(z => !hatErgebnis(z.s) && (z.s.gegner || z.s.sun >= heute));
+  // Verlegt ohne Termin: ans Ende der offenen Spiele (steht beim Datum „Neuer Termin folgt“)
+  if (nur === 'offen') zeilen.sort((a, b) => Number(!!a.s.gegner && !a.t && istTerminOffen(a.s.heim ? begegnungKey(teamId, a.s.gegner) : begegnungKey(a.s.gegner, teamId))) - Number(!!b.s.gegner && !b.t && istTerminOffen(b.s.heim ? begegnungKey(teamId, b.s.gegner) : begegnungKey(b.s.gegner, teamId))));
   if (nur === 'gespielt') zeilen = zeilen.filter(z => hatErgebnis(z.s)).reverse();
   if (max) zeilen = zeilen.slice(0, max);
   if (!zeilen.length) return (
@@ -239,6 +242,8 @@ export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max, aktion }: 
                   <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>{tagKurz(t.datum)}</div>
                   <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12, color: 'var(--th-text-muted)', marginTop: 2 }}>{t.uhrzeit ? `${t.uhrzeit} Uhr` : 'Uhrzeit folgt'}</div>
                 </>
+              ) : s.gegner && istTerminOffen(s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId)) ? (
+                <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12, color: 'var(--th-text-faint)', lineHeight: 1.35 }}>Neuer Termin folgt</div>
               ) : (
                 <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12, color: 'var(--th-text-faint)', lineHeight: 1.35 }}>{wochenendeText(s.fri, s.sun, false)}</div>
               )}
@@ -258,7 +263,7 @@ export function TeamSpielplan27({ teamId, ergebnisse, nur, leer, max, aktion }: 
                   {e ? <ZumBericht e={e}><ErgebnisZeile e={e} gast={!s.heim} />{!e.wertung && <span style={{ color: 'var(--th-accent)', fontWeight: 700 }}> · Spielbericht ›</span>}</ZumBericht> : <Ort27 id={team27(s.heim ? teamId : s.gegner)?.venueId} name={ort?.name} klein />}
                   <span style={{ color: 'var(--th-text-faint)' }}>· {s.spieltag}. ST</span>
                   {t?.vorlaeufig && <Etikett>wird geprüft</Etikett>}
-                  {terminVerlegt(t, s.fri, s.sun) && <Etikett>verlegt</Etikett>}
+                  {(terminVerlegt(t, s.fri, s.sun) || istTerminOffen(s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId))) && <Etikett>verlegt</Etikett>}
                   <VerlegungEtikett k={s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId)} />
                   {s.derby && <Etikett ton="grau">Derby</Etikett>}
                   <MeinSpielLink heim={s.heim ? teamId : s.gegner} gast={s.heim ? s.gegner : teamId} k={s.heim ? begegnungKey(teamId, s.gegner) : begegnungKey(s.gegner, teamId)} gespielt={!!e} />

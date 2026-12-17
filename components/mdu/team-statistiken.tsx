@@ -51,7 +51,7 @@ export function baueTermine(teamId: string, termine: TeamTermin[]): Termin[] {
   const h = heuteIso();
   const eigene = alleBegegnungen27().filter(b => b.home === teamId || b.away === teamId);
   const rueckStart = eigene.filter(b => b.half === 'rueck').map(b => b.fri).sort()[0] ?? '9999';
-  const mdu: Termin[] = eigene.map(b => {
+  const mdu: Termin[] = eigene.filter(b => !b.terminOffen).map(b => { // verlegt ohne Termin: (noch) kein Termin gewesen
     const heim = b.home === teamId, gegner = heim ? b.away : b.home;
     return { key: b.key, datum: b.termin?.datum ?? b.fri, typ: 'mdu', heim, titel: `${heim ? 'gegen' : 'bei'} ${team27(gegner)?.name ?? gegner}`, half: b.half };
   });

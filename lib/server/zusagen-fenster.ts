@@ -28,7 +28,7 @@ export async function termineImFenster(teamId: string, tage: number): Promise<Fe
   const bis = new Date(heute + 'T12:00:00Z'); bis.setUTCDate(bis.getUTCDate() + tage);
   const bisIso = bis.toISOString().slice(0, 10);
   const liste: FensterTermin[] = alleBegegnungen27()
-    .filter(b => (b.home === teamId || b.away === teamId))
+    .filter(b => (b.home === teamId || b.away === teamId) && !b.terminOffen) // verlegt ohne Termin: nichts zu- oder abzusagen
     .map(b => ({ b, datum: b.termin?.datum ?? b.fri }))
     .filter(x => x.datum >= heute && x.datum <= bisIso)
     .map(({ b, datum }) => {

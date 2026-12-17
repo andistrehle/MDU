@@ -101,7 +101,7 @@ export function TeamManager({ ansicht }: { ansicht: 'dashboard' | 'termine' }) {
     if (!teamId) return [];
     const heute = heuteIso();
     const mdu: Eintrag[] = alleBegegnungen27()
-      .filter(b => (b.home === teamId || b.away === teamId) && (b.termin?.datum ?? b.sun) >= heute)
+      .filter(b => (b.home === teamId || b.away === teamId) && !b.terminOffen && (b.termin?.datum ?? b.sun) >= heute)
       .map(b => ({ art: 'mdu', key: b.key, datum: datumVon(b), zeit: b.termin?.uhrzeit ?? '', b }));
     const ext: Eintrag[] = termine.filter(t => t.event_date >= heute)
       .map(t => ({ art: 'ext', key: terminKey(t.id), datum: t.event_date, zeit: t.start_time ?? '', t }));

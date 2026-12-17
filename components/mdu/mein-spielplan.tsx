@@ -36,6 +36,9 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
   useEffect(() => {
     const pruefe = () => setReiter(window.location.hash === '#werkzeuge' ? 'werkzeuge' : 'spiele');
     pruefe();
+    // Aus der Glocke „Nachholtermin fehlt“: ?verlegen=<Heim|Gast> wählt das Spiel im Formular vor.
+    const k = new URLSearchParams(window.location.search).get('verlegen');
+    if (k) setVorwahl({ key: k, n: Date.now() });
     window.addEventListener('hashchange', pruefe);
     return () => window.removeEventListener('hashchange', pruefe);
   }, []);

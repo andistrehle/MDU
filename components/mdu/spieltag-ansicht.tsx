@@ -41,7 +41,7 @@ export function SpieltagAnsicht({ b, teamId, teamName, gegner, liga, ort }: {
   const istKapitaen = mitglied && hatTcRecht(user, teamId, 'team_manager');
   const heim = b.home === teamId;
   const t = b.termin;
-  const label = `${t ? terminKurz(t) : wochenendeText(b.fri, b.sun, false)} · ${heim ? teamName : gegner} – ${heim ? gegner : teamName}`;
+  const label = `${t ? terminKurz(t) : b.terminOffen ? 'Verlegt – Termin folgt' : wochenendeText(b.fri, b.sun, false)} · ${heim ? teamName : gegner} – ${heim ? gegner : teamName}`;
 
   const [stand, setStand] = useState<Stand | null>(null);
   // Gibt es schon einen zählenden Spielbericht? Dann Verweis darauf (öffentliche Seite, 404 ohne Bericht).

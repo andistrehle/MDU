@@ -23,6 +23,8 @@ const alterTermin = (v: Verlegung) => {
   const b = alleBegegnungen27().find(x => x.key === v.match_key) ?? alleBegegnungen27().find(x => x.home === v.away_team_id && x.away === v.home_team_id);
   return b ? `Spielwochenende ${wochenendeText(b.fri, b.sun, false)}` : 'Spielwochenende';
 };
+/** Neuer Termin — oder „Termin offen“ (verlegt ohne Nachholtermin, Betreiber 17.12.2026). */
+const neuerTermin = (v: Verlegung) => (v.new_date ? termin(v.new_date, v.new_time) : 'neuer Termin offen');
 const name = (id: string) => team27(id)?.name ?? id;
 const STATUS_TEXT: Record<Verlegung['status'], string> = {
   offen: 'wartet auf den Gegner', freigabe: 'wartet auf die Ligaleitung', bestaetigt: 'bestätigt – wird übernommen',
@@ -43,13 +45,14 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   const [ablehnenGrund, setAblehnenGrund] = useState('');
   const [art, setArt] = useState<'verlegung' | 'heimrecht'>('verlegung');
   const [paarKey, setPaarKey] = useState('');
+  const [ohneTermin, setOhneTermin] = useState(false);
 
   const laden = useCallback(async () => { const r = await ladeVerlegungen(); setListe(r.rows); setBereit(r.bereit); }, []);
   useEffect(() => { queueMicrotask(() => { void laden(); }); }, [laden]);
 
   const spiele = useMemo(() => {
     const h = heuteIso();
-    return alleBegegnungen27().filter(b => (b.home === teamId || b.away === teamId) && (b.termin?.datum ?? b.sun) >= h)
+    return alleBegegnungen27().filter(b => (b.home === teamId || b.away === teamId) && (b.terminOffen || (b.termin?.datum ?? b.sun) >= h))
       .sort((a, b) => (a.termin?.datum ?? a.fri).localeCompare(b.termin?.datum ?? b.fri));
   }, [teamId]);
   const laufend = new Set((liste ?? []).filter(v => v.status === 'offen' || v.status === 'freigabe').map(v => v.match_key));
@@ -79,7 +82,8 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   const meine = (liste ?? []).filter(v => (v.status === 'offen' || v.status === 'freigabe') && v.requested_team === teamId)
     .concat((liste ?? []).filter(v => v.status === 'freigabe' && v.requested_team !== teamId));
   const erledigt = (liste ?? []).filter(v => !['offen', 'freigabe'].includes(v.status)).slice(0, 5);
-  const aussen = !!datum && (datum < SAISON_START || datum > SAISON_ENDE);
+  const gewaehltOffen = !!spiele.find(b => b.key === key)?.terminOffen;
+  const aussen = !(ohneTermin && !gewaehltOffen) && !!datum && (datum < SAISON_START || datum > SAISON_ENDE);
 
   async function sendeTausch() {
     if (!paar) { setMsg({ kind: 'err', text: 'Bitte eine Paarung wählen.' }); return; }
@@ -92,12 +96,15 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
     void laden();
   }
   async function senden() {
-    if (!key || !datum) { setMsg({ kind: 'err', text: 'Bitte Spiel und neues Datum wählen.' }); return; }
+    const offenAnfrage = ohneTermin && !gewaehltOffen;
+    if (!key || (!datum && !offenAnfrage)) { setMsg({ kind: 'err', text: 'Bitte Spiel und neues Datum wählen – oder „Neuer Termin steht noch nicht fest“ ankreuzen.' }); return; }
     setLaeuft(true); setMsg(null);
-    const { error } = await frageVerlegungAn({ key, datum, uhrzeit: uhrzeit || null, grund: grund.trim() || null });
+    const { error } = await frageVerlegungAn(offenAnfrage
+      ? { key, datum: null, uhrzeit: null, grund: grund.trim() || null, offen: true }
+      : { key, datum, uhrzeit: uhrzeit || null, grund: grund.trim() || null });
     setLaeuft(false);
     if (error) { setMsg({ kind: 'err', text: error }); return; }
-    setKey(''); setDatum(''); setUhrzeit(''); setGrund('');
+    setKey(''); setDatum(''); setUhrzeit(''); setGrund(''); setOhneTermin(false);
     setMsg({ kind: 'ok', text: 'Anfrage geschickt – der Teamcaptain des Gegners bekommt sie in die Glocke.' });
     void laden();
   }
@@ -108,7 +115,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
     setAblehnenId(null); setAblehnenGrund('');
     setMsg({ kind: 'ok', text: a === 'bestaetigen'
       ? (data?.status === 'freigabe' ? 'Bestätigt – weil der Termin außerhalb der Saison liegt, gibt jetzt noch die Ligaleitung frei.'
-        : data?.status === 'uebernommen' ? (data.kind === 'heimrecht' ? 'Bestätigt – das Heimrecht ist getauscht, der Spielplan ist in wenigen Minuten angepasst.' : 'Bestätigt – der neue Termin steht in wenigen Minuten überall im Spielplan.')
+        : data?.status === 'uebernommen' ? (data.kind === 'heimrecht' ? 'Bestätigt – das Heimrecht ist getauscht, der Spielplan ist in wenigen Minuten angepasst.' : data.new_date ? 'Bestätigt – der neue Termin steht in wenigen Minuten überall im Spielplan.' : 'Bestätigt – im Spielplan steht gleich „Verlegt – neuer Termin folgt“. Tragt den Nachholtermin ein, sobald er feststeht.')
         : 'Bestätigt – die Ligaleitung übernimmt den Termin in den Spielplan.')
       : a === 'ablehnen' ? 'Abgelehnt – es bleibt, wie es war.' : 'Anfrage zurückgezogen.' });
     void laden();
@@ -134,7 +141,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
               <div style={{ fontWeight: 800, color: 'var(--th-text-strong)' }}>{name(v.home_team_id)} – {name(v.away_team_id)}</div>
               <div style={klein}>{v.kind === 'heimrecht'
                 ? <>{name(v.requested_team)} möchte das <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen</b>: Hin- und Rückspiel wechseln Heim und Gast, Termine bleiben.</>
-                : <>{name(v.requested_team)} möchte verlegen: <s>{alterTermin(v)}</s> → <b style={{ color: 'var(--th-text-strong)' }}>{termin(v.new_date, v.new_time)}</b></>}{v.reason ? ` · „${v.reason}“` : ''}</div>
+                : <>{name(v.requested_team)} möchte verlegen: <s>{alterTermin(v)}</s> → <b style={{ color: 'var(--th-text-strong)' }}>{neuerTermin(v)}</b></>}{v.reason ? ` · „${v.reason}“` : ''}</div>
               {v.needs_admin && <div style={{ ...klein, color: 'var(--th-gold)' }}>Außerhalb der Saison – nach deiner Bestätigung gibt noch die Ligaleitung frei.</div>}
               {ablehnenId === v.id ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
@@ -159,7 +166,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
           {meine.map(v => (
             <div key={v.id} style={zeile}>
               <div style={{ fontWeight: 800, color: 'var(--th-text-strong)' }}>{name(v.home_team_id)} – {name(v.away_team_id)}</div>
-              <div style={klein}>{v.kind === 'heimrecht' ? <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen</b> : <>{alterTermin(v)} → <b style={{ color: 'var(--th-text-strong)' }}>{termin(v.new_date, v.new_time)}</b></>} · {STATUS_TEXT[v.status]}</div>
+              <div style={klein}>{v.kind === 'heimrecht' ? <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen</b> : <>{alterTermin(v)} → <b style={{ color: 'var(--th-text-strong)' }}>{neuerTermin(v)}</b></>} · {STATUS_TEXT[v.status]}</div>
               {v.status === 'offen' && v.requested_team === teamId && <button type="button" onClick={() => void aktion(v, 'zurueckziehen')} style={{ ...knopf(false, 'var(--th-text-muted)'), alignSelf: 'flex-start', marginTop: 6 }}>Zurückziehen</button>}
             </div>
           ))}
@@ -206,17 +213,28 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
             <option value="">— Spiel wählen —</option>
             {spiele.map(b => (
               <option key={b.key} value={b.key} disabled={laufend.has(b.key)}>
-                {b.termin ? terminKurz(b.termin) : `WE ${wochenendeText(b.fri, b.sun, false)}`} · {b.home === teamId ? `gegen ${name(b.away)} (H)` : `bei ${name(b.home)} (A)`}{laufend.has(b.key) ? ' – Anfrage läuft' : ''}
+                {b.termin ? terminKurz(b.termin) : b.terminOffen ? 'Termin offen' : `WE ${wochenendeText(b.fri, b.sun, false)}`} · {b.home === teamId ? `gegen ${name(b.away)} (H)` : `bei ${name(b.home)} (A)`}{laufend.has(b.key) ? ' – Anfrage läuft' : ''}
               </option>
             ))}
           </select>
         </label>
+        <label style={{ ...lab, gridColumn: '1 / -1', flexDirection: 'row', alignItems: 'flex-start', gap: 8, fontWeight: 700, cursor: gewaehltOffen ? 'default' : 'pointer', opacity: gewaehltOffen ? 0.55 : 1 }}>
+          <input type="checkbox" checked={ohneTermin && !gewaehltOffen} disabled={gewaehltOffen} onChange={e => setOhneTermin(e.target.checked)} style={{ marginTop: 2 }} />
+          <span>Neuer Termin steht noch nicht fest
+            <span style={{ display: 'block', fontWeight: 500, fontSize: 12, color: 'var(--th-text-faint)', marginTop: 2 }}>
+              {gewaehltOffen ? 'Dieses Spiel ist schon verlegt – trag jetzt den Nachholtermin ein.'
+                : 'Das Spiel gilt nach der Bestätigung als verlegt („Neuer Termin folgt“). Ihr bekommt eine Erinnerung, bis der Nachholtermin eingetragen ist.'}
+            </span>
+          </span>
+        </label>
+        {!(ohneTermin && !gewaehltOffen) && <>
         <label style={lab}>Neues Datum<input type="date" value={datum} min={heuteIso()} onChange={e => setDatum(e.target.value)} style={feld} /></label>
         <label style={lab}>Uhrzeit<input type="time" value={uhrzeit} onChange={e => setUhrzeit(e.target.value)} style={feld} /></label>
+        </>}
         <label style={{ ...lab, gridColumn: '1 / -1' }}>Grund (freiwillig)<input value={grund} onChange={e => setGrund(e.target.value.slice(0, 200))} placeholder="z. B. Feier im Lokal" style={feld} /></label>
       </div>
       {aussen && <div style={{ ...klein, color: 'var(--th-gold)', marginTop: 8 }}>Dieser Termin liegt außerhalb der Saison – nach der Bestätigung des Gegners muss die Ligaleitung noch freigeben.</div>}
-      <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : 'Verlegung anfragen'}</button>
+      <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : ohneTermin && !gewaehltOffen ? 'Verlegung ohne Termin anfragen' : 'Verlegung anfragen'}</button>
       </>)}
 
       {erledigt.length > 0 && (
@@ -224,7 +242,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
           <div style={ueber}>Zuletzt</div>
           {erledigt.map(v => (
             <div key={v.id} style={{ ...klein, padding: '5px 0', borderTop: '1px solid var(--th-line-4)' }}>
-              {name(v.home_team_id)} – {name(v.away_team_id)}: {v.kind === 'heimrecht' ? 'Heimrecht tauschen' : termin(v.new_date, v.new_time)} · <b style={{ color: v.status === 'uebernommen' ? 'var(--th-win)' : v.status === 'abgelehnt' ? 'var(--th-loss)' : 'var(--th-text-muted)' }}>{STATUS_TEXT[v.status]}</b>{v.note && v.status === 'abgelehnt' ? ` („${v.note}“)` : ''}
+              {name(v.home_team_id)} – {name(v.away_team_id)}: {v.kind === 'heimrecht' ? 'Heimrecht tauschen' : neuerTermin(v)} · <b style={{ color: v.status === 'uebernommen' ? 'var(--th-win)' : v.status === 'abgelehnt' ? 'var(--th-loss)' : 'var(--th-text-muted)' }}>{STATUS_TEXT[v.status]}</b>{v.note && v.status === 'abgelehnt' ? ` („${v.note}“)` : ''}
             </div>
           ))}
         </div>

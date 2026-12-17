@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminGuard } from '@/components/mdu/admin-guard';
-import { team27, alleBegegnungen27, findLiga27, wochenendeText, LIGEN_2027 } from '@/lib/data/saison-2027';
+import { team27, alleBegegnungen27, findLiga27, wochenendeText, LIGEN_2027, TERMIN_OFFEN_2027 } from '@/lib/data/saison-2027';
 import { ladeVerlegungen, verlegungAktion, setzeTerminDirekt, type Verlegung } from '@/lib/supabase/verlegung';
 
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -69,6 +69,7 @@ export default function AdminVerlegungenPage() {
         <p style={txt}>Spielverlegungen sind noch nicht eingerichtet (Migration 0050).</p>
       ) : (
         <>
+          <TerminOffenListe laufend={new Set((rows ?? []).filter(v => ['offen', 'freigabe', 'bestaetigt'].includes(v.status)).map(v => v.match_key))} />
           <TerminDirekt onFertig={(text) => { setMsg({ kind: 'ok', text }); void laden(); }} />
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
             {(['handeln', 'alle'] as const).map(f => (
@@ -83,7 +84,7 @@ export default function AdminVerlegungenPage() {
                   <div style={{ flex: '1 1 280px', minWidth: 0 }}>
                     <div style={{ ...txt, fontWeight: 800, color: 'var(--th-text-strong)' }}>{name(v.home_team_id)} – {name(v.away_team_id)}</div>
                     {planText(v) && <div style={{ ...txt, fontSize: 12, color: 'var(--th-text-faint)' }}>{planText(v)}</div>}
-                    <div style={txt}>{v.kind === 'heimrecht' ? <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen (Hin- und Rückspiel, Termine bleiben)</b> : <><>vorher <s>{alterTermin(v)}</s></> → neu <b style={{ color: 'var(--th-text-strong)' }}>{termin(v.new_date, v.new_time)}</b></>} · angefragt von {name(v.requested_team)}{v.reason ? ` · „${v.reason}“` : ''}</div>
+                    <div style={txt}>{v.kind === 'heimrecht' ? <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen (Hin- und Rückspiel, Termine bleiben)</b> : <><>vorher <s>{alterTermin(v)}</s></> → neu <b style={{ color: 'var(--th-text-strong)' }}>{v.new_date ? termin(v.new_date, v.new_time) : 'Termin offen'}</b></>} · angefragt von {name(v.requested_team)}{v.reason ? ` · „${v.reason}“` : ''}</div>
                     {/* Ein alter Fehlerhinweis („Noch nicht übernommen …“) gilt nicht mehr, sobald übernommen ist. */}
                     {v.note && !(v.status === 'uebernommen' && v.note.startsWith('Noch nicht übernommen')) && <div style={{ ...txt, fontSize: 12, color: v.status === 'bestaetigt' ? 'var(--th-loss)' : 'var(--th-text-faint)' }}>{v.note}</div>}
                   </div>
@@ -116,6 +117,7 @@ function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
   const [datum, setDatum] = useState('');
   const [zeit, setZeit] = useState('20:00');
   const [grund, setGrund] = useState('');
+  const [ohne, setOhne] = useState(false);
   const [busy, setBusy] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const spiele = useMemo(() => alleBegegnungen27().filter(b => b.liga === liga).sort((a, b) => a.spieltag - b.spieltag || a.key.localeCompare(b.key)), [liga]);
@@ -129,6 +131,17 @@ function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
   }
 
   async function speichern() {
+    if (gewaehlt && ohne) {
+      setBusy(true); setFehler(null);
+      const { data, error } = await setzeTerminDirekt({ key: gewaehlt.key, datum: null, uhrzeit: null, grund: grund.trim() || null, offen: true });
+      setBusy(false);
+      if (error) { setFehler(error); return; }
+      onFertig(data?.status === 'uebernommen'
+        ? `${name(gewaehlt.home)} – ${name(gewaehlt.away)} steht nach dem Neubau als „Verlegt – neuer Termin folgt“ im Spielplan. Die Kapitäne haben eine Glocke bekommen und werden erinnert, bis ein Termin eingetragen ist.`
+        : `Gespeichert, aber noch nicht übernommen${data?.note ? ` – ${data.note}` : ''}. Unten mit „Erneut übernehmen“ nachholen.`);
+      setKey(''); setGrund(''); setOhne(false); setOffen(false);
+      return;
+    }
     if (!gewaehlt || !datum) { setFehler('Bitte Spiel und Datum wählen.'); return; }
     if (datum < heute && !window.confirm(`Der ${tag(datum)} liegt in der Vergangenheit. Trotzdem eintragen (z. B. weil das Spiel schon an dem Tag gespielt wurde)?`)) return;
     setBusy(true); setFehler(null);
@@ -154,12 +167,18 @@ function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
       <label style={feld}>Spiel
         <select value={key} onChange={e => waehle(e.target.value)} style={eingabe}>
           <option value="">– bitte wählen –</option>
-          {spiele.map(b => <option key={b.key} value={b.key}>{b.spieltag}. ST · {name(b.home)} – {name(b.away)} · {b.termin ? termin(b.termin.datum, b.termin.uhrzeit ?? null) : wochenendeText(b.fri, b.sun)}</option>)}
+          {spiele.map(b => <option key={b.key} value={b.key}>{b.spieltag}. ST · {name(b.home)} – {name(b.away)} · {b.termin ? termin(b.termin.datum, b.termin.uhrzeit ?? null) : b.terminOffen ? 'Termin offen' : wochenendeText(b.fri, b.sun)}</option>)}
         </select>
       </label>
       {gewaehlt && (
         <>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {!gewaehlt.terminOffen && (
+            <label style={{ ...feld, flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={ohne} onChange={e => setOhne(e.target.checked)} />
+              Verlegt, neuer Termin steht noch nicht fest
+            </label>
+          )}
+          {!ohne && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <label style={{ ...feld, flex: '1 1 160px' }}>Neues Datum
               <input type="date" value={datum} onChange={e => setDatum(e.target.value)} style={eingabe} />
               {datum && datum < heute && <span style={{ ...txt, fontSize: 12, color: 'var(--th-gold)' }}>Liegt in der Vergangenheit – beim Speichern fragt die Seite noch einmal nach.</span>}
@@ -167,7 +186,7 @@ function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
             <label style={{ ...feld, flex: '1 1 120px' }}>Uhrzeit
               <input type="time" value={zeit} onChange={e => setZeit(e.target.value)} style={eingabe} />
             </label>
-          </div>
+          </div>}
           <label style={feld}>Grund (optional, steht in der Glocke)
             <input value={grund} maxLength={200} onChange={e => setGrund(e.target.value)} style={eingabe} placeholder="z. B. offiziell nicht mehr zu verlegen" />
           </label>
@@ -176,8 +195,28 @@ function TerminDirekt({ onFertig }: { onFertig: (text: string) => void }) {
       {fehler && <div role="alert" style={{ ...txt, color: '#E24B4A' }}>{fehler}</div>}
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="button" onClick={() => setOffen(false)} style={knopf(false)}>Abbrechen</button>
-        <button type="button" disabled={busy || !gewaehlt || !datum} onClick={() => void speichern()} style={{ ...knopf(true), opacity: busy || !gewaehlt || !datum ? 0.6 : 1 }}>{busy ? 'Speichern …' : 'Termin speichern'}</button>
+        <button type="button" disabled={busy || !gewaehlt || (!datum && !ohne)} onClick={() => void speichern()} style={{ ...knopf(true), opacity: busy || !gewaehlt || (!datum && !ohne) ? 0.6 : 1 }}>{busy ? 'Speichern …' : ohne ? 'Als verlegt markieren' : 'Termin speichern'}</button>
       </div>
+    </div>
+  );
+}
+
+/** Alle Spiele „verlegt – neuer Termin folgt“ (Betreiber 17.12.2026): damit die Ligaleitung sieht, wo der Nachholtermin noch fehlt. */
+function TerminOffenListe({ laufend }: { laufend: Set<string> }) {
+  const spiele = alleBegegnungen27().filter(b => b.terminOffen);
+  if (!spiele.length) return null;
+  return (
+    <div style={{ padding: '12px 14px', borderRadius: 12, background: 'rgba(232,184,74,0.10)', border: '1px solid var(--th-gold)', marginBottom: 14 }}>
+      <div style={{ ...txt, fontWeight: 800, color: 'var(--th-text-strong)', marginBottom: 6 }}>Verlegt – neuer Termin fehlt ({spiele.length})</div>
+      {spiele.map(b => {
+        const alt = TERMIN_OFFEN_2027.get(b.key);
+        return (
+          <div key={b.key} style={{ ...txt, padding: '4px 0', borderTop: '1px solid var(--th-line-4)' }}>
+            <b style={{ color: 'var(--th-text-strong)' }}>{name(b.home)} – {name(b.away)}</b> · {findLiga27(b.liga)?.name ?? b.liga}, {b.spieltag}. Spieltag
+            {alt ? ` · war ${tag(alt)}` : ''}{laufend.has(b.key) ? ' · Anfrage mit neuem Termin läuft' : ' · Captains werden erinnert'}
+          </div>
+        );
+      })}
     </div>
   );
 }

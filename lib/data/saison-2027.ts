@@ -20,7 +20,10 @@ import HEIMRECHT_JSON from './heimrecht-2027.json';
  *  lib/server/verlegung.ts) — liegen ÜBER den Masterplan-Terminen. Schlüssel
  *  = Begegnung Heim|Gast nach ALLEN Heimrechttauschen (beim Tausch schreibt die
  *  Seite die betroffenen Schlüssel mit um). */
-export const VERLEGUNGEN_2027 = VERLEGUNGEN_JSON as Record<string, Termin27 & { am?: string }>;
+export const VERLEGUNGEN_2027 = VERLEGUNGEN_JSON as Record<string, VerlegungEintrag>;
+/** Eintrag in verlegungen-2027.json: neuer Termin — ODER „verlegt, Termin offen“ (`offen`, Betreiber 17.12.2026, Klick-Umfrage):
+ *  dann gibt es keinen Termin, `alt` ist der Tag, an dem das Spiel ursprünglich stattfinden sollte. */
+export type VerlegungEintrag = { datum?: string; uhrzeit?: string; offen?: boolean; alt?: string; am?: string };
 
 /** Von den TCs getauschtes Heimrecht (Migration 0053, lib/server/verlegung.ts).
  *  a|b = Hinspiel VOR dem Tausch. Jeder Eintrag schaltet die Paarung um (ein
@@ -37,8 +40,14 @@ for (const { a, b } of HEIMRECHT_TCS_2027) {
 }
 const TERMINE_2027: Record<string, Termin27> = {
   ...TERMINE_BASIS,
-  ...Object.fromEntries(Object.entries(VERLEGUNGEN_2027).map(([k, v]) => [k, { datum: v.datum, ...(v.uhrzeit ? { uhrzeit: v.uhrzeit } : {}) }])),
+  ...Object.fromEntries(Object.entries(VERLEGUNGEN_2027).filter(([, v]) => !v.offen && v.datum).map(([k, v]) => [k, { datum: v.datum!, ...(v.uhrzeit ? { uhrzeit: v.uhrzeit } : {}) }])),
 };
+for (const [k, v] of Object.entries(VERLEGUNGEN_2027)) if (v.offen) delete TERMINE_2027[k];
+
+/** Verlegt, aber noch ohne Nachholtermin (Kennung Heim|Gast → ursprünglicher Tag bzw. ''). */
+export const TERMIN_OFFEN_2027: ReadonlyMap<string, string> = new Map(
+  Object.entries(VERLEGUNGEN_2027).filter(([, v]) => v.offen).map(([k, v]) => [k, v.alt ?? '']));
+export const istTerminOffen = (key: string) => TERMIN_OFFEN_2027.has(key);
 import type { Match } from './matches';
 
 export const NEUE_SAISON = { id: 'season-2027', name: 'Saison 2026/2027', kurz: '2026/27' } as const;
@@ -157,6 +166,8 @@ export interface Begegnung27 {
   derby: boolean;
   /** Fester Termin aus dem Masterplan, falls schon eingetragen. */
   termin: Termin27 | null;
+  /** Verlegt, Nachholtermin steht noch nicht fest (`termin` ist dann null). */
+  terminOffen?: boolean;
 }
 
 export function alleBegegnungen27(): Begegnung27[] {
@@ -164,6 +175,7 @@ export function alleBegegnungen27(): Begegnung27[] {
     key: begegnungKey(g.home, g.away), liga: l.code, spieltag: md.nr, half: md.half,
     fri: md.fri, sun: md.sun, home: g.home, away: g.away, derby: g.derby,
     termin: TERMINE_2027[begegnungKey(g.home, g.away)] ?? null,
+    ...(TERMIN_OFFEN_2027.has(begegnungKey(g.home, g.away)) ? { terminOffen: true } : {}),
   }))));
 }
 
@@ -191,10 +203,13 @@ export function spiele27AlsMatch(): Match[] {
 }
 
 /** „Fr 23.10.2026 · 20:00" bzw. das Plan-Wochenende, solange kein Termin feststeht. */
-export function terminText(b: Pick<Begegnung27, 'fri' | 'sun' | 'termin'>): string {
+export function terminText(b: Pick<Begegnung27, 'fri' | 'sun' | 'termin' | 'terminOffen'>): string {
+  if (b.terminOffen) return TERMIN_OFFEN_TEXT;
   if (!b.termin) return `Wochenende ${wochenendeText(b.fri, b.sun)}`;
   return `${datumText(b.termin.datum)}${b.termin.uhrzeit ? ` · ${b.termin.uhrzeit} Uhr` : ''}`;
 }
+
+export const TERMIN_OFFEN_TEXT = 'Verlegt – neuer Termin folgt';
 
 /** Heutiges Datum in München als ISO (YYYY-MM-DD). */
 const heuteMuenchen = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -215,7 +230,7 @@ export const terminVerlegt = (t: Termin27 | null, fri: string, sun: string) => !
  *  Startseite. Maßgeblich ist der feste Termin, sonst das Plan-Wochenende; ein
  *  verlegtes Spiel steht also an seinem echten Wochenende. null nach Saisonende. */
 export function naechstesWochenende27(heute = heuteMuenchen()): { fri: string; sun: string; spiele: { liga: Liga27; spiel: Spiel27; termin: Termin27 | null }[] } | null {
-  const alle = alleBegegnungen27().map(b => ({ b, datum: b.termin?.datum ?? b.fri })).filter(x => x.datum >= heute);
+  const alle = alleBegegnungen27().filter(b => !b.terminOffen).map(b => ({ b, datum: b.termin?.datum ?? b.fri })).filter(x => x.datum >= heute);
   if (!alle.length) return null;
   const erstes = alle.reduce((m, x) => (x.datum < m ? x.datum : m), alle[0].datum);
   // Freitag–Sonntag um das früheste Datum
@@ -347,7 +362,7 @@ const freitagVon = (datum: string) => { const x = d(datum); return isoTag(x.getT
 export function heimspieleImLokal27(venueId: string): VenueWochenende27[] {
   const spiele: (VenueSpiel27 & { fri: string })[] = [];
   for (const b of alleBegegnungen27()) {
-    if (team27(b.home)?.venueId !== venueId) continue;
+    if (team27(b.home)?.venueId !== venueId || b.terminOffen) continue;
     const liga = findLiga27(b.liga);
     if (!liga) continue;
     spiele.push({ fri: b.termin ? freitagVon(b.termin.datum) : b.fri, liga, spieltag: b.spieltag,

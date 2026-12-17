@@ -32,6 +32,7 @@ import { spieltagPfad } from '@/lib/spieltag';
 import type { ServerUser } from './auth';
 import { isAdminUser, hatTcRechtServer } from './auth';
 import { tcEmpfaenger } from './tc-empfaenger';
+import { erinnerungFaellig } from '@/lib/verlegung-erinnerung';
 
 export type VerlegungStatus = 'offen' | 'freigabe' | 'bestaetigt' | 'uebernommen' | 'abgelehnt' | 'zurueckgezogen';
 export type AnfrageArt = 'verlegung' | 'heimrecht';
@@ -53,7 +54,9 @@ const termin = (d: string | null, t: string | null) => (d ? `${tag(d)}${t ? ` ${
 const paarung = (v: Pick<Verlegung, 'home_team_id' | 'away_team_id'>) => `${team27(v.home_team_id)?.name ?? v.home_team_id} – ${team27(v.away_team_id)?.name ?? v.away_team_id}`;
 export const verlegungText = (v: Verlegung) => v.kind === 'heimrecht'
   ? `${paarung(v)} und Rückspiel: Heimrecht tauschen (Termine bleiben)`
-  : `${paarung(v)}: ${termin(v.old_date, v.old_time)} → ${termin(v.new_date, v.new_time)}`;
+  : `${paarung(v)}: ${termin(v.old_date, v.old_time)} → ${v.new_date ? termin(v.new_date, v.new_time) : 'neuer Termin offen'}`;
+/** Verlegt, aber noch ohne Nachholtermin (Betreiber 17.12.2026). */
+export const ohneTermin = (v: Pick<Verlegung, 'kind' | 'new_date'>) => v.kind === 'verlegung' && !v.new_date;
 
 /** Außerhalb der Saison → Ligaleitung muss freigeben. */
 export const brauchtFreigabe = (datum: string) => datum < SAISON_START || datum > SAISON_ENDE;
@@ -101,22 +104,30 @@ export async function offeneVerlegungsKeys(): Promise<string[]> {
   return ((data ?? []) as { match_key: string }[]).map(r => r.match_key);
 }
 
-export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum: string; uhrzeit?: string | null; grund?: string | null }): Promise<Verlegung> {
+/**
+ * `offen`: verlegen OHNE neuen Termin (Betreiber 17.12.2026, Klick-Umfrage) — der Gegner bestätigt wie sonst, danach steht
+ * öffentlich „Verlegt – neuer Termin folgt“, und beide Captains werden erinnert, bis ein Termin eingetragen ist.
+ */
+export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: string | null; uhrzeit?: string | null; grund?: string | null; offen?: boolean }): Promise<Verlegung> {
   const b = alleBegegnungen27().find(x => x.key === e.key);
   if (!b) throw new Error('Unbekannte Begegnung.');
   if (!darfFuerTeam(u, b)) throw new Error('Verlegen dürfen nur die Teamcaptains der beiden Teams.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.datum)) throw new Error('Bitte ein Datum wählen.');
-  if (e.datum < heute()) throw new Error('Der neue Termin liegt in der Vergangenheit.');
-  const zeit = e.uhrzeit && /^[0-2]\d:[0-5]\d$/.test(e.uhrzeit) ? e.uhrzeit : null;
-  if (b.termin && b.termin.datum === e.datum && (b.termin.uhrzeit ?? null) === zeit) throw new Error('Das ist schon der aktuelle Termin.');
+  const offen = !!e.offen;
+  if (offen && b.terminOffen) throw new Error('Das Spiel ist schon verlegt – trag einfach den neuen Termin ein, sobald er feststeht.');
+  if (!offen && !/^\d{4}-\d{2}-\d{2}$/.test(e.datum ?? '')) throw new Error('Bitte ein Datum wählen – oder „Neuer Termin steht noch nicht fest“ ankreuzen.');
+  const datum = offen ? null : e.datum!;
+  if (datum && datum < heute()) throw new Error('Der neue Termin liegt in der Vergangenheit.');
+  const zeit = !offen && e.uhrzeit && /^[0-2]\d:[0-5]\d$/.test(e.uhrzeit) ? e.uhrzeit : null;
+  if (datum && b.termin && b.termin.datum === datum && (b.termin.uhrzeit ?? null) === zeit) throw new Error('Das ist schon der aktuelle Termin.');
   const team = isAdminUser(u) && u.teamId !== b.home && u.teamId !== b.away ? b.home : u.teamId!;
   const { data, error } = await db().from('match_reschedules').insert({
     season_id: NEUE_SAISON.id, match_key: b.key, home_team_id: b.home, away_team_id: b.away,
     old_date: b.termin?.datum ?? null, old_time: b.termin?.uhrzeit ?? null,
-    new_date: e.datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
-    requested_team: team, requested_by: u.id, needs_admin: brauchtFreigabe(e.datum),
+    new_date: datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
+    requested_team: team, requested_by: u.id, needs_admin: datum ? brauchtFreigabe(datum) : false,
   }).select(SPALTEN).single();
-  if (error) throw new Error(/eine_offene/.test(error.message) ? 'Für dieses Spiel läuft schon eine Anfrage.' : error.message);
+  if (error) throw new Error(/eine_offene/.test(error.message) ? 'Für dieses Spiel läuft schon eine Anfrage.'
+    : /new_date/.test(error.message) ? 'Verlegen ohne Termin ist noch nicht freigeschaltet (Migration 0087 fehlt) – bitte der Ligaleitung Bescheid geben.' : error.message);
   const v = data as Verlegung;
   const gegner = team === b.home ? b.away : b.home;
   await melde(await tcsVon(gegner), u.id, {
@@ -228,9 +239,14 @@ async function setze(id: string, werte: Record<string, unknown>, nurWenn: Verleg
 /** Neuen Termin in verlegungen-2027.json schreiben (ein Commit → Neubau). */
 async function uebernehmen(v: Verlegung, wer: string, opt: { zusagen?: boolean } = {}): Promise<Verlegung> {
   try {
-    const sha = await aendereJsonDatei<Record<string, unknown>>(DATEI, alt => ({
-      ...alt, [v.match_key]: { datum: v.new_date, ...(v.new_time ? { uhrzeit: v.new_time } : {}), am: heute() },
-    }), `Spiel verlegt: ${paarung(v)} auf ${termin(v.new_date, v.new_time)}\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`);
+    const b = alleBegegnungen27().find(x => x.key === v.match_key);
+    const eintrag = v.new_date
+      ? { datum: v.new_date, ...(v.new_time ? { uhrzeit: v.new_time } : {}), am: heute() }
+      : { offen: true, alt: v.old_date ?? b?.fri ?? heute(), am: heute() };
+    const sha = await aendereJsonDatei<Record<string, unknown>>(DATEI, alt => ({ ...alt, [v.match_key]: eintrag }),
+      v.new_date
+        ? `Spiel verlegt: ${paarung(v)} auf ${termin(v.new_date, v.new_time)}\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`
+        : `Spiel verlegt, neuer Termin offen: ${paarung(v)} (war ${termin(v.old_date, v.old_time)})\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`);
     const neu = await setze(v.id, { status: 'uebernommen', applied_at: new Date().toISOString(), applied_commit: sha, note: null }, ['bestaetigt']);
     if (opt.zusagen === false) { /* Ligaleitung direkt: Zusagen bleiben, nur die Kapitäne bekommen Bescheid */ }
     else if (nurUhrzeit(v)) await uhrzeitMelden(v).catch(() => {});
@@ -276,10 +292,12 @@ async function zusagenZuruecksetzen(v: Verlegung) {
   if (error || !data?.length) return;
   const zeilen = data as { team_id: string; player_id: string }[];
   const { data: profile } = await db().from('profiles').select('id, player_id, team_id').in('player_id', [...new Set(zeilen.map(z => z.player_id))]);
-  const text = `${paarung(v)} ist verlegt auf ${termin(v.new_date, v.new_time)}. Deine Antwort galt für den alten Termin – bitte neu zu- oder absagen.`;
+  const text = v.new_date
+    ? `${paarung(v)} ist verlegt auf ${termin(v.new_date, v.new_time)}. Deine Antwort galt für den alten Termin – bitte neu zu- oder absagen.`
+    : `${paarung(v)} ist verlegt, der neue Termin steht noch nicht fest. Deine Antwort galt für den alten Termin – sobald der neue feststeht, kannst du neu zu- oder absagen.`;
   const glocken = ((profile ?? []) as { id: string; player_id: string; team_id: string | null }[]).flatMap(p => {
     const z = zeilen.find(x => x.player_id === p.player_id && (!p.team_id || p.team_id === x.team_id));
-    return z ? [{ recipient_user_id: p.id, type: 'match_reschedule', title: 'Spiel verlegt – bitte neu zusagen', message: text, short_text: text,
+    return z ? [{ recipient_user_id: p.id, type: 'match_reschedule', title: v.new_date ? 'Spiel verlegt – bitte neu zusagen' : 'Spiel verlegt – Termin folgt', message: text, short_text: text,
       related_entity_type: 'match_reschedules', action_url: spieltagPfad(z.team_id, v.match_key) }] : [];
   });
   if (glocken.length) await db().from('notifications').insert(glocken);
@@ -322,8 +340,8 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
   }
   let n = await setze(id, { status: 'bestaetigt', decided_at: jetzt, decided_by: u.id }, ['offen']);
   n = await uebernehmen(n, `${team27(gegner)?.name ?? gegner} bestätigt`);
-  await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan#werkzeuge' });
-  await melde(await ligaleitung(), u.id, { titel: 'Spiel verlegt', text: `Zur Info – ${verlegungText(n)} (beide Teams einverstanden)${n.status === 'uebernommen' ? '' : ' · noch nicht übernommen, siehe Admin → Verlegungen'}.`, url: '/admin/verlegungen' });
+  await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. ${ohneTermin(n) ? 'Im Spielplan steht in wenigen Minuten „Verlegt – neuer Termin folgt“. Bitte tragt den Nachholtermin ein, sobald er feststeht.' : 'Der neue Termin steht in wenigen Minuten im Spielplan.'}`, url: '/mein-team/spielplan#werkzeuge' });
+  await melde(await ligaleitung(), u.id, { titel: ohneTermin(n) ? 'Spiel verlegt – Termin offen' : 'Spiel verlegt', text: `Zur Info – ${verlegungText(n)} (beide Teams einverstanden)${n.status === 'uebernommen' ? '' : ' · noch nicht übernommen, siehe Admin → Verlegungen'}.`, url: '/admin/verlegungen' });
   return n;
 }
 
@@ -332,26 +350,29 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
  * zu verlegen“): ohne Anfrage und Gegner-Bestätigung, auch in der Vergangenheit (die Seite fragt vorher nach). Übernommen wie eine
  * Verlegung (Commit in verlegungen-2027.json), Glocke NUR an die Kapitäne beider Teams, Zu-/Absagen bleiben.
  */
-export async function setzeTerminDirekt(u: ServerUser, e: { key: string; datum: string; uhrzeit?: string | null; grund?: string | null }): Promise<Verlegung> {
+export async function setzeTerminDirekt(u: ServerUser, e: { key: string; datum?: string | null; uhrzeit?: string | null; grund?: string | null; offen?: boolean }): Promise<Verlegung> {
   if (!isAdminUser(u)) throw new Error('Nur für die Ligaleitung.');
   const b = alleBegegnungen27().find(x => x.key === e.key);
   if (!b) throw new Error('Unbekannte Begegnung.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.datum)) throw new Error('Bitte ein Datum wählen.');
-  const zeit = e.uhrzeit && /^[0-2]\d:[0-5]\d$/.test(e.uhrzeit) ? e.uhrzeit : null;
-  if (b.termin && b.termin.datum === e.datum && (b.termin.uhrzeit ?? null) === zeit) throw new Error('Das ist schon der aktuelle Termin.');
+  const offen = !!e.offen;
+  if (offen && b.terminOffen) throw new Error('Das Spiel steht schon als „Termin offen“ im Plan.');
+  if (!offen && !/^\d{4}-\d{2}-\d{2}$/.test(e.datum ?? '')) throw new Error('Bitte ein Datum wählen.');
+  const datum = offen ? null : e.datum!;
+  const zeit = !offen && e.uhrzeit && /^[0-2]\d:[0-5]\d$/.test(e.uhrzeit) ? e.uhrzeit : null;
+  if (datum && b.termin && b.termin.datum === datum && (b.termin.uhrzeit ?? null) === zeit) throw new Error('Das ist schon der aktuelle Termin.');
   const jetzt = new Date().toISOString();
   const { data, error } = await db().from('match_reschedules').insert({
     season_id: NEUE_SAISON.id, match_key: b.key, home_team_id: b.home, away_team_id: b.away,
     old_date: b.termin?.datum ?? null, old_time: b.termin?.uhrzeit ?? null,
-    new_date: e.datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
+    new_date: datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
     requested_team: b.home, requested_by: u.id, needs_admin: false,
     status: 'bestaetigt', decided_at: jetzt, decided_by: u.id, admin_at: jetzt, admin_by: u.id,
   }).select(SPALTEN).single();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/new_date/.test(error.message) ? 'Termin offen geht erst nach Migration 0087.' : error.message);
   const n = await uebernehmen(data as Verlegung, 'Ligaleitung direkt', { zusagen: false });
   const kapitaene = [...await tcsVon(b.home), ...await tcsVon(b.away)];
   await melde(kapitaene, u.id, {
-    titel: 'Termin geändert',
+    titel: ohneTermin(n) ? 'Spiel verlegt – Termin offen' : 'Termin geändert',
     text: `Die Ligaleitung hat den Termin geändert – ${verlegungText(n)}${n.reason ? ` („${n.reason}“)` : ''}.${n.status === 'uebernommen' ? ' Der Spielplan ist in wenigen Minuten angepasst.' : ''}`,
     url: '/mein-team/spielplan',
   });
@@ -374,4 +395,37 @@ export async function gibVerlegungFrei(u: ServerUser, id: string, aktion: 'freig
   n = n.kind === 'heimrecht' ? await uebernehmeHeimrecht(n, 'Ligaleitung') : await uebernehmen(n, 'Ligaleitung');
   if (aktion === 'freigeben') await melde(beide, u.id, { titel: 'Verlegung freigegeben', text: `Die Ligaleitung hat freigegeben – ${verlegungText(n)}. Der neue Termin steht in wenigen Minuten im Spielplan.`, url: '/mein-team/spielplan#werkzeuge' });
   return n;
+}
+
+// ── Erinnerung „Nachholtermin fehlt“ (Betreiber 17.12.2026, Klick-Umfrage) ─────────
+// Täglich aus dem Cron zusagen-mails: für jedes Spiel „verlegt – Termin offen“ eine Glocke (+ Push über 0056) an die
+// Captains BEIDER Teams (Recht „verlegung“) — am Tag nach dem alten Termin, dann alle 3 Tage, bis ein Termin eingetragen ist.
+// Läuft gerade eine Anfrage mit neuem Termin, wird nicht erinnert. Je Spiel und Tag höchstens einmal.
+
+export async function nachholterminErinnern(): Promise<{ gesendet: number; spiele: string[] }> {
+  if (!supabaseAdmin) return { gesendet: 0, spiele: [] };
+  const h = heute();
+  const offene = alleBegegnungen27().filter(b => b.terminOffen);
+  const faellig = offene.filter(b => erinnerungFaellig(VERLEGUNGEN_2027[b.key]?.alt || b.fri, h));
+  if (!faellig.length) return { gesendet: 0, spiele: [] };
+  const { data: laufend } = await db().from('match_reschedules').select('match_key').eq('season_id', NEUE_SAISON.id)
+    .in('match_key', faellig.map(b => b.key)).in('status', ['offen', 'freigabe', 'bestaetigt']);
+  const laeuft = new Set(((laufend ?? []) as { match_key: string }[]).map(r => r.match_key));
+  const tagesbeginn = new Date(Date.now() - 20 * 36e5).toISOString(); // „heute schon erinnert“ (Cron läuft einmal am Tag)
+  let gesendet = 0; const spiele: string[] = [];
+  for (const b of faellig) {
+    if (laeuft.has(b.key)) continue;
+    const titel = 'Nachholtermin fehlt';
+    const text = `${paarung({ home_team_id: b.home, away_team_id: b.away })} ist verlegt, aber es steht noch kein neuer Termin fest. Bitte sprecht euch ab und tragt ihn unter „Spiel verlegen“ ein.`;
+    const { data: schon } = await db().from('notifications').select('id').eq('title', titel).eq('message', text).gte('created_at', tagesbeginn).limit(1);
+    if ((schon ?? []).length) continue;
+    const an = [...new Set([...await tcsVon(b.home), ...await tcsVon(b.away)])];
+    if (!an.length) continue;
+    await db().from('notifications').insert(an.map(id => ({
+      recipient_user_id: id, type: 'match_reschedule', title: titel, message: text, short_text: text,
+      related_entity_type: 'match_reschedules', action_url: `/mein-team/spielplan?verlegen=${encodeURIComponent(b.key)}#werkzeuge`,
+    })));
+    gesendet += an.length; spiele.push(b.key);
+  }
+  return { gesendet, spiele };
 }

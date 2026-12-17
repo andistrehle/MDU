@@ -510,7 +510,7 @@ function highlightSpieltage(teamId: string, je: Record<string, HighlightsAbend>)
   return alleBegegnungen27()
     .filter(b => b.home === teamId || b.away === teamId)
     .map(b => ({ b, datum: b.termin?.datum ?? b.fri }))
-    .filter(({ b, datum }) => datum <= heute || je[b.key])
+    .filter(({ b, datum }) => (datum <= heute && !b.terminOffen) || je[b.key])
     .sort((x, y) => x.datum.localeCompare(y.datum))
     .map(({ b, datum }) => {
       const heim = b.home === teamId;

@@ -19,6 +19,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { aktiveTeams, abgleich } from '@/lib/server/premium';
+import { nachholterminErinnern } from '@/lib/server/verlegung';
 import { NEUE_SAISON, team27 } from '@/lib/data/saison-2027';
 import { termineImFenster } from '@/lib/server/zusagen-fenster';
 import { sendTextEmail } from '@/lib/server/email/send-email';
@@ -48,6 +49,9 @@ export async function GET(request: Request) {
   // Öffentliche Seiten nachziehen, falls ein Team Logo/Kürzel/Namen/Lokal geändert hat (lib/server/saison-snapshot.ts).
   const snapshot = await snapshotUebernehmen();
   bericht.push({ snapshot: { geaendert: snapshot.geaendert, anzahl: snapshot.unterschiede.length, fehler: snapshot.error ?? null } });
+  // Verlegt ohne Termin: Captains beider Teams erinnern (Tag nach dem alten Termin, dann alle 3 Tage — lib/server/verlegung.ts).
+  const nachholtermin = await nachholterminErinnern().catch(e => ({ fehler: e instanceof Error ? e.message : String(e) }));
+  bericht.push({ nachholtermin });
   for (const teamId of await aktiveTeams()) {
     const { data: einst, error: einstErr } = await db.from('team_availability_settings')
       .select('reminder_days, email_reminder').eq('team_id', teamId).maybeSingle();

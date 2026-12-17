@@ -66,7 +66,7 @@ export function SpielKopf({ b, teamId, liga, ligaFarbe, gross = false, rechts }:
       background: `radial-gradient(120% 90% at 100% 0%, rgba(${leucht},0.55) 0%, transparent 60%), linear-gradient(160deg, #1B2230 0%, #10141C 100%)`,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: gross ? 14 : 10 }}>
-        <span style={chip(chipGrund, fg)}>{t ? `${wochentag(t.datum)} ${tagMonat(t.datum)}` : `WE ${wochenendeText(b.fri, b.sun, false)}`}</span>
+        <span style={chip(chipGrund, fg)}>{t ? `${wochentag(t.datum)} ${tagMonat(t.datum)}` : b.terminOffen ? 'Verlegt – Termin folgt' : `WE ${wochenendeText(b.fri, b.sun, false)}`}</span>
         <span style={{ ...chip(`rgb(${leucht})`, '#fff'), display: 'inline-flex', alignItems: 'center', gap: 5 }}>
           <Icon name={heim ? 'home' : 'arrow-right'} size={12} stroke={2.4} />{heim ? 'Heimspiel' : 'Auswärts'}
         </span>

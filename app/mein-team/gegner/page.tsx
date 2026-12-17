@@ -48,7 +48,7 @@ export default function GegnerSeite() {
     if (!teamId) return undefined;
     const heute = heuteIso();
     return alleBegegnungen27()
-      .filter(b => (b.home === teamId || b.away === teamId) && (b.termin?.datum ?? b.sun) >= heute)
+      .filter(b => (b.home === teamId || b.away === teamId) && !b.terminOffen && (b.termin?.datum ?? b.sun) >= heute)
       .sort((a, b) => (a.termin?.datum ?? a.fri).localeCompare(b.termin?.datum ?? b.fri))[0];
   }, [teamId]);
   const spiel = useMemo(() => {
