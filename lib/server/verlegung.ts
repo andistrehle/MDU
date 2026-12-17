@@ -33,6 +33,7 @@ import type { ServerUser } from './auth';
 import { isAdminUser, hatTcRechtServer } from './auth';
 import { tcEmpfaenger } from './tc-empfaenger';
 import { erinnerungFaellig } from '@/lib/verlegung-erinnerung';
+import { teamManagerAktiv } from './premium';
 
 export type VerlegungStatus = 'offen' | 'freigabe' | 'bestaetigt' | 'uebernommen' | 'abgelehnt' | 'zurueckgezogen';
 export type AnfrageArt = 'verlegung' | 'heimrecht';
@@ -248,6 +249,8 @@ async function uebernehmen(v: Verlegung, wer: string, opt: { zusagen?: boolean }
         ? `Spiel verlegt: ${paarung(v)} auf ${termin(v.new_date, v.new_time)}\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`
         : `Spiel verlegt, neuer Termin offen: ${paarung(v)} (war ${termin(v.old_date, v.old_time)})\n\nBestätigt über die Seite (${wer}), Anfrage ${v.id}.`);
     const neu = await setze(v.id, { status: 'uebernommen', applied_at: new Date().toISOString(), applied_commit: sha, note: null }, ['bestaetigt']);
+    // Nachholtermin für ein Spiel „Verlegt – neuer Termin folgt“: alle mit Team Manager bekommen Bescheid (Betreiber 17.12.2026).
+    if (v.new_date && b?.terminOffen) await nachholterminMelden(v).catch(() => {});
     if (opt.zusagen === false) { /* Ligaleitung direkt: Zusagen bleiben, nur die Kapitäne bekommen Bescheid */ }
     else if (nurUhrzeit(v)) await uhrzeitMelden(v).catch(() => {});
     else await zusagenZuruecksetzen(v).catch(() => {});
@@ -255,6 +258,28 @@ async function uebernehmen(v: Verlegung, wer: string, opt: { zusagen?: boolean }
   } catch (e) {
     return await setze(v.id, { note: `Noch nicht übernommen: ${(e as Error).message}` }, ['bestaetigt']);
   }
+}
+
+/**
+ * Der Nachholtermin eines Spiels ohne Termin steht (Betreiber 17.12.2026): alle Konten beider Teams, deren Team den
+ * Team Manager hat, bekommen Glocke + Push mit dem neuen Termin und der Bitte zuzusagen. Wer ihn eingetragen hat, nicht.
+ * Zu-/Absagen gibt es keine mehr (beim Verlegen ohne Termin schon gelöscht).
+ */
+async function nachholterminMelden(v: Verlegung) {
+  const teams = [];
+  for (const t of [v.home_team_id, v.away_team_id]) if (await teamManagerAktiv(t)) teams.push(t);
+  if (!teams.length) return;
+  const [{ data: profile }, { data: anfrage }] = await Promise.all([
+    db().from('profiles').select('id, team_id').in('team_id', teams),
+    db().from('match_reschedules').select('requested_by').eq('id', v.id).maybeSingle(),
+  ]);
+  const von = (anfrage as { requested_by: string | null } | null)?.requested_by;
+  const text = `${paarung(v)} findet am ${termin(v.new_date, v.new_time)} statt. Bitte sag zu oder ab.`;
+  const glocken = ((profile ?? []) as { id: string; team_id: string }[]).filter(p => p.id !== von).map(p => ({
+    recipient_user_id: p.id, type: 'match_reschedule', title: 'Nachholtermin steht', message: text, short_text: text,
+    related_entity_type: 'match_reschedules', action_url: spieltagPfad(p.team_id, v.match_key),
+  }));
+  if (glocken.length) await db().from('notifications').insert(glocken);
 }
 
 /** Gleicher Tag, nur andere Uhrzeit? Dann bleiben die Zu-/Absagen (Betreiber, 20.11.2026). */
