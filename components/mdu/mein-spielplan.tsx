@@ -22,7 +22,7 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { canEditTeam, hatTcRecht } from '@/lib/auth/roles';
 import { SpielVerlegen } from '@/components/mdu/spiel-verlegen';
 import { zusagenFreigeschaltet, TC_SITZUNG_DRUCK } from '@/lib/features';
-import { team27, findLiga27, venue27, spielplanDaten27, NEUE_SAISON } from '@/lib/data/saison-2027';
+import { team27, findLiga27, venue27, spielplanDaten27, NEUE_SAISON, istTerminOffen } from '@/lib/data/saison-2027';
 import { printTeam, printMaster } from '@/lib/spielplan/printing';
 import { printTeamAktuell, printLigaAktuell } from '@/lib/spielplan/druck-aktuell';
 
@@ -99,7 +99,7 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
                 aktion={hatTcRecht(user, t.id, 'verlegung') ? k => (
                   <button type="button" onClick={() => { setVorwahl({ key: k, n: Date.now() }); waehle('werkzeuge'); }}
                     style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12.5, color: 'var(--th-accent)' }}>
-                    ✎ Termin bearbeiten <span style={{ fontWeight: 500, fontSize: 11.5, color: 'var(--th-text-muted)' }}>(verlegen/Heimrecht)</span>
+                    {istTerminOffen(k) ? '✎ Nachholtermin eintragen' : <>✎ Termin bearbeiten <span style={{ fontWeight: 500, fontSize: 11.5, color: 'var(--th-text-muted)' }}>(verlegen/Heimrecht)</span></>}
                   </button>
                 ) : undefined} />
 

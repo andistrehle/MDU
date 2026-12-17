@@ -171,7 +171,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   „Verlegt – neuer Termin folgt“; zählt NICHT als fehlender Bericht (Admin → Spielberichte, Spieltagsbericht „verlegt, neuer Termin folgt“), fällt aus
   Kalender-Abo, Zusagen-Fenster, „nächstes Spiel“, Lokal-Belegung; Zu-/Absagen werden zurückgesetzt. Erinnerung „Nachholtermin fehlt“ (Glocke + Push) an
   die Captains BEIDER Teams am Tag nach dem alten Termin, dann alle 3 Tage (`erinnerungFaellig`, lib/verlegung-erinnerung.ts, getestet;
-  `nachholterminErinnern` im Cron zusagen-mails), nicht solange eine Anfrage mit neuem Termin läuft. Den Nachholtermin trägt man als normale Verlegung ein.
+  `nachholterminErinnern` im Cron zusagen-mails), nicht solange eine Anfrage mit neuem Termin läuft. Den Nachholtermin trägt man als normale Verlegung ein (Mein Spielplan „✎ Nachholtermin eintragen“; Admin → Verlegungen: Knopf je Spiel in „Verlegt – neuer Termin fehlt“ öffnet „Termin direkt ändern“ vorgewählt).
   Admin → Verlegungen zeigt oben „Verlegt – neuer Termin fehlt (n)“. NEUE Stellen, die mit `b.termin ?? b.fri` rechnen: `terminOffen` bedenken.
   **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
   so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team

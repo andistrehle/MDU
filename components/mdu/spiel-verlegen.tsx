@@ -234,7 +234,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
         <label style={{ ...lab, gridColumn: '1 / -1' }}>Grund (freiwillig)<input value={grund} onChange={e => setGrund(e.target.value.slice(0, 200))} placeholder="z. B. Feier im Lokal" style={feld} /></label>
       </div>
       {aussen && <div style={{ ...klein, color: 'var(--th-gold)', marginTop: 8 }}>Dieser Termin liegt außerhalb der Saison – nach der Bestätigung des Gegners muss die Ligaleitung noch freigeben.</div>}
-      <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : ohneTermin && !gewaehltOffen ? 'Verlegung ohne Termin anfragen' : 'Verlegung anfragen'}</button>
+      <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : ohneTermin && !gewaehltOffen ? 'Verlegung ohne Termin anfragen' : gewaehltOffen ? 'Nachholtermin anfragen' : 'Verlegung anfragen'}</button>
       </>)}
 
       {erledigt.length > 0 && (
