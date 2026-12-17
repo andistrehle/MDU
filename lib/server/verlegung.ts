@@ -127,7 +127,7 @@ export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: 
     requested_team: team, requested_by: u.id, needs_admin: datum ? brauchtFreigabe(datum) : false,
   }).select(SPALTEN).single();
   if (error) throw new Error(/eine_offene/.test(error.message) ? 'Für dieses Spiel läuft schon eine Anfrage.'
-    : /new_date/.test(error.message) ? 'Verlegen ohne Termin ist noch nicht freigeschaltet (Migration 0087 fehlt) – bitte der Ligaleitung Bescheid geben.' : error.message);
+    : /new_date|datum_check/.test(error.message) ? 'Verlegen ohne Termin ist noch nicht freigeschaltet (Migration 0087 fehlt) – bitte der Ligaleitung Bescheid geben.' : error.message);
   const v = data as Verlegung;
   const gegner = team === b.home ? b.away : b.home;
   await melde(await tcsVon(gegner), u.id, {
@@ -368,7 +368,7 @@ export async function setzeTerminDirekt(u: ServerUser, e: { key: string; datum?:
     requested_team: b.home, requested_by: u.id, needs_admin: false,
     status: 'bestaetigt', decided_at: jetzt, decided_by: u.id, admin_at: jetzt, admin_by: u.id,
   }).select(SPALTEN).single();
-  if (error) throw new Error(/new_date/.test(error.message) ? 'Termin offen geht erst nach Migration 0087.' : error.message);
+  if (error) throw new Error(/new_date|datum_check/.test(error.message) ? 'Termin offen geht erst nach Migration 0087.' : error.message);
   const n = await uebernehmen(data as Verlegung, 'Ligaleitung direkt', { zusagen: false });
   const kapitaene = [...await tcsVon(b.home), ...await tcsVon(b.away)];
   await melde(kapitaene, u.id, {

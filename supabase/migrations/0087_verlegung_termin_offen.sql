@@ -12,3 +12,6 @@
 -- ============================================================
 
 alter table public.match_reschedules alter column new_date drop not null;
+
+-- Nachtrag 17.12.2026: 0053 hatte zusätzlich eine Prüfung „Verlegung braucht ein Datum“ — die muss mit.
+alter table public.match_reschedules drop constraint if exists match_reschedules_datum_check;
