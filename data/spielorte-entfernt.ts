@@ -49,6 +49,12 @@ export interface EntfernterSpielort {
 
 export const ENTFERNTE_SPIELORTE: EntfernterSpielort[] = [
   {
+    "venueId": "ambasador",
+    "name": "Ambasador",
+    "datum": "2026-12-17",
+    "note": null
+  },
+  {
     "venueId": "lustiger-bauer",
     "name": "Lustiger Bauer",
     "datum": "2026-11-28",
