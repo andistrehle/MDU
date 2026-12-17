@@ -47,10 +47,17 @@ function entschluesseln(roh) {
 
 const cli = (args, opts = {}) => spawnSync(CLI, ['--config', DATEN, ...args], { encoding: 'utf8', timeout: 120_000, ...opts });
 
+// Bis zu drei Versuche (17.12.2026: einmal meldete listAccounts mitten in einer Reihe guter Läufe kein Konto,
+// 15 Min. später ging dieselbe Anmeldung wieder — ein Aussetzer, kein Abmelden). Protokoll nennt nur den Code.
 function kontoLesen() {
-  const r = cli(['listAccounts']);
-  const nr = (r.stdout || '').match(/\+\d{6,}/);
-  return nr ? nr[0] : null;
+  for (let i = 1; i <= 3; i++) {
+    const r = cli(['listAccounts']);
+    const nr = (r.stdout || '').match(/\+\d{6,}/);
+    if (nr) return nr[0];
+    sag(`kein Konto gelesen (Versuch ${i}, Code ${r.status ?? r.signal ?? '?'}).`);
+    if (i < 3) spawnSync('sleep', ['5']);
+  }
+  return null;
 }
 
 /** Entschlüsselt die Anmeldung. true = Signal ist bereit (Empfänger gesetzt, angemeldet, signal-cli da). Mehrfach aufrufbar. */
