@@ -48,5 +48,10 @@
     "datum": "2027-02-05",
     "uhrzeit": "20:00",
     "am": "2026-12-08"
+  },
+  "freibad-bazis|treff-nix-freimann": {
+    "offen": true,
+    "alt": "2026-12-18",
+    "am": "2026-12-17"
   }
 }
