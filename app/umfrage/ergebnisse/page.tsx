@@ -63,6 +63,19 @@ const TM_LOB = [
   'Wenn alle ein Konto haben, macht es richtig viel Sinn.',
 ];
 
+// Die Umfrage ist vom November — was sich seither messbar getan hat, steht als „Stand …“ daneben (Betreiber 18.12.2026).
+// Quellen: Spieltagsbericht 11.–13.12. (Live-Quote), app_installationen, push_subscriptions. Die Umfragezahlen selbst bleiben.
+const STAND = '18.12.2026';
+const SEITHER = { liveVon: '13 von 15', liveWann: '11.–13.12.', appGeraete: 130, pushGeraete: 96 };
+
+// Seit dem Ende der Umfrage (28.11.) dazugekommen — ohne Zitat, deshalb nicht unter „Ihr habt gesagt“.
+const NEU_SEITHER: React.ReactNode[] = [
+  <><b>Tablet im Lokal</b> für alle Teams – einmal koppeln, am Spieltag trägt jeder am Tisch ein. <Link href="/faq#tablet-im-lokal">So geht&apos;s</Link></>,
+  <><b>Heim und Gast</b> können den Spielbericht eintragen – wer gerade Zeit hat.</>,
+  <><b>Highlights aller Ligen</b> und ein Ligavergleich auf einer Seite. <Link href="/ligen/uebergreifend">Ansehen</Link></>,
+  <><b>Spiel verlegen</b>, auch wenn der neue Termin noch nicht feststeht.</>,
+];
+
 const NAECHSTES = [
   { titel: 'Turnier- und Eventkalender', text: 'Platz 1 eurer Wünsche – Turniere und Events in und um München an einem Ort.', stimmen: F.wunsch.werte.kalender },
   { titel: 'Live-Ergebnisse per WhatsApp', text: 'Läuft schon als Test in einer Team-Gruppe: jedes Spiel landet sofort im Chat.', stimmen: F.wunsch.werte.whatsapp },
@@ -103,6 +116,11 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
           ))}
         </div>
 
+        <p className="ue-klein" style={{ marginTop: 14 }}>Und seit der Umfrage ist noch dazugekommen:</p>
+        <ul className="ue-lob">
+          {NEU_SEITHER.map((n, i) => <li key={i}>{n}</li>)}
+        </ul>
+
         <h2 className="ue-h2">Eure Stimmen</h2>
         <div className="ue-stimmen">
           {STIMMEN.map(s => <figure key={s.text} className="ue-stimme"><blockquote>„{s.text}“</blockquote><figcaption>– {s.wer}</figcaption></figure>)}
@@ -141,13 +159,17 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
           ))}
         </div>
 
+        <p className="ue-klein" style={{ marginTop: 10 }}>
+          Schon erledigt: „Mehr Statistiken“ ({F.wunsch.werte.statistik} Stimmen) – die <Link href="/ligen/uebergreifend">Highlights aller Ligen mit Ligavergleich</Link> gibt es seit Dezember.
+        </p>
+
         <h2 className="ue-h2">Alle Fragen im Detail</h2>
-        <p className="ue-klein">Prozent beziehen sich auf alle, die die jeweilige Frage beantwortet haben (n). Bei „mehrere möglich“ ergeben die Balken zusammen mehr als 100 %.</p>
+        <p className="ue-klein">Prozent beziehen sich auf alle, die die jeweilige Frage beantwortet haben (n). Bei „mehrere möglich“ ergeben die Balken zusammen mehr als 100 %. Die Zahlen sind der Stand der Umfrage im November – wo sich seither viel getan hat, steht es dabei.</p>
 
         <Gruppe titel="Wer hat mitgemacht?">
           <Fragebalken id="rolle" />
           <Fragebalken id="haeufigkeit" />
-          <Fragebalken id="geraet" hinweis={`Schon ${F.geraet.werte.app} von euch haben die MDU als App auf dem Startbildschirm.`} />
+          <Fragebalken id="geraet" hinweis={`In der Umfrage hatten ${F.geraet.werte.app} von euch die MDU als App auf dem Startbildschirm. Stand ${STAND}: auf rund ${SEITHER.appGeraete} Geräten.`} />
         </Gruppe>
 
         <Gruppe titel="Aussehen und Bedienung">
@@ -159,9 +181,9 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
         <Gruppe titel="Funktionen">
           <Fragebalken id="bereiche" sortiert mehrere />
           <Fragebalken id="spielbericht" />
-          <Fragebalken id="push" hinweis={<>Wie man sie einschaltet, steht in den <Link href="/faq#push">FAQ</Link>.</>} />
+          <Fragebalken id="push" hinweis={<>Stand {STAND}: auf {SEITHER.pushGeraete} Geräten eingeschaltet. Wie das geht, steht in den <Link href="/faq#push">FAQ</Link>.</>} />
           <Fragebalken id="bericht" />
-          <Fragebalken id="ticker" hinweis={<>Der Live-Ticker läuft an jedem Spielabend unter <Link href="/live">mdudarts.de/live</Link>.</>} />
+          <Fragebalken id="ticker" hinweis={<>Das war im November, kurz nach dem Start. Inzwischen ist er angekommen: Am Wochenende {SEITHER.liveWann} wurden <b>{SEITHER.liveVon} Begegnungen</b> live eingetragen. Er läuft an jedem Spielabend unter <Link href="/live">mdudarts.de/live</Link>.</>} />
           <Fragebalken id="wunsch" sortiert mehrere />
         </Gruppe>
 
@@ -258,7 +280,7 @@ const CSS = `
 .ue-gemacht{background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:12px;padding:12px 14px}
 .ue-ihr{font-style:italic;color:var(--th-text-muted);font-size:13.5px}
 .ue-wir{font-size:14.5px;line-height:1.55;margin-top:6px}
-.ue-wir a,.ue-hinweis a,.ue-klein a{color:var(--th-accent);font-weight:700;text-decoration:none}
+.ue-wir a,.ue-hinweis a,.ue-klein a,.ue-lob a{color:var(--th-accent);font-weight:700;text-decoration:none}
 .ue-next{display:flex;gap:12px;align-items:flex-start;background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:12px;padding:12px 14px;font-size:14.5px}
 .ue-platz{flex-shrink:0;width:28px;height:28px;border-radius:50%;background:var(--th-accent);color:#fff;font-weight:900;display:flex;align-items:center;justify-content:center;font-family:var(--font-saira-condensed);font-size:17px}
 .ue-stimmen{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-bottom:12px}
