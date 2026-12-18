@@ -7,6 +7,7 @@ import { PageBanner } from '@/components/mdu/page-banner';
 import { BASIS_FRAGEN, type Frage } from '@/lib/umfrage';
 import { UMFRAGE_ERGEBNIS as E } from '@/lib/data/umfrage-website-2026';
 import { anteil, balken, mittel, stufen, type Zaehlung } from '@/lib/umfrage-auswertung';
+import { ANGEBOT, PREISE, SAISON_NORMAL_CENTS, angebotAktiv, euroText } from '@/lib/premium';
 
 // ============================================================
 // Ergebnisse der Website-Umfrage November 2026 (Betreiber, 01.12.2026, per Klick-Umfrage)
@@ -50,8 +51,8 @@ const GEMACHT: { ihr: string; wir: React.ReactNode }[] = [
     wir: <>Jetzt mit <b>Live-Tabelle</b> („als wäre jetzt Schluss“), Auswechslungen und dem roten Live-Band auf jeder Seite. Und zu jedem Spiel gibt es einen eigenen <b>Spielbericht zum Lesen</b>.</> },
 ];
 
-// Lob für den Team Manager (Betreiber 18.12.2026): NICHT aus der Umfrage, sondern aus Nachrichten an den
-// Betreiber — steht deshalb als eigener Abschnitt da und sagt das auch.
+// Lob für den Team Manager (Betreiber 18.12.2026): Rückmeldungen von Teams an den Betreiber, NICHT aus der Umfrage —
+// deshalb ein eigener Abschnitt und nicht unter „Eure Stimmen“. Das Angebot blendet sich nach dem 06.01. beim nächsten Neubau aus.
 const TM_LOB = [
   'Super für die Team-Organisation.',
   'Klasse Tool, um sein Team zu managen.',
@@ -121,8 +122,7 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
 
         <h2 className="ue-h2">Und der Team Manager?</h2>
         <p className="ue-klein">
-          {F.team_manager.werte.ja} von {F.team_manager.n} sagen in der Umfrage: Unser Team nutzt ihn schon. Dazu kamen neben der Umfrage viele
-          Nachrichten direkt bei uns an – das stand drin:
+          {F.team_manager.werte.ja} von {F.team_manager.n} sagen in der Umfrage: Unser Team nutzt ihn schon. Und das hören wir von den Teams, die ihn haben:
         </p>
         <ul className="ue-lob">
           {TM_LOB.map(t => <li key={t}>{t}</li>)}
@@ -132,6 +132,12 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
           <div className="ue-wir">
             Dann teste ihn einfach 14 Tage kostenlos und unverbindlich. Gefällt er dir nicht, endet der Test von selbst – du musst nichts kündigen.
           </div>
+          {angebotAktiv() && (
+            <div className="ue-angebot">
+              🎄 <b>{ANGEBOT.name}:</b> Der Saisonpass für die restliche Saison kostet bis {ANGEBOT.bisText} nur{' '}
+              <b>{euroText(ANGEBOT.cents)}</b> statt <s>{euroText(SAISON_NORMAL_CENTS)}</s> – oder wie gehabt {euroText(PREISE.monat.cents)} im Monatsabo.
+            </div>
+          )}
           <Link href="/mein-team/premium" className="ue-knopf">14 Tage kostenlos testen</Link>
         </div>
 
@@ -263,6 +269,7 @@ const CSS = `
 .ue-lob li{background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:10px;padding:10px 12px 10px 34px;font-size:14.5px;line-height:1.45;position:relative}
 .ue-lob li::before{content:'✓';position:absolute;left:12px;top:10px;color:var(--th-accent);font-weight:900}
 .ue-tm{background:var(--th-bg-card);border:1px solid var(--th-accent);border-radius:12px;padding:14px;font-size:15.5px}
+.ue-angebot{margin-top:10px;font-size:14.5px;line-height:1.55}
 .ue-knopf{display:inline-block;margin-top:12px;background:var(--th-accent);color:#fff;font-weight:800;font-size:14.5px;border-radius:10px;padding:10px 16px;text-decoration:none}
 .ue-gruppe{margin-top:24px}
 .ue-frage{background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:12px;padding:14px;margin-bottom:12px}

@@ -12,7 +12,7 @@
 import { NextResponse } from 'next/server';
 import { authenticateRequest } from '@/lib/server/auth';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { PREISE } from '@/lib/premium';
+import { PREISE, saisonCents } from '@/lib/premium';
 import { freischalten, sperren, ladePremium, PREMIUM_SPALTEN, type Art, type Zahlweg } from '@/lib/server/premium';
 import { aboKuendigen } from '@/lib/server/paypal';
 import { team27 } from '@/lib/data/saison-2027';
@@ -52,8 +52,10 @@ export async function POST(request: Request) {
       if (!art) return fehler('Bitte die Art wählen.');
       const weg: Zahlweg = art === 'test' || art === 'dauerhaft' ? 'kostenlos' : WEGE.includes(b.weg as Zahlweg) && b.weg !== 'kostenlos' ? b.weg as Zahlweg : 'ueberweisung';
       const bis = art === 'dauerhaft' ? null : b.bis && /^\d{4}-\d{2}-\d{2}$/.test(b.bis) ? b.bis : undefined;
+      // Gemeldete Überweisung: es zählt der Saisonpass-Preis vom Tag der Meldung (Weihnachtsangebot läuft am 06.01.2027 aus).
+      const gemeldet = art === 'saison' ? (await ladePremium(team))?.requested_at : null;
       const r = await freischalten(team, { art, weg, durch: u.id, bis, notiz: (b.notiz ?? '').trim().slice(0, 300) || null,
-        cents: art === 'saison' || art === 'monat' ? PREISE[art].cents : undefined });
+        cents: art === 'saison' ? saisonCents(gemeldet ? new Date(gemeldet) : new Date()) : art === 'monat' ? PREISE.monat.cents : undefined });
       return NextResponse.json({ ok: true, bis: r.bis });
     }
     if (b.aktion === 'ablehnen') {

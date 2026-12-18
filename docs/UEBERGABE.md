@@ -66,4 +66,6 @@ und wie man in der Cloud-Session praktisch arbeitet. Die Datei ersetzt die alte 
 - **Vercel-Kosten prüfen am 30.12.** — geplante Aufgabe existiert schon (feuert in die alte Session).
 - **Auswertung der Website-Umfrage:** Seite `/umfrage/ergebnisse` ist seit 18.12. öffentlich; der
   News-Beitrag dazu ist dem Betreiber als Text vorgelegt (Freigabe + Anlegen in der DB stehen aus).
+- **Weihnachtsangebot Saisonpass 39,99 €** läuft bis einschließlich 06.01.2027 und endet von selbst. Danach
+  aufräumen: Angebotszeile auf `/umfrage/ergebnisse` verschwindet erst beim nächsten Neubau.
 - Demo-Daten fürs Einführungsvideo: `node scripts/cleanup-demo-video.mjs` (siehe CLAUDE.md).

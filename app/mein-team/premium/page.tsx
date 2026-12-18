@@ -19,7 +19,7 @@ import Link from 'next/link';
 import { MemberShell, Notice, Muted, LoginLink } from '@/components/mdu/member-area';
 import { useAuth } from '@/lib/auth/auth-context';
 import { team27, NEUE_SAISON, LIGEN_2027 } from '@/lib/data/saison-2027';
-import { PREISE, ZAHLUNG, LEISTUNGEN, TESTTAGE, PREMIUM_OEFFENTLICH, SAISONPASS_BIS, ANBIETER, STEUER_HINWEIS, TM_VIDEO, premiumVorschau, verwendungszweck, euroText, type PremiumModell } from '@/lib/premium';
+import { PREISE, ANGEBOT, SAISON_NORMAL_CENTS, angebotAktiv, ZAHLUNG, LEISTUNGEN, TESTTAGE, PREMIUM_OEFFENTLICH, SAISONPASS_BIS, ANBIETER, STEUER_HINWEIS, TM_VIDEO, premiumVorschau, verwendungszweck, euroText, type PremiumModell } from '@/lib/premium';
 import { Icon } from '@/components/mdu/icon';
 
 const GRUEN = '#1FA34A', ROT = '#D2352B', GOLD = '#E8B84A';
@@ -66,6 +66,7 @@ export default function PremiumSeite() {
   // Bezahlt bis Saisonende, dauerhaft oder laufendes Abo → nichts mehr zu kaufen (Server prüft dasselbe).
   const voll = !!lage?.aktiv && !!p && (p.modell === 'dauerhaft' || (p.modell === 'saison' && (p.valid_until ?? '') >= SAISONPASS_BIS) || (p.modell === 'monat' && p.abo_status === 'ACTIVE'));
   const preis = PREISE[modell];
+  const angebot = angebotAktiv();
   const zweck = verwendungszweck(teamName, modell, NEUE_SAISON.name);
 
   return (
@@ -162,8 +163,9 @@ export default function PremiumSeite() {
                     }}>
                       {m === 'saison' && <span style={{ position: 'absolute', top: -10, right: 10, padding: '2px 8px', borderRadius: 999, background: ROT, color: '#fff', fontFamily: 'var(--font-manrope)', fontSize: 10.5, fontWeight: 900, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Spart am meisten</span>}
                       <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--th-text-muted)' }}>{p.name}</div>
-                      <div style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 900, fontSize: 30, lineHeight: 1.05, color: 'var(--th-text-strong)', marginTop: 4 }}>{euroText(p.cents)}</div>
+                      <div style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 900, fontSize: 30, lineHeight: 1.05, color: 'var(--th-text-strong)', marginTop: 4 }}>{euroText(p.cents)}{m === 'saison' && angebot && <s style={{ marginLeft: 8, fontSize: 17, fontWeight: 700, color: 'var(--th-text-faint)' }}>{euroText(SAISON_NORMAL_CENTS)}</s>}</div>
                       <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 12.5, color: 'var(--th-text-muted)' }}>{p.zeile} · {p.hinweis}</div>
+                      {m === 'saison' && angebot && <div style={{ marginTop: 4, fontFamily: 'var(--font-manrope)', fontSize: 12, fontWeight: 800, color: ROT }}>🎄 {ANGEBOT.name} bis {ANGEBOT.bisText}</div>}
                     </button>
                   );
                 })}

@@ -8,6 +8,7 @@
 //     (Rechtstexte nur auf Anweisung, anwaltlich prüfen).
 //   • Preis je Team: Saisonpass 49 € ODER 8,99 € im Monat (monatlich einzeln;
 //     bis 27.10.2026 waren es 7,99 €).
+//     Weihnachtsangebot 18.12.2026–06.01.2027: Saisonpass 39,99 € (ANGEBOT).
 //   • 14 Tage gratis testen, je Team einmal, startet beim ersten Klick.
 //   • Bezahlen (Betreiber, 29.10.2026, OHNE Stripe): PayPal / Kreditkarte über
 //     den PayPal-Knopf → sofort frei (lib/server/paypal.ts, Webhook);
@@ -37,8 +38,30 @@ export const TM_START = { datum: '2026-11-06', tage: 7, newsId: 'team-manager-is
 /** Saisonpass gilt bis (Betreiber, 29.10.2026: bis Ende Mai, nicht bis zum letzten Spielwochenende). */
 export const SAISONPASS_BIS = '2027-05-31';
 
+/** Weihnachtsangebot (Betreiber 18.12.2026, Klick-Umfrage): Saisonpass 39,99 € statt 49 € bis EINSCHLIESSLICH
+ *  06.01.2027 (Berliner Datum), danach von selbst wieder der Normalpreis. Monatspreis unverändert. */
+export const SAISON_NORMAL_CENTS = 4900;
+export const ANGEBOT = { cents: 3999, bis: '2027-01-06', bisText: '06.01.2027', name: 'Weihnachtsangebot' };
+
+const berlinTag = (d: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(d);
+/** Läuft das Angebot an diesem Zeitpunkt noch? */
+export const angebotAktiv = (jetzt: Date = new Date()) => berlinTag(jetzt) <= ANGEBOT.bis;
+/** Was der Saisonpass an diesem Zeitpunkt kostet. */
+export const saisonCents = (jetzt: Date = new Date()) => (angebotAktiv(jetzt) ? ANGEBOT.cents : SAISON_NORMAL_CENTS);
+/** Darf eine PayPal-Zahlung über diesen Betrag den Saisonpass freischalten? Der Angebotspreis gilt noch einen Tag
+ *  nach dem Ende — die Bestellung wird VOR dem Bezahlen angelegt, und wer um Mitternacht zahlt, soll nicht scheitern. */
+export const saisonBetragOk = (cents: number, jetzt: Date = new Date()) =>
+  cents === saisonCents(jetzt) || (cents === ANGEBOT.cents && angebotAktiv(new Date(jetzt.getTime() - 24 * 3600 * 1000)));
+/** Preisangabe für STATISCHE Texte (FAQ, Bedingungen, Umfrage-Auswertung): stimmt auch dann noch, wenn die Seite
+ *  nach dem Ende des Angebots nicht neu gebaut wurde. */
+export const saisonPreisText = (jetzt: Date = new Date()) =>
+  angebotAktiv(jetzt)
+    ? `${euroText(ANGEBOT.cents)} (${ANGEBOT.name} bis ${ANGEBOT.bisText}, danach ${euroText(SAISON_NORMAL_CENTS)})`
+    : euroText(SAISON_NORMAL_CENTS);
+
 export const PREISE = {
-  saison: { cents: 4900, name: 'Saisonpass', zeile: 'einmal pro Saison', hinweis: 'gilt bis 31.05.2027' },
+  // cents rechnet bei JEDEM Zugriff (Angebot läuft von selbst aus) — nicht in eine Konstante auf Modulebene kopieren.
+  saison: { get cents(): number { return saisonCents(); }, name: 'Saisonpass', zeile: 'einmal pro Saison', hinweis: 'gilt bis 31.05.2027' },
   monat: { cents: 899, name: 'Monatlich', zeile: 'pro Monat', hinweis: 'jeden Monat neu, jederzeit beendbar' },
 } as const;
 export type PremiumModell = keyof typeof PREISE;

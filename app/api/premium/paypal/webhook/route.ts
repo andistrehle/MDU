@@ -12,7 +12,7 @@
 
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
-import { PREISE } from '@/lib/premium';
+import { PREISE, saisonBetragOk } from '@/lib/premium';
 import { freischalten, ladePremium, plusMonat } from '@/lib/server/premium';
 import { webhookEcht, aboLesen, zuCent } from '@/lib/server/paypal';
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     if (typ === 'PAYMENT.CAPTURE.COMPLETED') {
       const team = String(r.custom_id ?? '');
       const amount = r.amount as { value?: string; currency_code?: string } | undefined;
-      if (team && zuCent(amount?.value) === PREISE.saison.cents && amount?.currency_code === 'EUR') {
+      if (team && saisonBetragOk(zuCent(amount?.value)) && amount?.currency_code === 'EUR') {
         const test = (await ladePremium(team))?.note?.startsWith('Testkauf') ?? false;
         await freischalten(team, { art: 'saison', weg: 'paypal', durch: null, cents: zuCent(amount?.value), externalId: String(r.id), ohneGlocke: test });
       }

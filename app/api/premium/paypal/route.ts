@@ -13,7 +13,7 @@
 
 import { NextResponse } from 'next/server';
 import { authenticateRequest, hatTcRechtServer } from '@/lib/server/auth';
-import { PREMIUM_OEFFENTLICH, PREISE, SAISONPASS_BIS, verwendungszweck } from '@/lib/premium';
+import { PREMIUM_OEFFENTLICH, PREISE, SAISONPASS_BIS, saisonBetragOk, verwendungszweck } from '@/lib/premium';
 import { freischalten, ladePremium } from '@/lib/server/premium';
 import { bestellungAnlegen, bestellungAbschliessen, aboLesen, paypalEingerichtet, planMonat, zuCent } from '@/lib/server/paypal';
 import { team27, NEUE_SAISON } from '@/lib/data/saison-2027';
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       const cap = pu?.payments?.captures?.[0];
       if (o.status !== 'COMPLETED' || !cap || cap.status !== 'COMPLETED') return fehler('PayPal hat die Zahlung nicht abgeschlossen.');
       if ((cap.custom_id ?? pu?.custom_id) !== team) return fehler('Die Zahlung gehört zu einem anderen Team.');
-      if (zuCent(cap.amount.value) !== PREISE.saison.cents || cap.amount.currency_code !== 'EUR') return fehler('Der bezahlte Betrag passt nicht – bitte melde dich bei uns.');
+      if (!saisonBetragOk(zuCent(cap.amount.value)) || cap.amount.currency_code !== 'EUR') return fehler('Der bezahlte Betrag passt nicht – bitte melde dich bei uns.');
       const r = await freischalten(team, { art: 'saison', weg: 'paypal', durch: u.id, cents: zuCent(cap.amount.value), externalId: cap.id, ohneGlocke: testkauf });
       return NextResponse.json({ ok: true, bis: r.bis });
     }
