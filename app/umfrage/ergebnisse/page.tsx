@@ -50,6 +50,18 @@ const GEMACHT: { ihr: string; wir: React.ReactNode }[] = [
     wir: <>Jetzt mit <b>Live-Tabelle</b> („als wäre jetzt Schluss“), Auswechslungen und dem roten Live-Band auf jeder Seite. Und zu jedem Spiel gibt es einen eigenen <b>Spielbericht zum Lesen</b>.</> },
 ];
 
+// Lob für den Team Manager (Betreiber 18.12.2026): NICHT aus der Umfrage, sondern aus Nachrichten an den
+// Betreiber — steht deshalb als eigener Abschnitt da und sagt das auch.
+const TM_LOB = [
+  'Super für die Team-Organisation.',
+  'Klasse Tool, um sein Team zu managen.',
+  'Der Captain weiß jederzeit, ob genug Leute zusammen sind.',
+  'Die digitale Mannschaftskasse ist klasse.',
+  'Die Gegneranalyse ist super, um sich vorzubereiten.',
+  'Die nächsten Spiele immer im Blick.',
+  'Wenn alle ein Konto haben, macht es richtig viel Sinn.',
+];
+
 const NAECHSTES = [
   { titel: 'Turnier- und Eventkalender', text: 'Platz 1 eurer Wünsche – Turniere und Events in und um München an einem Ort.', stimmen: F.wunsch.werte.kalender },
   { titel: 'Live-Ergebnisse per WhatsApp', text: 'Läuft schon als Test in einer Team-Gruppe: jedes Spiel landet sofort im Chat.', stimmen: F.wunsch.werte.whatsapp },
@@ -106,6 +118,22 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
           Bei „Was nervt dich?“ schrieben 15 von 18 sinngemäß „nichts“ oder „passt alles“. Kritik gab es vor allem an der Übersicht (siehe oben – erledigt).
           Einzelne wünschen sich die Pokalspiele zurück und die Doppel wieder in der Mitte des Spielabends.
         </p>
+
+        <h2 className="ue-h2">Und der Team Manager?</h2>
+        <p className="ue-klein">
+          {F.team_manager.werte.ja} von {F.team_manager.n} sagen in der Umfrage: Unser Team nutzt ihn schon. Dazu kamen neben der Umfrage viele
+          Nachrichten direkt bei uns an – das stand drin:
+        </p>
+        <ul className="ue-lob">
+          {TM_LOB.map(t => <li key={t}>{t}</li>)}
+        </ul>
+        <div className="ue-tm">
+          <b>Wie, du hast den Team Manager noch nicht?</b>
+          <div className="ue-wir">
+            Dann teste ihn einfach 14 Tage kostenlos und unverbindlich. Gefällt er dir nicht, endet der Test von selbst – du musst nichts kündigen.
+          </div>
+          <Link href="/mein-team/premium" className="ue-knopf">14 Tage kostenlos testen</Link>
+        </div>
 
         <h2 className="ue-h2">Alle Fragen im Detail</h2>
         <p className="ue-klein">Prozent beziehen sich auf alle, die die jeweilige Frage beantwortet haben (n). Bei „mehrere möglich“ ergeben die Balken zusammen mehr als 100 %.</p>
@@ -231,6 +259,11 @@ const CSS = `
 .ue-stimme{margin:0;background:var(--th-bg-card);border-left:3px solid var(--th-accent);border-radius:8px;padding:12px 14px}
 .ue-stimme blockquote{margin:0;font-size:14.5px;line-height:1.5}
 .ue-stimme figcaption{font-size:12px;color:var(--th-text-muted);margin-top:6px}
+.ue-lob{list-style:none;margin:0 0 12px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px}
+.ue-lob li{background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:10px;padding:10px 12px 10px 34px;font-size:14.5px;line-height:1.45;position:relative}
+.ue-lob li::before{content:'✓';position:absolute;left:12px;top:10px;color:var(--th-accent);font-weight:900}
+.ue-tm{background:var(--th-bg-card);border:1px solid var(--th-accent);border-radius:12px;padding:14px;font-size:15.5px}
+.ue-knopf{display:inline-block;margin-top:12px;background:var(--th-accent);color:#fff;font-weight:800;font-size:14.5px;border-radius:10px;padding:10px 16px;text-decoration:none}
 .ue-gruppe{margin-top:24px}
 .ue-frage{background:var(--th-bg-card);border:1px solid var(--th-line-6);border-radius:12px;padding:14px;margin-bottom:12px}
 .ue-ftitel{font-weight:800;font-size:14.5px;margin-bottom:10px;line-height:1.35}
