@@ -65,7 +65,7 @@ export default function AdminVerlegungenPage() {
   }
 
   return (
-    <AdminGuard title="Spielverlegungen" subtitle="Von den Teamcaptains angefragte Verlegungen – oder einen Termin direkt ändern. Freigeben musst du nur Termine außerhalb der Saison.">
+    <AdminGuard title="Spielverlegungen" subtitle="Von den Teamcaptains angefragte Verlegungen – oder einen Termin direkt ändern. Freigeben musst du Termine außerhalb der Saison und Hinrundenspiele, die nach dem Ende der Hinrunde nachgeholt werden sollen.">
       {!bereit && rows !== null ? (
         <p style={txt}>Spielverlegungen sind noch nicht eingerichtet (Migration 0050).</p>
       ) : (

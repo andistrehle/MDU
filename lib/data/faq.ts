@@ -349,7 +349,7 @@ Spiele, deren Bericht am Sonntagabend noch fehlt oder die verlegt sind, stehen a
       {
         id: 'verlegen',
         frage: 'Können wir ein Spiel verlegen?',
-        antwort: `Ja, wenn beide Teamkapitäne einverstanden sind. Unter [Mein Spielplan](/mein-team/spielplan#werkzeuge) im Reiter „Werkzeuge“ schlägt ein TC über „Spiel verlegen“ einen neuen Termin vor, der TC des Gegners bestätigt oder lehnt ab. Die Ligaleitung wird informiert. Freigeben muss sie nur, wenn der neue Termin vor dem Saisonstart oder nach dem letzten Spielwochenende liegt.
+        antwort: `Ja, wenn beide Teamkapitäne einverstanden sind. Unter [Mein Spielplan](/mein-team/spielplan#werkzeuge) im Reiter „Werkzeuge“ schlägt ein TC über „Spiel verlegen“ einen neuen Termin vor, der TC des Gegners bestätigt oder lehnt ab. Die Ligaleitung wird informiert. Ein Spiel muss in seiner Runde nachgeholt werden – ein Hinrundenspiel also bis zum Ende der Hinrunde (24.01.2027). Liegt der neue Termin danach, vor dem Saisonstart oder nach dem letzten Spielwochenende, muss die Ligaleitung zusätzlich freigeben; bis dahin gilt er nicht.
 
 Bis zur Bestätigung bleibt im Spielplan der alte Termin stehen, mit dem Hinweis „Verlegung angefragt“. Liegt der neue Termin an einem anderen Tag, werden die Zu- und Absagen für dieses Spiel zurückgesetzt – wer schon geantwortet hatte, bekommt eine Benachrichtigung und sagt für den neuen Termin neu zu oder ab. Ändert sich nur die Uhrzeit, bleiben alle Zu- und Absagen bestehen, und beide Teams bekommen eine kurze Info.
 

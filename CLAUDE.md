@@ -173,6 +173,10 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   die Captains BEIDER Teams am Tag nach dem alten Termin, dann alle 3 Tage (`erinnerungFaellig`, lib/verlegung-erinnerung.ts, getestet;
   `nachholterminErinnern` im Cron zusagen-mails), nicht solange eine Anfrage mit neuem Termin läuft. Den Nachholtermin trägt man als normale Verlegung ein (Mein Spielplan „✎ Nachholtermin eintragen“; Admin → Verlegungen: Knopf je Spiel in „Verlegt – neuer Termin fehlt“ öffnet „Termin direkt ändern“ vorgewählt). Wird der Nachholtermin übernommen (Anfrage ODER Ligaleitung direkt), bekommen alle Konten beider Teams MIT Team Manager Glocke + Push „Nachholtermin steht“ (`nachholterminMelden`, ohne den Eintragenden).
   Admin → Verlegungen zeigt oben „Verlegt – neuer Termin fehlt (n)“. NEUE Stellen, die mit `b.termin ?? b.fri` rechnen: `terminOffen` bedenken.
+  **Verlegen nur innerhalb der eigenen Runde** (Betreiber 18.12.2026, Spielbedingungen 7.2; Anlass Illuminati – DC Animals, Hinrundenspiel auf den
+  19.03.2027 verlegt und ohne Ligaleitung übernommen): `freigabeGrund` (lib/verlegung-runde.ts, getestet) — Hinrundenspiel mit neuem Termin nach
+  `HINRUNDE_ENDE` (24.01.2027) braucht wie ein Termin außerhalb der Saison die FREIGABE der Ligaleitung (`needs_admin`, Status `freigabe`, wird nicht
+  von selbst übernommen); das Formular warnt schon beim Datum. „Termin direkt ändern“ der Ligaleitung ist nicht gebunden. Für 2027/28 die Grenze neu setzen.
   **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
   so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team
   spielt an dem Tag selbst, drei Spiele im Lokal, Termin nach dem Ende der Hin-/Rückrunde (Spielbedingungen 7.2).

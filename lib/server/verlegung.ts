@@ -26,6 +26,8 @@
 
 import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
+import { freigabeGrund, freigabeText } from '@/lib/verlegung-runde';
+import { HINRUNDE_ENDE } from '@/lib/mannschaftswechsel';
 import { alleBegegnungen27, team27, NEUE_SAISON, SAISON_START, SAISON_ENDE, VERLEGUNGEN_2027, type Begegnung27 } from '@/lib/data/saison-2027';
 import { aendereJsonDatei } from './github-mdu';
 import { spieltagPfad } from '@/lib/spieltag';
@@ -59,8 +61,15 @@ export const verlegungText = (v: Verlegung) => v.kind === 'heimrecht'
 /** Verlegt, aber noch ohne Nachholtermin (Betreiber 17.12.2026). */
 export const ohneTermin = (v: Pick<Verlegung, 'kind' | 'new_date'>) => v.kind === 'verlegung' && !v.new_date;
 
-/** Außerhalb der Saison → Ligaleitung muss freigeben. */
-export const brauchtFreigabe = (datum: string) => datum < SAISON_START || datum > SAISON_ENDE;
+const GRENZEN = { saisonStart: SAISON_START, saisonEnde: SAISON_ENDE, hinrundeEnde: HINRUNDE_ENDE };
+/** Außerhalb der Saison ODER Hinrundenspiel nach dem Ende der Hinrunde (Spielbedingungen 7.2, Betreiber 18.12.2026)
+ *  → Ligaleitung muss freigeben. */
+export const freigabeGrundFuer = (datum: string, half: 'hin' | 'rueck') => freigabeGrund(datum, half, GRENZEN);
+const warumFreigabe = (v: Pick<Verlegung, 'match_key' | 'new_date'>) => {
+  const b = alleBegegnungen27().find(x => x.key === v.match_key);
+  const g = v.new_date && b ? freigabeGrundFuer(v.new_date, b.half) : null;
+  return freigabeText(g ?? 'nach_saison', GRENZEN);
+};
 
 function db() {
   if (!supabaseAdmin) throw new Error('Server-Datenbank ist nicht konfiguriert.');
@@ -125,7 +134,7 @@ export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: 
     season_id: NEUE_SAISON.id, match_key: b.key, home_team_id: b.home, away_team_id: b.away,
     old_date: b.termin?.datum ?? null, old_time: b.termin?.uhrzeit ?? null,
     new_date: datum, new_time: zeit, reason: (e.grund ?? '').trim().slice(0, 200) || null,
-    requested_team: team, requested_by: u.id, needs_admin: datum ? brauchtFreigabe(datum) : false,
+    requested_team: team, requested_by: u.id, needs_admin: datum ? !!freigabeGrundFuer(datum, b.half) : false,
   }).select(SPALTEN).single();
   if (error) throw new Error(/eine_offene/.test(error.message) ? 'Für dieses Spiel läuft schon eine Anfrage.'
     : /new_date|datum_check/.test(error.message) ? 'Verlegen ohne Termin ist noch nicht freigeschaltet (Migration 0087 fehlt) – bitte der Ligaleitung Bescheid geben.' : error.message);
@@ -359,8 +368,8 @@ export async function beantworteVerlegung(u: ServerUser, id: string, aktion: 'be
   }
   if (v.needs_admin) {
     const n = await setze(id, { status: 'freigabe', decided_at: jetzt, decided_by: u.id }, ['offen']);
-    await melde(await ligaleitung(), u.id, { titel: 'Verlegung: Freigabe nötig', text: `Beide Teams einverstanden, Termin liegt außerhalb der Saison – ${verlegungText(n)}.`, url: '/admin/verlegungen' });
-    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Weil der Termin außerhalb der Saison liegt, muss noch die Ligaleitung freigeben.`, url: '/mein-team/spielplan#werkzeuge' });
+    await melde(await ligaleitung(), u.id, { titel: 'Verlegung: Freigabe nötig', text: `Beide Teams einverstanden, aber ${warumFreigabe(n)} – ${verlegungText(n)}.`, url: '/admin/verlegungen' });
+    await melde(await tcsVon(v.requested_team), u.id, { titel: 'Verlegung bestätigt', text: `${team27(gegner)?.name} ist einverstanden – ${verlegungText(n)}. Weil ${warumFreigabe(n)}, muss noch die Ligaleitung freigeben.`, url: '/mein-team/spielplan#werkzeuge' });
     return n;
   }
   let n = await setze(id, { status: 'bestaetigt', decided_at: jetzt, decided_by: u.id }, ['offen']);
