@@ -276,7 +276,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   **Auswertung der Website-Umfrage** (Betreiber 01.12.2026, Klick-Umfrage): `/umfrage/ergebnisse` — Zahlen FEST in
   `lib/data/umfrage-website-2026.ts` (143 teilgenommen inkl. 15× „Geh ma ned“), Rechnung `lib/umfrage-auswertung.ts` (getestet); Highlights,
   „Ihr habt gesagt – wir haben gemacht“, Top-3-Wünsche als nächste Schritte (Eventkalender, WhatsApp-Ergebnisse, Schwarzes Brett), anonyme Zitate,
-  alle Fragen als Balken. Bis zur Freigabe `ERGEBNIS_LIVE = false` → nur mit `?vorschau=1`; dazu News-Beitrag mit Link.
+  alle Fragen als Balken. ÖFFENTLICH seit 18.12.2026 (`ERGEBNIS_LIVE = true`, Betreiber per Klick-Umfrage), in der Suche (`SEITEN`); dazu News-Beitrag mit Link.
   Team-Manager-Käufer (Betreiber 11.11.2026):
   `/umfrage/team-manager`, nur per Link, läuft ohne Ende, anonym außer freiwilligem Feld „Name/Team“ (Typ `name`). Jede Antwort → Glocke + Push an den Super-Admin
   (`meldeBetreiber` in /api/umfrage, Link Admin → Umfrage `?umfrage=team-manager-kaeufer`).

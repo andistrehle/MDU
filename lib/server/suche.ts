@@ -17,6 +17,7 @@ const SEITEN: [string, string, string][] = [
   ['WM-Tipp', '/wm-tipp', 'tippspiel darts wm weltmeisterschaft tippen tippkönig'],
   ['News', '/news', 'aktuelles spieltagsberichte neuigkeiten'],
   ['Häufige Fragen', '/faq', 'faq hilfe'],
+  ['Ergebnisse der Website-Umfrage', '/umfrage/ergebnisse', 'umfrage auswertung meinung wünsche'],
   ['Downloads', '/downloads', 'spielberichtsbogen formulare pdf'],
   ['Kontakt', '/kontakt', 'ligaleitung mail nachricht'],
   ['Spielbedingungen', '/spielbedingungen', 'regeln regelwerk'],

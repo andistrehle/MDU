@@ -64,6 +64,6 @@ und wie man in der Cloud-Session praktisch arbeitet. Die Datei ersetzt die alte 
 - **WhatsApp-Bot:** `START_SCHON_GESENDET = ['2026-12-11']` in `scripts/whatsapp-bot/bot.mjs`
   ist eine Einmal-Krücke und kann raus.
 - **Vercel-Kosten prüfen am 30.12.** — geplante Aufgabe existiert schon (feuert in die alte Session).
-- **Auswertung der Website-Umfrage freigeben:** `ERGEBNIS_LIVE = false` in
-  `app/umfrage/ergebnisse/page.tsx` (Vorschau mit `?vorschau=1`) + News-Beitrag dazu.
+- **Auswertung der Website-Umfrage:** Seite `/umfrage/ergebnisse` ist seit 18.12. öffentlich; der
+  News-Beitrag dazu ist dem Betreiber als Text vorgelegt (Freigabe + Anlegen in der DB stehen aus).
 - Demo-Daten fürs Einführungsvideo: `node scripts/cleanup-demo-video.mjs` (siehe CLAUDE.md).

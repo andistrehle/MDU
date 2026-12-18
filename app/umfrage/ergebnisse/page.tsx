@@ -14,10 +14,10 @@ import { anteil, balken, mittel, stufen, type Zaehlung } from '@/lib/umfrage-aus
 // Highlights oben, „Ihr habt gesagt – wir haben gemacht“, was als Nächstes kommt, ausgewählte
 // Stimmen (anonym, leicht geglättet), dann jede Frage als Balken. Zahlen fest aus
 // lib/data/umfrage-website-2026.ts, Rechnung lib/umfrage-auswertung.ts (getestet).
-// Bis zur Freigabe nur mit ?vorschau=1 (ERGEBNIS_LIVE).
+// Öffentlich seit 18.12.2026 (ERGEBNIS_LIVE, Betreiber per Klick-Umfrage); davor nur mit ?vorschau=1.
 // ============================================================
 
-const ERGEBNIS_LIVE = false;
+const ERGEBNIS_LIVE = true;
 
 export const metadata: Metadata = {
   title: 'Ergebnisse der Website-Umfrage',
