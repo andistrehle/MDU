@@ -276,6 +276,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": null
   },
   {
+    "id": "2026-12-24-aubinger-boazn-absage",
+    "date": "2026-12-24",
+    "venueId": "aubinger-boazn",
+    "art": "absage",
+    "time": null,
+    "note": "Lokal geschlossen"
+  },
+  {
     "id": "2026-12-26-fiakerstueberl-zusatz",
     "date": "2026-12-26",
     "venueId": "fiakerstueberl",

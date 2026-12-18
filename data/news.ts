@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-24-aubinger-boazn-absage",
+    "date": "2026-12-18",
+    "title": "Kein Ranking am 24.12.2026 im Aubinger Boazn",
+    "teaser": "Das Ranking am Donnerstag, 24.12.2026 im Aubinger Boazn fällt aus: Lokal geschlossen.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Donnerstag, 24.12.2026** gibt es im **Aubinger Boazn** kein Ranking. Grund: Lokal geschlossen. Der Termin steht durchgestrichen im Wochenplan. Danach läuft wieder alles wie gewohnt."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2026-12-20-aubinger-boazn-zusatz",
     "date": "2026-12-17",
     "title": "Zusätzliches Ranking am 20.12.2026 im Aubinger Boazn",
