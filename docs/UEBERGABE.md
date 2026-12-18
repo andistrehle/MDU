@@ -52,6 +52,9 @@ und wie man in der Cloud-Session praktisch arbeitet. Die Datei ersetzt die alte 
 - **Postfach-Entwürfe, noch nicht gesendet** (Admin → Postfach, Status offen):
   - Antwort zur Nachmeldung (Ausnahme für genau einen Spieler, abgestimmt mit Toni).
   - Antwort an den Kapitän von Würmtal Bazis zur Verlegung gegen 5 Sterne Boazn.
+- **Illuminati – DC Animals** (A Liga, 7. Spieltag): Verlegung auf den 19.03.2027 zurückgenommen (Hinrundenspiel,
+  Spielbedingungen 7.2), steht als „Verlegt – neuer Termin folgt“; Glocke an die Kapitäne ging raus, zwei Mail-Entwürfe
+  liegen im Postfach (noch nicht gesendet). Nachholtermin bis 24.01.2027, sonst Rücksprache mit Toni.
 - **Verlegungsanfrage Würmtal Bazis – 5 Sterne Boazn** (neuer Termin 08.01.2027) noch offen —
   wartet auf die Bestätigung des Gegner-TCs.
 - **News-Entwurf „Geld und Sachpreise der letzten Saison …“** (Toni) liegt weiter als Entwurf.
