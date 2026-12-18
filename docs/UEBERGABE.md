@@ -64,8 +64,9 @@ und wie man in der Cloud-Session praktisch arbeitet. Die Datei ersetzt die alte 
 - **WhatsApp-Bot:** `START_SCHON_GESENDET = ['2026-12-11']` in `scripts/whatsapp-bot/bot.mjs`
   ist eine Einmal-Krücke und kann raus.
 - **Vercel-Kosten prüfen am 30.12.** — geplante Aufgabe existiert schon (feuert in die alte Session).
-- **Auswertung der Website-Umfrage:** Seite `/umfrage/ergebnisse` ist seit 18.12. öffentlich; der
-  News-Beitrag dazu ist dem Betreiber als Text vorgelegt (Freigabe + Anlegen in der DB stehen aus).
+- **Auswertung der Website-Umfrage:** Seite `/umfrage/ergebnisse` ist seit 18.12. öffentlich. Der News-Beitrag
+  dazu liegt als ENTWURF unter Admin → News (`umfrage-ergebnisse-sind-da`) — Veröffentlichen und Glocke/Push
+  macht der Betreiber. Teams, die den Saisonpass schon für 49 € haben, bekommen nichts zurück (Betreiber 18.12.).
 - **Weihnachtsangebot Saisonpass 39,99 €** läuft bis einschließlich 06.01.2027 und endet von selbst. Danach
   aufräumen: Angebotszeile auf `/umfrage/ergebnisse` verschwindet erst beim nächsten Neubau.
 - Demo-Daten fürs Einführungsvideo: `node scripts/cleanup-demo-video.mjs` (siehe CLAUDE.md).
