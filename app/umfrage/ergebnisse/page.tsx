@@ -103,14 +103,6 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
           ))}
         </div>
 
-        <h2 className="ue-h2">Was als Nächstes kommt</h2>
-        <p className="ue-klein">Eure drei Top-Wünsche ({F.wunsch.n} haben gewählt, je bis zu drei Kreuze):</p>
-        <div className="ue-liste">
-          {NAECHSTES.map((n, i) => (
-            <div key={n.titel} className="ue-next"><span className="ue-platz">{i + 1}</span><div><b>{n.titel}</b> <span className="ue-klein">· {n.stimmen} Stimmen</span><div className="ue-klein" style={{ marginTop: 2 }}>{n.text}</div></div></div>
-          ))}
-        </div>
-
         <h2 className="ue-h2">Eure Stimmen</h2>
         <div className="ue-stimmen">
           {STIMMEN.map(s => <figure key={s.text} className="ue-stimme"><blockquote>„{s.text}“</blockquote><figcaption>– {s.wer}</figcaption></figure>)}
@@ -139,6 +131,14 @@ export default async function UmfrageErgebnissePage({ searchParams }: Params) {
             </div>
           )}
           <Link href="/mein-team/premium" className="ue-knopf">14 Tage kostenlos testen</Link>
+        </div>
+
+        <h2 className="ue-h2">Was als Nächstes kommt</h2>
+        <p className="ue-klein">Eure drei Top-Wünsche ({F.wunsch.n} haben gewählt, je bis zu drei Kreuze):</p>
+        <div className="ue-liste">
+          {NAECHSTES.map((n, i) => (
+            <div key={n.titel} className="ue-next"><span className="ue-platz">{i + 1}</span><div><b>{n.titel}</b> <span className="ue-klein">· {n.stimmen} Stimmen</span><div className="ue-klein" style={{ marginTop: 2 }}>{n.text}</div></div></div>
+          ))}
         </div>
 
         <h2 className="ue-h2">Alle Fragen im Detail</h2>
