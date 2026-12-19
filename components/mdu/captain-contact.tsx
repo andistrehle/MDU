@@ -13,7 +13,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase/client';
 import { Icon } from './icon';
 
-type PhoneMap = Record<string, { phone: string; whatsapp: string | null }>;
+export type KapitaenNummer = { phone: string; whatsapp: string | null; name?: string | null };
+type PhoneMap = Record<string, KapitaenNummer>;
 
 let cache: Promise<PhoneMap> | null = null;
 async function fetchPhones(token: string): Promise<PhoneMap> {
@@ -110,6 +111,52 @@ export function CaptainContact({ teamId, captainName }: { teamId: string; captai
           · einloggen für Tel.
         </span>
       )}
+    </div>
+  );
+}
+
+/** Alle freigegebenen Kapitäns-Nummern (null = lädt noch; leer = nicht berechtigt). */
+export function useKapitaenNummern(): PhoneMap | null {
+  const [map, setMap] = useState<PhoneMap | null>(null);
+  useEffect(() => {
+    let weg = false;
+    (async () => {
+      const { data: session } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      const token = session.session?.access_token;
+      const m = token ? await fetchPhones(token) : {};
+      if (!weg) setMap(m);
+    })();
+    return () => { weg = true; };
+  }, []);
+  return map;
+}
+
+/**
+ * Kasten „Kapitän von <Team>: Name · Nummer“ mit Anrufen / WhatsApp — beim Verlegen
+ * und in Mein Spielplan (Betreiber 19.12.2026: die Nummer war nur unter „Teams“ zu finden).
+ */
+export function KapitaenKontakt({ teamName, eintrag, kompakt }: { teamName: string; eintrag: KapitaenNummer | null | undefined; kompakt?: boolean }) {
+  const basis: React.CSSProperties = { fontFamily: 'var(--font-manrope)', fontSize: 13, color: 'var(--th-text-muted)' };
+  if (!eintrag) {
+    if (kompakt) return null;
+    return <div style={{ ...basis, padding: '10px 12px', borderRadius: 10, border: '1px solid var(--th-line-8)' }}>
+      Für den Kapitän von <b style={{ color: 'var(--th-text-strong)' }}>{teamName}</b> ist keine Telefonnummer hinterlegt – frag bei der Ligaleitung nach.
+    </div>;
+  }
+  const tel = eintrag.phone.replace(/\s+/g, '');
+  const wa = eintrag.whatsapp ?? `https://wa.me/${tel.replace(/[^\d]/g, '')}`;
+  const knopf: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: kompakt ? '5px 10px' : '8px 13px', borderRadius: 8, textDecoration: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: kompakt ? 12 : 13, border: '1.5px solid var(--th-win)', color: 'var(--th-win)', whiteSpace: 'nowrap' };
+  return (
+    <div style={{ ...basis, display: 'flex', flexDirection: 'column', gap: 8, ...(kompakt ? {} : { padding: '11px 13px', borderRadius: 10, border: '1px solid var(--th-win)', background: 'rgba(34,197,94,0.08)' }) }}>
+      <div>
+        {kompakt ? 'Kapitän' : <>Kapitän von <b style={{ color: 'var(--th-text-strong)' }}>{teamName}</b></>}
+        {eintrag.name ? <>: <b style={{ color: 'var(--th-text-strong)' }}>{eintrag.name}</b></> : null}
+        {' · '}<b style={{ color: 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>{eintrag.phone}</b>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <a href={`tel:${tel}`} style={{ ...knopf, background: kompakt ? 'transparent' : 'var(--th-win)', color: kompakt ? 'var(--th-win)' : '#fff' }}><Icon name="phone" size={13} stroke={2} /> Anrufen</a>
+        <a href={wa} target="_blank" rel="noopener noreferrer" style={knopf}>WhatsApp</a>
+      </div>
     </div>
   );
 }

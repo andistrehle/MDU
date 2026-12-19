@@ -20,6 +20,7 @@ import { MemberShell, Notice, Muted, LoginLink } from '@/components/mdu/member-a
 import { TeamSpielplan27, type ErgebnisMap27 } from '@/components/mdu/spielplan-27';
 import { useAuth } from '@/lib/auth/auth-context';
 import { canEditTeam, hatTcRecht } from '@/lib/auth/roles';
+import { useKapitaenNummern } from './captain-contact';
 import { SpielVerlegen } from '@/components/mdu/spiel-verlegen';
 import { zusagenFreigeschaltet, TC_SITZUNG_DRUCK } from '@/lib/features';
 import { team27, findLiga27, venue27, spielplanDaten27, NEUE_SAISON, istTerminOffen } from '@/lib/data/saison-2027';
@@ -33,6 +34,7 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
   const [reiter, setReiter] = useState<Reiter>('spiele');
   const [frueher, setFrueher] = useState(false);
   const [vorwahl, setVorwahl] = useState<{ key: string; n: number } | null>(null);
+  const nummern = useKapitaenNummern();
   useEffect(() => {
     const pruefe = () => setReiter(window.location.hash === '#werkzeuge' ? 'werkzeuge' : 'spiele');
     pruefe();
@@ -96,12 +98,24 @@ export function MeinSpielplan({ ergebnisse }: { ergebnisse: ErgebnisMap27 }) {
 
               <h2 style={h2}>Nächste Spiele</h2>
               <TeamSpielplan27 teamId={t.id} ergebnisse={ergebnisse} nur="offen" leer="Keine offenen Spiele mehr in dieser Saison."
-                aktion={hatTcRecht(user, t.id, 'verlegung') ? k => (
+                aktion={hatTcRecht(user, t.id, 'verlegung') ? k => {
+                  // Kapitän des Gegners gleich am Spiel (Betreiber 19.12.2026: Nummer war nur unter „Teams“ zu finden).
+                  const tc = nummern?.[k.split('|').find(x => x !== t.id) ?? ''];
+                  const tel = tc?.phone.replace(/\s+/g, '');
+                  const link: React.CSSProperties = { fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12.5, color: 'var(--th-win)', textDecoration: 'none', whiteSpace: 'nowrap' };
+                  return (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', alignItems: 'center' }}>
+                  {tc && tel && <span style={{ fontFamily: 'var(--font-manrope)', fontSize: 12.5, color: 'var(--th-text-muted)' }}>
+                    Kapitän{tc.name ? ` ${tc.name}` : ''}: <a href={`tel:${tel}`} style={link}>📞 {tc.phone}</a>{' · '}
+                    <a href={tc.whatsapp ?? `https://wa.me/${tel.replace(/[^\d]/g, '')}`} target="_blank" rel="noopener noreferrer" style={link}>WhatsApp</a>
+                  </span>}
                   <button type="button" onClick={() => { setVorwahl({ key: k, n: Date.now() }); waehle('werkzeuge'); }}
                     style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left', whiteSpace: 'nowrap', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12.5, color: 'var(--th-accent)' }}>
                     {istTerminOffen(k) ? '✎ Nachholtermin eintragen' : <>✎ Termin bearbeiten <span style={{ fontWeight: 500, fontSize: 11.5, color: 'var(--th-text-muted)' }}>(verlegen/Heimrecht)</span></>}
                   </button>
-                ) : undefined} />
+                  </div>
+                  );
+                } : undefined} />
 
               {gespielt > 0 && (
                 <>

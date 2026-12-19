@@ -42,7 +42,11 @@ export async function GET(request: Request) {
   if (!ures.user) return empty;
   const { data: me } = await supabaseAdmin.from('profiles').select('role').eq('id', ures.user.id).maybeSingle();
   const role = (me as { role?: string } | null)?.role;
-  if (role !== 'team_captain' && role !== 'league_admin' && role !== 'super_admin') return empty;
+  if (role !== 'team_captain' && role !== 'league_admin' && role !== 'super_admin') {
+    // Co-Captains (Rolle „player“) brauchen die Nummer genauso — z. B. vor einer Verlegung.
+    const { data: co } = await supabaseAdmin.from('team_co_captains').select('user_id').eq('user_id', ures.user.id).limit(1);
+    if (!co || co.length === 0) return empty;
+  }
 
   // Team → Kapitän-Spieler-Slug bestimmen:
   //   1. statische Saisondaten (Kapitänsname → Spieler-Slug) — deckt vorab
@@ -76,8 +80,17 @@ export async function GET(request: Request) {
 
   // Freigegebene Nummern der beteiligten Kapitän-Spieler laden.
   const slugs = [...new Set(teamToSlug.values())];
-  const phones: Record<string, { phone: string; whatsapp: string | null }> = {};
+  const phones: Record<string, { phone: string; whatsapp: string | null; name: string | null }> = {};
   if (slugs.length > 0) {
+    // Name des Kapitäns aus dem Kader 2026/27 (für „Kapitän: … · Nummer“ beim Verlegen).
+    const { data: kader } = await supabaseAdmin
+      .from('season_roster_assignments').select('player_id, first_name, last_name')
+      .eq('season_id', NEUE_SAISON.id).in('player_id', slugs);
+    const nameBySlug = new Map<string, string>();
+    for (const z of (kader ?? []) as { player_id: string; first_name: string | null; last_name: string | null }[]) {
+      const n = `${z.first_name ?? ''} ${z.last_name ?? ''}`.trim();
+      if (n) nameBySlug.set(z.player_id, n);
+    }
     const { data: contacts } = await supabaseAdmin
       .from('player_contacts').select('player_id, phone')
       .eq('phone_public', true).not('phone', 'is', null).in('player_id', slugs);
@@ -85,7 +98,7 @@ export async function GET(request: Request) {
     for (const c of (contacts ?? []) as { player_id: string; phone: string }[]) phoneBySlug.set(c.player_id, c.phone);
     for (const [teamId, slug] of teamToSlug) {
       const phone = phoneBySlug.get(slug);
-      if (phone) phones[teamId] = { phone, whatsapp: toWhatsApp(phone) };
+      if (phone) phones[teamId] = { phone, whatsapp: toWhatsApp(phone), name: nameBySlug.get(slug) ?? null };
     }
   }
   return NextResponse.json({ phones });

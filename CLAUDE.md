@@ -185,6 +185,9 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   ≥ 6 h nach der Anfrage, vor Anwurf, nie zwei in 12 h); Ligaleitung EINE Glocke „Verlegung noch nicht bestätigt“, sobald es < 48 h bis zum Anwurf
   sind. Rechnung `lib/verlegung-anfrage.ts` (getestet), gemerkt über die Glocken (`related_entity_id` = Anfrage + Titel). Nur `kind 'verlegung'`,
   Status `offen`, mit altem Termin. Nach dem Anwurf passiert nichts mehr von selbst.
+  **Kapitäns-Nummer beim Verlegen** (Betreiber 19.12.2026; bis dahin nur unter `/teams`): `KapitaenKontakt`/`useKapitaenNummern` (components/mdu/captain-contact.tsx,
+  `/api/captain-phones` liefert auch den Namen und gilt auch für Co-Captains) — im Formular „Erst absprechen“ mit Anrufen/WhatsApp, das Pflicht-Häkchen nennt Namen und
+  Nummer; ebenso bei „Deine Antwort ist gefragt“ und in Mein Spielplan an jedem offenen Spiel. Die Nummer hängt an `season_team_assignments.captain_player_id` → `player_contacts`.
   **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
   so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team
   spielt an dem Tag selbst, drei Spiele im Lokal, Termin nach dem Ende der Hin-/Rückrunde (Spielbedingungen 7.2).

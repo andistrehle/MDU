@@ -14,6 +14,7 @@ import { freigabeGrund, freigabeText } from '@/lib/verlegung-runde';
 import { HINRUNDE_ENDE } from '@/lib/mannschaftswechsel';
 import { alleBegegnungen27, team27, terminKurz, wochenendeText, datumText, SAISON_START, SAISON_ENDE } from '@/lib/data/saison-2027';
 import { GILT_ALTER_TERMIN, RUECKSPRACHE } from '@/lib/verlegung-anfrage';
+import { useKapitaenNummern, KapitaenKontakt } from './captain-contact';
 import { ladeVerlegungen, frageVerlegungAn, frageHeimrechtAn, verlegungAktion, type Verlegung } from '@/lib/supabase/verlegung';
 
 const heuteIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -52,6 +53,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   const [paarKey, setPaarKey] = useState('');
   const [ohneTermin, setOhneTermin] = useState(false);
 
+  const nummern = useKapitaenNummern();
   const laden = useCallback(async () => { const r = await ladeVerlegungen(); setListe(r.rows); setBereit(r.bereit); }, []);
   useEffect(() => { queueMicrotask(() => { void laden(); }); }, [laden]);
 
@@ -90,6 +92,9 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   const gewaehltOffen = !!spiele.find(b => b.key === key)?.terminOffen;
   const GRENZEN = { saisonStart: SAISON_START, saisonEnde: SAISON_ENDE, hinrundeEnde: HINRUNDE_ENDE };
   const gewaehlt = spiele.find(b => b.key === key);
+  /** Gegner des gewählten Spiels bzw. der gewählten Paarung — für „Kapitän: Name · Nummer“. */
+  const gegnerId = art === 'heimrecht' ? (paar?.gegner ?? null) : gewaehlt ? (gewaehlt.home === teamId ? gewaehlt.away : gewaehlt.home) : null;
+  const gegnerTc = gegnerId ? nummern?.[gegnerId] : null;
   const aussen = !(ohneTermin && !gewaehltOffen) && !!datum && gewaehlt ? freigabeGrund(datum, gewaehlt.half, GRENZEN) : null;
 
   async function sendeTausch() {
@@ -151,6 +156,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
               <div style={klein}>{v.kind === 'heimrecht'
                 ? <>{name(v.requested_team)} möchte das <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen</b>: Hin- und Rückspiel wechseln Heim und Gast, Termine bleiben.</>
                 : <>{name(v.requested_team)} möchte verlegen: <s>{alterTermin(v)}</s> → <b style={{ color: 'var(--th-text-strong)' }}>{neuerTermin(v)}</b></>}{v.reason ? ` · „${v.reason}“` : ''}</div>
+              {nummern?.[v.requested_team] && <div style={{ marginTop: 4 }}><KapitaenKontakt kompakt teamName={name(v.requested_team)} eintrag={nummern[v.requested_team]} /></div>}
               {v.needs_admin && <div style={{ ...klein, color: 'var(--th-gold)' }}>Außerhalb der Saison – nach deiner Bestätigung gibt noch die Ligaleitung frei.</div>}
               {ablehnenId === v.id ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
@@ -214,6 +220,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
             <div style={{ marginTop: 4 }}>Datum und Uhrzeit bleiben. Zusagen und Aufstellung wandern mit. Geht nur, solange es noch keinen Spielbericht gibt.</div>
           </div>
         )}
+        {gegnerId && nummern && <div style={{ marginTop: 10 }}><div style={{ ...ueber, marginBottom: 6 }}>Erst absprechen</div><KapitaenKontakt teamName={name(gegnerId)} eintrag={gegnerTc} /></div>}
         <label style={{ ...lab, marginTop: 8 }}>Grund (freiwillig)<input value={grund} onChange={e => setGrund(e.target.value.slice(0, 200))} placeholder="z. B. unser Lokal hat im November zu" style={feld} /></label>
         <button type="button" disabled={laeuft} onClick={() => void sendeTausch()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : 'Heimrechttausch anfragen'}</button>
       </>) : (<>
@@ -243,9 +250,13 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
         </>}
         <label style={{ ...lab, gridColumn: '1 / -1' }}>Grund (freiwillig)<input value={grund} onChange={e => setGrund(e.target.value.slice(0, 200))} placeholder="z. B. Feier im Lokal" style={feld} /></label>
       </div>
- <label style={{ ...lab, flexDirection: 'row', alignItems: 'flex-start', gap: 8, fontWeight: 700, cursor: 'pointer', marginTop: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${abgesprochen ? 'var(--th-line-8)' : 'var(--th-gold)'}`, background: abgesprochen ? 'transparent' : 'rgba(232,184,74,0.10)', color: 'var(--th-text-strong)' }}>
+      {gegnerId && nummern && <div style={{ marginTop: 12 }}><div style={{ ...ueber, marginBottom: 6 }}>Erst absprechen</div><KapitaenKontakt teamName={name(gegnerId)} eintrag={gegnerTc} /></div>}
+      <label style={{ ...lab, flexDirection: 'row', alignItems: 'flex-start', gap: 8, fontWeight: 700, cursor: 'pointer', marginTop: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${abgesprochen ? 'var(--th-line-8)' : 'var(--th-gold)'}`, background: abgesprochen ? 'transparent' : 'rgba(232,184,74,0.10)', color: 'var(--th-text-strong)' }}>
         <input type="checkbox" checked={abgesprochen} onChange={e => setAbgesprochen(e.target.checked)} style={{ marginTop: 2 }} />
-        <span>Ich habe mit dem Kapitän des Gegners persönlich gesprochen (Anruf oder WhatsApp)
+        <span>{gegnerId && gegnerTc
+          ? <>Ich habe {gegnerTc.name ?? `den Kapitän von ${name(gegnerId)}`} unter <span style={{ whiteSpace: 'nowrap' }}>{gegnerTc.phone}</span> persönlich erreicht (Anruf oder WhatsApp) und die Verlegung abgesprochen</>
+          : gegnerId ? <>Ich habe mit dem Kapitän von {name(gegnerId)} persönlich gesprochen (Anruf oder WhatsApp)</>
+          : <>Ich habe mit dem Kapitän des Gegners persönlich gesprochen (Anruf oder WhatsApp)</>}
           <span style={{ display: 'block', fontWeight: 500, fontSize: 12, color: 'var(--th-text-muted)', marginTop: 2 }}>Pflicht. {GILT_ALTER_TERMIN}</span>
         </span>
       </label>
