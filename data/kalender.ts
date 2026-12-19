@@ -284,6 +284,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": "Lokal geschlossen"
   },
   {
+    "id": "2026-12-24-fiakerstueberl-zusatz",
+    "date": "2026-12-24",
+    "venueId": "fiakerstueberl",
+    "art": "zusatz",
+    "time": "22:00",
+    "note": null
+  },
+  {
     "id": "2026-12-26-fiakerstueberl-zusatz",
     "date": "2026-12-26",
     "venueId": "fiakerstueberl",
