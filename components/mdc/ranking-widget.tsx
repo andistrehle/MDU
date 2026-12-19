@@ -9,6 +9,7 @@ import { formatAverage, formatNumber } from '@/lib/mdc/format';
 import { PlayerAvatar } from './player-avatar';
 import { TrendIcon } from './ui';
 import { mdcPath } from '@/lib/mdc/site';
+import { MetaZeile } from './meta-zeile';
 
 interface RankingWidgetProps {
   entries: RankingEntry[];
@@ -55,9 +56,10 @@ export function RankingWidget({ entries, division, compact = false }: RankingWid
                     </span>
                   </Link>
                   {/* Am Handy fallen TN und Schnitt als Spalten weg. */}
-                  <span className="mdc-narrow-only mdc-row-meta">
-                    {entry.tournaments} TN · Ø {formatAverage(entry.average)}
-                  </span>
+                  <MetaZeile teile={[
+                    `${entry.tournaments} TN`,
+                    `Ø ${formatAverage(entry.average)}`,
+                  ]} />
                 </td>
                 {!compact && (
                   <td className="mdc-num mdc-hide-narrow" style={{ color: 'var(--mdc-ink-soft)' }}>{player.passNr}</td>

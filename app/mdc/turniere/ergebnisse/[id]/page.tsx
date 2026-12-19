@@ -26,6 +26,7 @@ import { formatDateLong, formatNumber } from '@/lib/mdc/format';
 import { getSeason } from '@/data/season';
 import { mdcPath } from '@/lib/mdc/site';
 import { mdcSeite } from '@/lib/mdc/metadata';
+import { MetaZeile } from '@/components/mdc/meta-zeile';
 
 export function generateStaticParams() {
   return ALL_TOURNAMENTS.map(t => ({ id: t.id }));
@@ -252,9 +253,10 @@ export default async function ArchivTurnierPage(
                         ) : (
                           <span style={{ color: 'var(--mdc-ink-soft)' }}>Passnr. {result.passNr}</span>
                         )}
-                        <span className="mdc-row-meta mdc-narrow-only">
-                          Passnr. {result.passNr} · {rankGroupLabel(result.rank)}
-                        </span>
+                        <MetaZeile teile={[
+                          `Passnr. ${result.passNr}`,
+                          rankGroupLabel(result.rank),
+                        ]} />
                       </td>
                       <td className="mdc-num mdc-hide-narrow" style={{ color: 'var(--mdc-ink-soft)' }}>
                         {result.passNr}

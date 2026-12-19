@@ -1242,5 +1242,14 @@ frühere, `app/mdc/spieler/[id]/page.tsx` leitet von dort dauerhaft um.
 - Resend: bounct eine Adresse (z. B. Postfach existierte noch nicht), landet sie auf der
   **Suppression-Liste** und bekommt nichts mehr → im Resend-Dashboard entfernen.
 - JSX verschluckt Leerzeichen nach `</strong>` am Zeilenende → `{' '}` verwenden.
+- **MDC, graue Handy-Zeile unter dem Namen: immer `MetaZeile`** (`components/mdc/meta-zeile.tsx`,
+  19.12.2026). Am Handy fallen die Tabellenspalten weg und ihr Inhalt rückt unter den Namen
+  („Nr. 146 · 41 TN · Ø 150,80 · 2,50 % · 120,66 €"). Als EIN String brach der Browser mitten in
+  einer Angabe um — auf der Rangliste stand „120,66" am Zeilenende und das „€" allein darunter
+  (vom Betreiber gemeldet). `MetaZeile` nimmt eine LISTE und legt jede Angabe in einen
+  `.mdc-meta-teil` (`white-space: nowrap`); getrennt wird nur zwischen den Angaben, der Trenner
+  bleibt am Ende der vollen Zeile. Genutzt von Rangliste, Rangliste-Widget, Ergebnis-Liste,
+  Turnierseite, Turnier-Übersicht, Spielerprofil und Spielort-Seite — neue Zeilen dort anhängen,
+  nicht wieder zusammenstückeln.
 - dartunion.de ist teils inkonsistent (Spielplan-Grid vs. offizielle Tabelle) — Tabellenseite
   ist die verlässlichere Quelle; nichts hardcoden, was sich beim nächsten Import selbst heilt.

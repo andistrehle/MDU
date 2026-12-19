@@ -24,6 +24,7 @@ import type { Trend } from '@/data/types';
 import { formatAverage, formatNumber } from '@/lib/mdc/format';
 import { TrendIcon } from './ui';
 import { mdcPath } from '@/lib/mdc/site';
+import { MetaZeile } from './meta-zeile';
 
 export interface RankingRow {
   rank: number;
@@ -237,6 +238,8 @@ function RowGroup({
   const podium = row.rank <= 3 ? `mdc-row-${row.rank}` : '';
 
   // Was am Handy nicht in der Zahlenspalte steht, steht unter dem Namen.
+  // Als Liste, nicht als ein String: `MetaZeile` hält jede Angabe zusammen,
+  // sonst rutschte das „€" allein in die nächste Zeile.
   const meta = [
     row.passNr === null ? 'noch keine Nr.' : `Nr. ${row.passNr}`,
     sort === 'tournaments' ? null : `${row.tournaments} TN`,
@@ -244,7 +247,7 @@ function RowGroup({
     sort === 'tournaments' || sort === 'average' ? `${formatNumber(row.points)} Punkte` : null,
     showPayout && row.payoutEuro ? `${formatAverage(row.payoutPercent ?? 0)} %` : null,
     showPayout && row.payoutEuro ? EURO(row.payoutEuro) : null,
-  ].filter(Boolean).join(' · ');
+  ];
 
   return (
     <>
@@ -279,7 +282,7 @@ function RowGroup({
           {row.nickname && (
             <span className="mdc-narrow-only" style={{ color: 'var(--mdc-ink-dim)' }}> „{row.nickname}“</span>
           )}
-          <span className="mdc-narrow-only mdc-row-meta">{meta}</span>
+          <MetaZeile teile={meta} />
         </td>
         <td className="mdc-hide-narrow" style={{ color: 'var(--mdc-ink-soft)' }}>
           {row.firstName}

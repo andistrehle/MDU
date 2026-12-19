@@ -16,6 +16,7 @@ import { formatAverage, formatDate, formatNumber } from '@/lib/mdc/format';
 import { FINAL_SEASON, RUNNING_SEASON, SUMMER_SEASON, getSeason } from '@/data/season';
 import { mdcPath } from '@/lib/mdc/site';
 import { mdcSeite } from '@/lib/mdc/metadata';
+import { MetaZeile } from '@/components/mdc/meta-zeile';
 
 export function generateStaticParams() {
   return PLAYERS.map(player => ({ id: player.id }));
@@ -306,9 +307,10 @@ export default async function SpielerProfilPage(
                           >
                             Ranking im {tournament.venueName}
                             {/* Am Handy fallen Datum, Spielort und Feldgröße als Spalten weg. */}
-                            <span className="mdc-narrow-only mdc-row-meta">
-                              {formatDate(tournament.date)} · {tournament.participants} Starter
-                            </span>
+                            <MetaZeile teile={[
+                              formatDate(tournament.date),
+                              `${tournament.participants} Starter`,
+                            ]} />
                           </Link>
                         </td>
                         <td className="mdc-hide-narrow mdc-num" style={{ color: 'var(--mdc-ink-soft)' }}>

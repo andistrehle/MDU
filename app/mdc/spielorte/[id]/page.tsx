@@ -12,6 +12,7 @@ import { RUNNING_SEASON, todayInMunich } from '@/data/season';
 import { formatDate, formatNumber, formatTime, weekdayName } from '@/lib/mdc/format';
 import { mdcPath } from '@/lib/mdc/site';
 import { mdcSeite } from '@/lib/mdc/metadata';
+import { MetaZeile } from '@/components/mdc/meta-zeile';
 
 export function generateStaticParams() {
   return VENUES.map(venue => ({ id: venue.id }));
@@ -218,9 +219,9 @@ export default async function SpielortDetailPage(
                           <td className="mdc-cell-name">
                             <Link href={mdcPath(`/turniere/ergebnisse/${t.id}`)} className="mdc-cell-link">
                               <span className="mdc-num">{formatDate(t.date)}</span>
-                              <span className="mdc-row-meta mdc-narrow-only">
-                                Sieger: {sieger ? playerName(sieger) : `Passnr. ${t.results[0].passNr}`}
-                              </span>
+                              <MetaZeile teile={[
+                                `Sieger: ${sieger ? playerName(sieger) : `Passnr. ${t.results[0].passNr}`}`,
+                              ]} />
                             </Link>
                           </td>
                           <td className="mdc-td-num mdc-num">{t.participants}</td>

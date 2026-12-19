@@ -23,6 +23,7 @@ import { ArrowRight, CalendarDays, Target, Trophy, Users } from 'lucide-react';
 import { formatDate, formatMonth, formatNumber, weekdayName } from '@/lib/mdc/format';
 import { mdcPath } from '@/lib/mdc/site';
 import { StatCard } from './ui';
+import { MetaZeile } from './meta-zeile';
 
 export interface ResultRow {
   seasonId: string;
@@ -256,10 +257,11 @@ export function ResultsBrowser(
                       am Handy ist das die einzige große Trefferfläche. */}
                   <Link href={mdcPath(`/turniere/ergebnisse/${row.id}`)} className="mdc-cell-link">
                     <span className="mdc-num">{formatDate(row.date)}</span>
-                    <span className="mdc-row-meta mdc-narrow-only">
-                      {weekdayName(row.date)} · {row.venue}
-                      {row.winner && <> · Sieger: {row.winner}</>}
-                    </span>
+                    <MetaZeile teile={[
+                      weekdayName(row.date),
+                      row.venue,
+                      row.winner && `Sieger: ${row.winner}`,
+                    ]} />
                   </Link>
                 </td>
                 <td className="mdc-hide-narrow">{row.venue}</td>

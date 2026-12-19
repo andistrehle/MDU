@@ -389,6 +389,14 @@ body:has(.mdc-root) {
    `inline-flex`, und `display: revert` machte daraus wieder `inline`. */
 .mdc-cam-only { display: none; }
 
+/* Eine Angabe innerhalb der grauen Handy-Zeile (siehe components/mdc/
+   meta-zeile.tsx). Sie darf NICHT umbrechen: Sonst steht „120,66" am
+   Zeilenende und das „€" allein darunter, oder „41" trennt sich von „TN".
+   Umgebrochen wird nur zwischen den Angaben, dafür sorgt das Leerzeichen
+   hinter dem Trenner. Gilt bewusst auf jeder Breite — die Zeile steht
+   meistens, aber nicht immer nur am Handy. */
+.mdc-meta-teil { white-space: nowrap; }
+
 @media (max-width: 900px) {
   .mdc-hide-narrow { display: none; }
   .mdc-narrow-only { display: revert; }

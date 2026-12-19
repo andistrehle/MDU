@@ -19,6 +19,7 @@ import { FINAL_SEASON, RUNNING_SEASON } from '@/data/season';
 import { formatDate, formatNumber } from '@/lib/mdc/format';
 import { mdcPath } from '@/lib/mdc/site';
 import { mdcSeite } from '@/lib/mdc/metadata';
+import { MetaZeile } from '@/components/mdc/meta-zeile';
 
 export const metadata: Metadata = mdcSeite({
   pfad: '/turniere/ergebnisse',
@@ -100,9 +101,10 @@ export default function ErgebnissePage() {
                           spielt in der laufenden Saison nicht mehr mit
                         </span>
                       )}
-                      <span className="mdc-row-meta mdc-narrow-only">
-                        {formatNumber(v.entries)} Starts · größtes Feld {v.largestField}
-                      </span>
+                      <MetaZeile teile={[
+                        `${formatNumber(v.entries)} Starts`,
+                        `größtes Feld ${v.largestField}`,
+                      ]} />
                     </td>
                     <td className="mdc-td-num mdc-num">{v.tournaments}</td>
                     <td className="mdc-td-num mdc-num mdc-hide-narrow">{formatNumber(v.entries)}</td>
