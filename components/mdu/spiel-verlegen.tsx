@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { freigabeGrund, freigabeText } from '@/lib/verlegung-runde';
 import { HINRUNDE_ENDE } from '@/lib/mannschaftswechsel';
 import { alleBegegnungen27, team27, terminKurz, wochenendeText, datumText, SAISON_START, SAISON_ENDE } from '@/lib/data/saison-2027';
+import { GILT_ALTER_TERMIN, RUECKSPRACHE } from '@/lib/verlegung-anfrage';
 import { ladeVerlegungen, frageVerlegungAn, frageHeimrechtAn, verlegungAktion, type Verlegung } from '@/lib/supabase/verlegung';
 
 const heuteIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
@@ -43,6 +44,8 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   const [uhrzeit, setUhrzeit] = useState('');
   const [grund, setGrund] = useState('');
   const [laeuft, setLaeuft] = useState(false);
+  /** Pflicht-Häkchen „persönlich abgesprochen“ (Betreiber 19.12.2026). */
+  const [abgesprochen, setAbgesprochen] = useState(false);
   const [ablehnenId, setAblehnenId] = useState<string | null>(null);
   const [ablehnenGrund, setAblehnenGrund] = useState('');
   const [art, setArt] = useState<'verlegung' | 'heimrecht'>('verlegung');
@@ -102,14 +105,15 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
   async function senden() {
     const offenAnfrage = ohneTermin && !gewaehltOffen;
     if (!key || (!datum && !offenAnfrage)) { setMsg({ kind: 'err', text: 'Bitte Spiel und neues Datum wählen – oder „Neuer Termin steht noch nicht fest“ ankreuzen.' }); return; }
+    if (!abgesprochen) { setMsg({ kind: 'err', text: 'Bitte sprich zuerst persönlich mit dem Kapitän des Gegners und hake das unten an.' }); return; }
     setLaeuft(true); setMsg(null);
     const { error } = await frageVerlegungAn(offenAnfrage
-      ? { key, datum: null, uhrzeit: null, grund: grund.trim() || null, offen: true }
-      : { key, datum, uhrzeit: uhrzeit || null, grund: grund.trim() || null });
+      ? { key, datum: null, uhrzeit: null, grund: grund.trim() || null, offen: true, abgesprochen }
+      : { key, datum, uhrzeit: uhrzeit || null, grund: grund.trim() || null, abgesprochen });
     setLaeuft(false);
     if (error) { setMsg({ kind: 'err', text: error }); return; }
-    setKey(''); setDatum(''); setUhrzeit(''); setGrund(''); setOhneTermin(false);
-    setMsg({ kind: 'ok', text: 'Anfrage geschickt – der Teamcaptain des Gegners bekommt sie in die Glocke.' });
+    setKey(''); setDatum(''); setUhrzeit(''); setGrund(''); setOhneTermin(false); setAbgesprochen(false);
+    setMsg({ kind: 'ok', text: `Anfrage geschickt – der Teamcaptain des Gegners bekommt sie in die Glocke und per E-Mail. ${GILT_ALTER_TERMIN}` });
     void laden();
   }
   async function aktion(v: Verlegung, a: 'bestaetigen' | 'ablehnen' | 'zurueckziehen', g?: string) {
@@ -131,7 +135,8 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
     <div id="spiel-verlegen" style={{ ...karte, scrollMarginTop: 90 }}>
       <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', marginBottom: 4 }}>Spiel verlegen / Heimrecht tauschen</div>
       <p style={{ ...klein, margin: '0 0 12px', lineHeight: 1.55 }}>
-        Der Teamcaptain des Gegners bestätigt, die Ligaleitung wird informiert.
+        <b style={{ color: 'var(--th-text-strong)' }}>{RUECKSPRACHE}</b>{' '}
+        Der Teamcaptain des Gegners bestätigt hier, die Ligaleitung wird informiert. {GILT_ALTER_TERMIN}{' '}
         Ein Spiel muss in seiner Runde nachgeholt werden: Hinrundenspiele bis {datumText(HINRUNDE_ENDE)}, Rückrundenspiele bis {datumText(SAISON_ENDE)}. Später (oder vor dem {datumText(SAISON_START)}) geht es nur mit Freigabe der Ligaleitung.
       </p>
 
@@ -171,6 +176,7 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
             <div key={v.id} style={zeile}>
               <div style={{ fontWeight: 800, color: 'var(--th-text-strong)' }}>{name(v.home_team_id)} – {name(v.away_team_id)}</div>
               <div style={klein}>{v.kind === 'heimrecht' ? <b style={{ color: 'var(--th-text-strong)' }}>Heimrecht tauschen</b> : <>{alterTermin(v)} → <b style={{ color: 'var(--th-text-strong)' }}>{neuerTermin(v)}</b></>} · {STATUS_TEXT[v.status]}</div>
+              {v.status === 'offen' && v.requested_team === teamId && v.kind === 'verlegung' && <div style={{ ...klein, color: 'var(--th-gold)', fontWeight: 700 }}>{GILT_ALTER_TERMIN}</div>}
               {v.status === 'offen' && v.requested_team === teamId && <button type="button" onClick={() => void aktion(v, 'zurueckziehen')} style={{ ...knopf(false, 'var(--th-text-muted)'), alignSelf: 'flex-start', marginTop: 6 }}>Zurückziehen</button>}
             </div>
           ))}
@@ -237,6 +243,12 @@ export function SpielVerlegen({ teamId, vorwahl }: { teamId: string; vorwahl?: {
         </>}
         <label style={{ ...lab, gridColumn: '1 / -1' }}>Grund (freiwillig)<input value={grund} onChange={e => setGrund(e.target.value.slice(0, 200))} placeholder="z. B. Feier im Lokal" style={feld} /></label>
       </div>
+ <label style={{ ...lab, flexDirection: 'row', alignItems: 'flex-start', gap: 8, fontWeight: 700, cursor: 'pointer', marginTop: 10, padding: '10px 12px', borderRadius: 10, border: `1px solid ${abgesprochen ? 'var(--th-line-8)' : 'var(--th-gold)'}`, background: abgesprochen ? 'transparent' : 'rgba(232,184,74,0.10)', color: 'var(--th-text-strong)' }}>
+        <input type="checkbox" checked={abgesprochen} onChange={e => setAbgesprochen(e.target.checked)} style={{ marginTop: 2 }} />
+        <span>Ich habe mit dem Kapitän des Gegners persönlich gesprochen (Anruf oder WhatsApp)
+          <span style={{ display: 'block', fontWeight: 500, fontSize: 12, color: 'var(--th-text-muted)', marginTop: 2 }}>Pflicht. {GILT_ALTER_TERMIN}</span>
+        </span>
+      </label>
       {aussen && <div role="alert" style={{ ...klein, color: 'var(--th-gold)', marginTop: 8, fontWeight: 700 }}>Achtung: Die Ligaleitung muss diesen Termin freigeben, weil {freigabeText(aussen, GRENZEN)}. Nach der Bestätigung des Gegners ist er also noch NICHT fest.</div>}
       <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), marginTop: 12, opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : ohneTermin && !gewaehltOffen ? 'Verlegung ohne Termin anfragen' : gewaehltOffen ? 'Nachholtermin anfragen' : 'Verlegung anfragen'}</button>
       </>)}

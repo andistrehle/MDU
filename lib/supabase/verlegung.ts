@@ -43,7 +43,7 @@ async function post<T>(pfad: string, body: unknown): Promise<{ data: T | null; e
   } catch { return { data: null, error: 'Keine Verbindung – bitte noch einmal versuchen.' }; }
 }
 
-export const frageVerlegungAn = (e: { key: string; datum: string | null; uhrzeit: string | null; grund: string | null; offen?: boolean }) => post<Verlegung>('/api/verlegung', e);
+export const frageVerlegungAn = (e: { key: string; datum: string | null; uhrzeit: string | null; grund: string | null; offen?: boolean; abgesprochen?: boolean }) => post<Verlegung>('/api/verlegung', e);
 export const setzeTerminDirekt = (e: { key: string; datum: string | null; uhrzeit: string | null; grund: string | null; offen?: boolean }) => post<Verlegung>('/api/verlegung', { art: 'direkt', ...e });
 export const frageHeimrechtAn = (e: { key: string; grund: string | null }) => post<Verlegung>('/api/verlegung', { art: 'heimrecht', ...e });
 export const verlegungAktion = (id: string, aktion: string, grund?: string | null, alsLigaleitung = false) =>

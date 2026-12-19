@@ -177,6 +177,14 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   19.03.2027 verlegt und ohne Ligaleitung übernommen): `freigabeGrund` (lib/verlegung-runde.ts, getestet) — Hinrundenspiel mit neuem Termin nach
   `HINRUNDE_ENDE` (24.01.2027) braucht wie ein Termin außerhalb der Saison die FREIGABE der Ligaleitung (`needs_admin`, Status `freigabe`, wird nicht
   von selbst übernommen); das Formular warnt schon beim Datum. „Termin direkt ändern“ der Ligaleitung ist nicht gebunden. Für 2027/28 die Grenze neu setzen.
+  **Offene Verlegungsanfrage: erinnern + warnen** (Betreiber 19.12.2026, Klick-Umfrage; Anlass Gambas – Alptraum: Anfrage am Vortag, Gegner-Kapitän
+  ohne Push hat sie nie gesehen, Alptraum kam nicht): Pflicht-Häkchen „persönlich mit dem Kapitän des Gegners gesprochen“ im Formular UND im Server
+  (`abgesprochen`, Ligaleitung ausgenommen), überall der Satz `GILT_ALTER_TERMIN`. Die Anfrage geht dem Gegner sofort auch per E-Mail zu
+  (`anfrageMail`, `email_logs` Typ `verlegung_anfrage`, Text als automatische Systemnachricht ohne Signatur des Betreibers). `anfragenErinnern()`
+  (stündlich im Postfach-Cron + direkt beim Anfragen): Gegner Glocke + Push + E-Mail 24 h nach der Anfrage, am Vortag 9 Uhr, am Spieltag 9 Uhr (nur
+  ≥ 6 h nach der Anfrage, vor Anwurf, nie zwei in 12 h); Ligaleitung EINE Glocke „Verlegung noch nicht bestätigt“, sobald es < 48 h bis zum Anwurf
+  sind. Rechnung `lib/verlegung-anfrage.ts` (getestet), gemerkt über die Glocken (`related_entity_id` = Anfrage + Titel). Nur `kind 'verlegung'`,
+  Status `offen`, mit altem Termin. Nach dem Anwurf passiert nichts mehr von selbst.
   **Ausweichtermine suchen** (Betreiber 13.12.2026): Zwei MDU-Spiele am selben Abend im selben Lokal sind in der Regel ok —
   so einen Tag NICHT als belegt aussortieren, nur dazuschreiben „im Lokal ist noch ein Spiel“. Ausschlussgründe bleiben: ein Team
   spielt an dem Tag selbst, drei Spiele im Lokal, Termin nach dem Ende der Hin-/Rückrunde (Spielbedingungen 7.2).

@@ -8,6 +8,7 @@
 import { NextResponse, after } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { abholen } from '@/lib/server/postfach';
+import { anfragenErinnern } from '@/lib/server/verlegung';
 import { nachziehen } from '@/lib/server/begegnung-bericht';
 import { entwuerfeSchreiben } from '@/lib/server/postfach-entwurf';
 import { wmAbgleich, wmZeitraum } from '@/lib/server/wm-sport1';
@@ -36,6 +37,8 @@ export async function POST(request: Request) {
     try { const r = await wmAbgleich(); if (!r.ok) console.error('WM-Abgleich:', r.fehler); }
     catch (e) { console.error('WM-Abgleich fehlgeschlagen', e); }
   });
+  // Offene Verlegungsanfragen: Gegner erinnern, Ligaleitung 48 h vor Anwurf warnen (Betreiber 19.12.2026).
+  after(async () => { try { await anfragenErinnern(); } catch (e) { console.error('Verlegungs-Erinnerung fehlgeschlagen', e); } });
   const r = await abholen();
   // Antwort-Entwurf + Notiz für neue Mails (Betreiber 14.12.2026) — nach der Antwort, holt auch Gescheitertes nach.
   after(async () => { try { await entwuerfeSchreiben(); } catch (e) { console.error('Postfach-Entwürfe fehlgeschlagen', e); } });

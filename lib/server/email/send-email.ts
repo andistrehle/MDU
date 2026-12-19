@@ -40,7 +40,8 @@ export type EmailType =
   | 'zusage_reminder'
   | 'match_report_protest'
   | 'premium_kuendigung'
-  | 'premium_danke';
+  | 'premium_danke'
+  | 'verlegung_anfrage';
 
 export type EmailStatus = 'sent' | 'failed' | 'skipped_no_provider';
 
@@ -221,6 +222,9 @@ export function renderRegistrationEmail(input: RegistrationEmailInput): Rendered
     case 'premium_kuendigung':
       // Wird über sendTextEmail mit eigenem Text verschickt, nicht über diese Vorlagen.
       return { subject: 'Eingangsbestätigung deiner Kündigung', text: `Hallo ${name},\n\nwir haben deine Kündigung erhalten.${SIGNATURE}` };
+    case 'verlegung_anfrage':
+      // Wird über sendTextEmail mit eigenem Text verschickt (lib/server/verlegung.ts), nicht über diese Vorlagen.
+      return { subject: 'Verlegung angefragt', text: `Hallo ${name},\n\nzu einem deiner Spiele gibt es eine Verlegungsanfrage.${SIGNATURE}` };
     case 'premium_danke':
       // Wird über sendTextEmail mit eigenem Text verschickt (lib/kaeufer-mail.ts).
       return { subject: 'Danke für deinen Kauf', text: `Hallo ${name},

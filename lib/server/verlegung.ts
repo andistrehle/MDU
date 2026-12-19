@@ -36,6 +36,8 @@ import { isAdminUser, hatTcRechtServer } from './auth';
 import { tcEmpfaenger } from './tc-empfaenger';
 import { erinnerungFaellig } from '@/lib/verlegung-erinnerung';
 import { teamManagerAktiv } from './premium';
+import { anwurfVon, gegnerZeiten, gegnerFaellig, ligaFaellig, GILT_ALTER_TERMIN } from '@/lib/verlegung-anfrage';
+import { sendTextEmail } from './email/send-email';
 
 export type VerlegungStatus = 'offen' | 'freigabe' | 'bestaetigt' | 'uebernommen' | 'abgelehnt' | 'zurueckgezogen';
 export type AnfrageArt = 'verlegung' | 'heimrecht';
@@ -118,10 +120,12 @@ export async function offeneVerlegungsKeys(): Promise<string[]> {
  * `offen`: verlegen OHNE neuen Termin (Betreiber 17.12.2026, Klick-Umfrage) — der Gegner bestätigt wie sonst, danach steht
  * öffentlich „Verlegt – neuer Termin folgt“, und beide Captains werden erinnert, bis ein Termin eingetragen ist.
  */
-export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: string | null; uhrzeit?: string | null; grund?: string | null; offen?: boolean }): Promise<Verlegung> {
+export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: string | null; uhrzeit?: string | null; grund?: string | null; offen?: boolean; abgesprochen?: boolean }): Promise<Verlegung> {
   const b = alleBegegnungen27().find(x => x.key === e.key);
   if (!b) throw new Error('Unbekannte Begegnung.');
   if (!darfFuerTeam(u, b)) throw new Error('Verlegen dürfen nur die Teamcaptains der beiden Teams.');
+  // Pflicht-Häkchen (Betreiber 19.12.2026): erst persönlich absprechen, dann anfragen. Ligaleitung ausgenommen.
+  if (!e.abgesprochen && !isAdminUser(u)) throw new Error('Bitte sprich zuerst persönlich mit dem Kapitän des Gegners und hake das im Formular an.');
   const offen = !!e.offen;
   if (offen && b.terminOffen) throw new Error('Das Spiel ist schon verlegt – trag einfach den neuen Termin ein, sobald er feststeht.');
   if (!offen && !/^\d{4}-\d{2}-\d{2}$/.test(e.datum ?? '')) throw new Error('Bitte ein Datum wählen – oder „Neuer Termin steht noch nicht fest“ ankreuzen.');
@@ -142,10 +146,88 @@ export async function frageVerlegungAn(u: ServerUser, e: { key: string; datum?: 
   const gegner = team === b.home ? b.away : b.home;
   await melde(await tcsVon(gegner), u.id, {
     titel: 'Verlegung angefragt',
-    text: `${team27(team)?.name} möchte verlegen – ${verlegungText(v)}${v.reason ? ` („${v.reason}“)` : ''}. Bitte bestätigen oder ablehnen.`,
+    text: `${team27(team)?.name} möchte verlegen – ${verlegungText(v)}${v.reason ? ` („${v.reason}“)` : ''}. Bitte bestätigen oder ablehnen.${v.old_date ? ' Bis dahin gilt der alte Termin.' : ''}`,
     url: '/mein-team/spielplan#werkzeuge',
   });
+  // E-Mail an den Gegner (erreicht auch Kapitäne ohne Push) und, wenn es schon weniger als 48 h sind, gleich die Ligaleitung.
+  try { await anfrageMail(v, 'neu'); await anfragenErinnern(v.id); } catch (err) { console.error('Verlegungsanfrage: Mail/Warnung fehlgeschlagen', err); }
   return v;
+}
+
+// ── Offene Anfragen: Gegner erinnern, Ligaleitung warnen (Betreiber 19.12.2026) ─────────────────
+// Rechnung in lib/verlegung-anfrage.ts. Gemerkt wird über die Glocken selbst (related_entity_id = Anfrage, Titel je Art).
+
+const SEITE = () => (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mdudarts.de').replace(/\/+$/, '');
+const TITEL_GEGNER = 'Verlegungsanfrage wartet auf dich';
+const TITEL_LIGA = 'Verlegung noch nicht bestätigt';
+
+/** Mail an die Kapitäne des Gegners (Recht „verlegung“). Gesendet wird ehrlich: ohne Mail-Dienst steht es als übersprungen im Protokoll. */
+async function anfrageMail(v: Verlegung, art: 'neu' | 'erinnerung'): Promise<number> {
+  const gegner = v.requested_team === v.home_team_id ? v.away_team_id : v.home_team_id;
+  const ids = await tcsVon(gegner);
+  if (!ids.length) return 0;
+  const { data } = await db().from('profiles').select('email, first_name').in('id', ids);
+  let n = 0;
+  for (const p of (data ?? []) as { email: string | null; first_name: string | null }[]) {
+    if (!p.email) continue;
+    const text = `Hallo${p.first_name ? ` ${p.first_name}` : ''},\n\n`
+      + `dies ist eine automatische Nachricht der MDU-Plattform.\n\n`
+      + (art === 'neu'
+        ? `${team27(v.requested_team)?.name ?? v.requested_team} möchte ein Spiel verlegen und wartet auf deine Antwort:\n`
+        : `Erinnerung: ${team27(v.requested_team)?.name ?? v.requested_team} möchte ein Spiel verlegen, und du hast noch nicht geantwortet:\n`)
+      + `${verlegungText(v)}${v.reason ? `\nGrund: „${v.reason}“` : ''}\n\n`
+      + `Bitte bestätige die Anfrage oder lehne sie ab:\n${SEITE()}/mein-team/spielplan#werkzeuge\n\n`
+      + `Solange du nicht bestätigt hast, gilt der alte Termin – beide Teams müssen antreten.\n\n`
+      + `Diese E-Mail wurde automatisch erzeugt.\n\nMünchner Dart Union\nwww.mdudarts.de`;
+    const r = await sendTextEmail({ type: 'verlegung_anfrage', to: p.email, subject: `${art === 'neu' ? 'Verlegung angefragt' : 'Erinnerung: Verlegungsanfrage offen'}: ${paarung(v)}`, text, relatedEntityType: 'match_reschedules' });
+    if (r.status === 'sent') n++;
+  }
+  return n;
+}
+
+/** Stündlich (Postfach-Cron) und direkt nach dem Anfragen (`nur` = diese Anfrage). */
+export async function anfragenErinnern(nur?: string): Promise<{ gegner: number; liga: number }> {
+  if (!supabaseAdmin) return { gegner: 0, liga: 0 };
+  let q = db().from('match_reschedules').select(SPALTEN).eq('season_id', NEUE_SAISON.id).eq('kind', 'verlegung').eq('status', 'offen').not('old_date', 'is', null);
+  if (nur) q = q.eq('id', nur);
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  const jetzt = new Date();
+  let gegnerN = 0, ligaN = 0;
+  for (const v of (data ?? []) as Verlegung[]) {
+    const anwurf = anwurfVon(v.old_date!, v.old_time);
+    if (jetzt.getTime() >= anwurf.getTime()) continue;
+    const { data: schon } = await db().from('notifications').select('title, created_at').eq('related_entity_id', v.id).in('title', [TITEL_GEGNER, TITEL_LIGA]);
+    const liste = (schon ?? []) as { title: string; created_at: string }[];
+    const anGegner = [...new Set(liste.filter(x => x.title === TITEL_GEGNER).map(x => x.created_at.slice(0, 13)))];
+    const letzte = liste.filter(x => x.title === TITEL_GEGNER).map(x => new Date(x.created_at)).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    const wann = `${termin(v.old_date, v.old_time ?? '20:00')}`;
+    if (gegnerFaellig(gegnerZeiten(new Date(v.created_at), v.old_date!, v.old_time), anwurf, jetzt, anGegner.length, letzte)) {
+      const gegner = v.requested_team === v.home_team_id ? v.away_team_id : v.home_team_id;
+      const an = await tcsVon(gegner);
+      if (an.length) {
+        const text = `${team27(v.requested_team)?.name} wartet auf deine Antwort – ${verlegungText(v)}. Bitte bestätigen oder ablehnen. Solange du nicht bestätigt hast, gilt der alte Termin (${wann}).`;
+        await db().from('notifications').insert(an.map(id => ({
+          recipient_user_id: id, type: 'match_reschedule', title: TITEL_GEGNER, message: text, short_text: text,
+          related_entity_type: 'match_reschedules', related_entity_id: v.id, action_url: '/mein-team/spielplan#werkzeuge',
+        })));
+        await anfrageMail(v, 'erinnerung');
+        gegnerN++;
+      }
+    }
+    if (ligaFaellig(anwurf, jetzt) && !liste.some(x => x.title === TITEL_LIGA)) {
+      const an = await ligaleitung();
+      if (an.length) {
+        const text = `${paarung(v)} (${wann}): ${team27(v.requested_team)?.name} hat eine Verlegung angefragt, der Gegner hat noch nicht geantwortet. Ohne Bestätigung gilt der alte Termin.`;
+        await db().from('notifications').insert(an.map(id => ({
+          recipient_user_id: id, type: 'match_reschedule', title: TITEL_LIGA, message: text, short_text: text,
+          related_entity_type: 'match_reschedules', related_entity_id: v.id, action_url: '/admin/verlegungen',
+        })));
+        ligaN++;
+      }
+    }
+  }
+  return { gegner: gegnerN, liga: ligaN };
 }
 
 // ── Heimrechttausch ──────────────────────────────────────────
