@@ -162,13 +162,29 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
-      {stand && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: -6 }}>
-        {aktualisiert && <span style={{ ...leise, fontSize: 11.5 }}>Stand {aktualisiert.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' })} Uhr</span>}
-        <button type="button" onClick={() => void neuLaden()} disabled={laedt} style={{ ...chip, display: 'inline-flex', alignItems: 'center', gap: 6, opacity: laedt ? 0.6 : 1 }}>
-          <span aria-hidden="true" style={{ display: 'inline-block', animation: laedt ? 'mdu-wm-dreh 0.8s linear infinite' : undefined }}>↻</span>{laedt ? 'Lädt …' : 'Aktualisieren'}
-        </button>
-        <style>{'@keyframes mdu-wm-dreh { to { transform: rotate(360deg); } }'}</style>
-      </div>}
+      {/* Aktualisieren: in Tippübersicht und Rangliste als eigene Leiste mit gefülltem Knopf (Betreiber 19.12.2026 — „sichtbarer“),
+          sonst klein rechts. Lädt bei laufendem Spiel ohnehin jede Minute von selbst nach. */}
+      {stand && (() => {
+        const gross = reiter === 'uebersicht' || reiter === 'rangliste';
+        const uhr = aktualisiert?.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+        return (
+          <div style={gross
+            ? { ...karte, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px 10px 14px', borderColor: 'var(--th-accent)' }
+            : { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: -6 }}>
+            {gross ? (
+              <span style={{ fontFamily: font, fontSize: 13, color: 'var(--th-text-body)', lineHeight: 1.35 }}>
+                <strong style={{ color: 'var(--th-text-strong)' }}>Stand {uhr ?? '–'} Uhr</strong><br />
+                <span style={{ ...leise, fontSize: 11.5 }}>{imSpiel ? 'Lädt jede Minute von selbst nach – oder gleich hier:' : 'Neue Ergebnisse? Hier nachladen:'}</span>
+              </span>
+            ) : uhr && <span style={{ ...leise, fontSize: 11.5 }}>Stand {uhr} Uhr</span>}
+            <button type="button" onClick={() => void neuLaden()} disabled={laedt}
+              style={{ ...(gross ? { ...knopf(true), cursor: 'pointer', flexShrink: 0, fontSize: 14, padding: '11px 16px' } : chip), display: 'inline-flex', alignItems: 'center', gap: 6, opacity: laedt ? 0.6 : 1 }}>
+              <span aria-hidden="true" style={{ display: 'inline-block', animation: laedt ? 'mdu-wm-dreh 0.8s linear infinite' : undefined }}>↻</span>{laedt ? 'Lädt …' : 'Aktualisieren'}
+            </button>
+            <style>{'@keyframes mdu-wm-dreh { to { transform: rotate(360deg); } }'}</style>
+          </div>
+        );
+      })()}
       {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <StartFrage t={teilnahme} mitName={nameFrage} ueberspringen={ueberspringen} /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
