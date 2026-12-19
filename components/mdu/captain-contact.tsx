@@ -160,3 +160,21 @@ export function KapitaenKontakt({ teamName, eintrag, kompakt }: { teamName: stri
     </div>
   );
 }
+
+/** Teamseite, Karte „Team Info“: Nummer des Kapitäns mit Anrufen/WhatsApp — nur für eingeloggte Kapitäne/Co-Captains/Ligaleitung. */
+export function TeamKapitaenNummer({ teamId }: { teamId: string }) {
+  const nummern = useKapitaenNummern();
+  const e = nummern?.[teamId];
+  if (!e) return null;
+  const tel = e.phone.replace(/\s+/g, '');
+  const wa = e.whatsapp ?? `https://wa.me/${tel.replace(/[^\d]/g, '')}`;
+  const knopf: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 8, textDecoration: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5, border: '1.5px solid var(--th-win)', color: 'var(--th-win)', whiteSpace: 'nowrap' };
+  return (
+    <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+      <b style={{ color: 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>{e.phone}</b>
+      <a href={`tel:${tel}`} style={{ ...knopf, background: 'var(--th-win)', color: '#fff' }}><Icon name="phone" size={13} stroke={2} /> Anrufen</a>
+      <a href={wa} target="_blank" rel="noopener noreferrer" style={knopf}>WhatsApp</a>
+      <span style={{ flexBasis: '100%', fontSize: 11.5, color: 'var(--th-text-faint)' }}>Nummer des TC – nur für eingeloggte Kapitäne sichtbar</span>
+    </span>
+  );
+}

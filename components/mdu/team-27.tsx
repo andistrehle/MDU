@@ -10,6 +10,7 @@
 
 import Link from 'next/link';
 import { Icon } from './icon';
+import { TeamKapitaenNummer } from './captain-contact';
 import { TeamSpielplan27, type ErgebnisMap27 } from './spielplan-27';
 import type { TabellenZeile } from '@/lib/tabelle-2027';
 import type { EinzelZeile } from '@/lib/einzelrangliste-2027';
@@ -84,6 +85,7 @@ export function Uebersicht27({ teamId, color, seasonName, ligaName, ligaHref, ve
                   ? <span><span style={{ color: 'var(--th-text-dim)', marginRight: 4 }}>TC:</span>{captain}</span>
                   : <span style={{ color: 'var(--th-text-faint)', fontStyle: 'italic' }}>Teamcaptain noch nicht eingetragen</span>}
                 {coCaptain && <span style={{ display: 'block', marginTop: 3 }}><span style={{ color: 'var(--th-text-dim)', marginRight: 4 }}>Co-TC:</span>{coCaptain}</span>}
+                {captain && <TeamKapitaenNummer teamId={teamId} />}
               </span>
             </div>
           </div>
