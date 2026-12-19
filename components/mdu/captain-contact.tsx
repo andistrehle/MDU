@@ -164,8 +164,20 @@ export function KapitaenKontakt({ teamName, eintrag, kompakt }: { teamName: stri
 /** Teamseite, Karte „Team Info“: Nummer des Kapitäns mit Anrufen/WhatsApp — nur für eingeloggte Kapitäne/Co-Captains/Ligaleitung. */
 export function TeamKapitaenNummer({ teamId }: { teamId: string }) {
   const nummern = useKapitaenNummern();
+  // Nicht eingeloggt → Hinweis; eingeloggte Spieler ohne Kapitänsrecht sehen nichts (Betreiber 19.12.2026).
+  const [gast, setGast] = useState(false);
+  useEffect(() => {
+    let weg = false;
+    (async () => {
+      const { data } = supabase ? await supabase.auth.getSession() : { data: { session: null } };
+      if (!weg) setGast(!data.session);
+    })();
+    return () => { weg = true; };
+  }, []);
   const e = nummern?.[teamId];
-  if (!e) return null;
+  if (!e) return gast
+    ? <a href="/login" style={{ display: 'block', marginTop: 6, fontSize: 12, color: 'var(--th-text-faint)', textDecoration: 'underline' }}>Als Kapitän einloggen, um die Telefonnummer zu sehen</a>
+    : null;
   const tel = e.phone.replace(/\s+/g, '');
   const wa = e.whatsapp ?? `https://wa.me/${tel.replace(/[^\d]/g, '')}`;
   const knopf: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 11px', borderRadius: 8, textDecoration: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5, border: '1.5px solid var(--th-win)', color: 'var(--th-win)', whiteSpace: 'nowrap' };
