@@ -487,7 +487,12 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
                 {sichtbar.map(s => {
                   const laeuft = !fertig(s) && !tippOffen(s, jetzt);
                   const zw = laeuft ? stand.live?.find(x => x[0] === s.id) : undefined;
-                  return <th key={s.id} title={zw ? 'Zwischenstand, Spiel läuft' : undefined} style={{ ...kopf, fontFamily: 'var(--font-jetbrains-mono)', fontSize: laeuft && !zw ? 11 : 13, color: laeuft ? 'var(--th-loss)' : 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>{fertig(s) ? `${s.sets_a}:${s.sets_b}` : zw ? `●${zw[1]}:${zw[2]}` : laeuft ? '● live' : '-:-'}</th>;
+                  // Anwurfzeit über dem Live-Ergebnis bzw. über „-:-“, solange das Spiel nicht fertig ist (Betreiber 19.12.2026).
+                  const uhr = !fertig(s) && s.beginn ? new Date(s.beginn).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : null;
+                  return <th key={s.id} title={zw ? 'Zwischenstand, Spiel läuft' : undefined} style={{ ...kopf, verticalAlign: 'bottom', fontFamily: 'var(--font-jetbrains-mono)', fontSize: laeuft && !zw ? 11 : 13, color: laeuft ? 'var(--th-loss)' : 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>
+                    {uhr && <span title={`Anwurf ${uhr} Uhr`} style={{ display: 'block', fontSize: 10.5, fontWeight: 500, color: 'var(--th-text-muted)', lineHeight: 1.3 }}>{uhr}</span>}
+                    {fertig(s) ? `${s.sets_a}:${s.sets_b}` : zw ? `●${zw[1]}:${zw[2]}` : laeuft ? '● live' : '-:-'}
+                  </th>;
                 })}
                 <th style={{ ...kopf, minWidth: BREITE.p }}>P</th>
                 <th style={{ ...kopf, minWidth: BREITE.g, paddingRight: 10, fontWeight: 800, color: 'var(--th-text-strong)' }}>G</th>
