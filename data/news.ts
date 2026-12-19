@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-31-fiakerstueberl-absage",
+    "date": "2026-12-19",
+    "title": "Kein Ranking am 31.12.2026 im Fiakerstüberl",
+    "teaser": "Das Ranking am Donnerstag, 31.12.2026 im Fiakerstüberl fällt aus: GESCHLOSSEN.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Donnerstag, 31.12.2026** gibt es im **Fiakerstüberl** kein Ranking. Grund: GESCHLOSSEN. Der Termin steht durchgestrichen im Wochenplan. Danach läuft wieder alles wie gewohnt."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2026-12-31-aubinger-boazn-absage",
     "date": "2026-12-18",
     "title": "Kein Ranking am 31.12.2026 im Aubinger Boazn",

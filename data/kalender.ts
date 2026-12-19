@@ -300,6 +300,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": "Lokal geschlossen"
   },
   {
+    "id": "2026-12-31-fiakerstueberl-absage",
+    "date": "2026-12-31",
+    "venueId": "fiakerstueberl",
+    "art": "absage",
+    "time": null,
+    "note": "GESCHLOSSEN"
+  },
+  {
     "id": "2027-01-02-fiakerstueberl-zusatz",
     "date": "2027-01-02",
     "venueId": "fiakerstueberl",
