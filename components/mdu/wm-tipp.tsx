@@ -437,12 +437,13 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
   const alle = useMemo(() => tippsAus(stand), [stand]);
   const [proSeite, setProSeite] = useState(3);
   const [seite, setSeite] = useState(0);
-  // So viele Spiele, wie neben Pos/+/-/P/G und mindestens 80 px Name in die Karte passen (Handy ≈ 3).
+  // So viele Spiele, wie neben Pos/+/-/P/G und mindestens 80 px Name in die Karte passen — aber IMMER mindestens 3 wie bei
+  // Kicktipp (Betreiber 19.12.2026; am schmalen Handy wird dann der Name kürzer). Auch die letzte Seite zeigt volle 3.
   const kasten = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = kasten.current;
     if (!el) return;
-    const messen = () => setProSeite(Math.max(2, Math.min(8, Math.floor((el.clientWidth - BREITE.rest + (ganz ? BREITE.diff : 0) - 80) / BREITE.spiel))));
+    const messen = () => setProSeite(Math.max(3, Math.min(8, Math.floor((el.clientWidth - BREITE.rest + (ganz ? BREITE.diff : 0) - 80) / BREITE.spiel))));
     messen();
     const ro = new ResizeObserver(messen); ro.observe(el);
     return () => ro.disconnect();
@@ -460,7 +461,8 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
   if (!tag) return null;
   const seiten = Math.max(1, Math.ceil(spiele.length / proSeite));
   const s0 = Math.min(seite, seiten - 1);
-  const sichtbar = spiele.slice(s0 * proSeite, s0 * proSeite + proSeite);
+  const ab = Math.max(0, Math.min(s0 * proSeite, spiele.length - proSeite));
+  const sichtbar = spiele.slice(ab, ab + proSeite);
   const kz = kuerzelFuer(spiele);
   const grund = sicht === 'liga' ? stand.zeilenLiga : sicht === 'team' ? stand.zeilenTeam : stand.zeilen;
   const zeilen = tagesStand(grund, stand.spiele, tag, alle);
@@ -538,7 +540,7 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
               })}
             </tbody>
           </table>
-          {seiten > 1 && <p style={{ ...leise, fontSize: 11.5, margin: 0, padding: '8px 12px', textAlign: 'center' }}>Spiele {s0 * proSeite + 1}–{Math.min(spiele.length, (s0 + 1) * proSeite)} von {spiele.length}</p>}
+          {seiten > 1 && <p style={{ ...leise, fontSize: 11.5, margin: 0, padding: '8px 12px', textAlign: 'center' }}>Spiele {ab + 1}–{Math.min(spiele.length, ab + proSeite)} von {spiele.length}</p>}
         </div>
       )}
     </div>
