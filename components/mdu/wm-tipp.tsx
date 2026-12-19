@@ -6,7 +6,7 @@
 // Solange WM_TIPP_LIVE = false, sieht nur die Ligaleitung die Seite.
 // ============================================================
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth/auth-context';
 import { canManageLeague } from '@/lib/auth/roles';
@@ -153,6 +153,26 @@ export function WmTipp() {
   const ueberspringen = () => { try { localStorage.setItem('mdu-wm-tippname-frage', '1'); } catch { /* egal */ } setUebersprungen(true); };
   const mitLeiste = reiter === 'tippen' || reiter === 'uebersicht' || reiter === 'rangliste';
 
+  const aktLeiste = (gross: boolean) => {
+    const uhr = aktualisiert?.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
+    return (
+      <div style={gross
+        ? { ...karte, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px 10px 14px', borderColor: 'var(--th-accent)' }
+        : { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: -6 }}>
+        {gross ? (
+          <span style={{ fontFamily: font, fontSize: 13, color: 'var(--th-text-body)', lineHeight: 1.35 }}>
+            <strong style={{ color: 'var(--th-text-strong)' }}>Stand {uhr ?? '–'} Uhr</strong><br />
+            <span style={{ ...leise, fontSize: 11.5 }}>{imSpiel ? 'Lädt jede Minute von selbst nach – oder gleich hier:' : 'Neue Ergebnisse? Hier nachladen:'}</span>
+          </span>
+        ) : uhr && <span style={{ ...leise, fontSize: 11.5 }}>Stand {uhr} Uhr</span>}
+        <button type="button" onClick={() => void neuLaden()} disabled={laedt}
+          style={{ ...(gross ? { ...knopf(true), cursor: 'pointer', flexShrink: 0, fontSize: 14, padding: '11px 16px' } : chip), display: 'inline-flex', alignItems: 'center', gap: 6, opacity: laedt ? 0.6 : 1 }}>
+          <span aria-hidden="true" style={{ display: 'inline-block', animation: laedt ? 'mdu-wm-dreh 0.8s linear infinite' : undefined }}>↻</span>{laedt ? 'Lädt …' : 'Aktualisieren'}
+        </button>
+        <style>{'@keyframes mdu-wm-dreh { to { transform: rotate(360deg); } }'}</style>
+      </div>
+    );
+  };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {!WM_TIPP_LIVE && <div style={{ ...karte, borderColor: 'var(--th-gold)', ...leise }}>Vorschau – nur für die Ligaleitung sichtbar. Live geht es mit <code>WM_TIPP_LIVE</code> in lib/wm-tipp.ts.</div>}
@@ -162,29 +182,9 @@ export function WmTipp() {
           <button key={k} type="button" onClick={() => setReiter(k)} style={{ ...chip, ...(reiter === k ? chipAn : {}) }}>{t}</button>
         ))}
       </nav>
-      {/* Aktualisieren: in Tippübersicht und Rangliste als eigene Leiste mit gefülltem Knopf (Betreiber 19.12.2026 — „sichtbarer“),
-          sonst klein rechts. Lädt bei laufendem Spiel ohnehin jede Minute von selbst nach. */}
-      {stand && (() => {
-        const gross = reiter === 'uebersicht' || reiter === 'rangliste';
-        const uhr = aktualisiert?.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-        return (
-          <div style={gross
-            ? { ...karte, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 12px 10px 14px', borderColor: 'var(--th-accent)' }
-            : { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, marginTop: -6 }}>
-            {gross ? (
-              <span style={{ fontFamily: font, fontSize: 13, color: 'var(--th-text-body)', lineHeight: 1.35 }}>
-                <strong style={{ color: 'var(--th-text-strong)' }}>Stand {uhr ?? '–'} Uhr</strong><br />
-                <span style={{ ...leise, fontSize: 11.5 }}>{imSpiel ? 'Lädt jede Minute von selbst nach – oder gleich hier:' : 'Neue Ergebnisse? Hier nachladen:'}</span>
-              </span>
-            ) : uhr && <span style={{ ...leise, fontSize: 11.5 }}>Stand {uhr} Uhr</span>}
-            <button type="button" onClick={() => void neuLaden()} disabled={laedt}
-              style={{ ...(gross ? { ...knopf(true), cursor: 'pointer', flexShrink: 0, fontSize: 14, padding: '11px 16px' } : chip), display: 'inline-flex', alignItems: 'center', gap: 6, opacity: laedt ? 0.6 : 1 }}>
-              <span aria-hidden="true" style={{ display: 'inline-block', animation: laedt ? 'mdu-wm-dreh 0.8s linear infinite' : undefined }}>↻</span>{laedt ? 'Lädt …' : 'Aktualisieren'}
-            </button>
-            <style>{'@keyframes mdu-wm-dreh { to { transform: rotate(360deg); } }'}</style>
-          </div>
-        );
-      })()}
+      {/* Aktualisieren: in Tippübersicht und Rangliste als eigene Leiste DIREKT ÜBER DER TABELLE (`aktLeiste(true)`, Betreiber
+          19.12.2026), sonst klein rechts. Lädt bei laufendem Spiel ohnehin jede Minute von selbst nach. */}
+      {stand && reiter !== 'uebersicht' && reiter !== 'rangliste' && aktLeiste(false)}
       {!stand || !reiter ? <p style={leise}>Lade …</p> : frage && teilnahme ? <StartFrage t={teilnahme} mitName={nameFrage} ueberspringen={ueberspringen} /> : (
         <>
           {mitLeiste && tage.length > 0 && <SpieltagLeiste tage={tage} idx={tagIdx} setIdx={setTagIdx} tipps={tipps} jetzt={jetzt} />}
@@ -196,8 +196,8 @@ export function WmTipp() {
               <Spiele live={stand.live} tag={tag} tipps={tipps} setTipps={setTipps} ich={stand.ich.id} jetzt={jetzt} weiter={tagIdx < tage.length - 1 ? () => { setTagIdx(tagIdx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); } : null} />
             </>
             : reiter === 'vorab' ? <Vorab spiele={stand.spiele} vorab={vorab} setVorab={nv => { setVorab(nv); if (stand.bonusGesperrt && vorabVollstaendig(nv)) void laden(); }} ich={stand.ich.id} jetzt={jetzt} weiter={() => { setReiter('tippen'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
-            : reiter === 'uebersicht' ? <Uebersicht stand={stand} tag={tag} jetzt={jetzt} />
-            : reiter === 'rangliste' ? <Rangliste stand={stand} tag={tag} teilnahme={teilnahme} />
+            : reiter === 'uebersicht' ? <Uebersicht stand={stand} tag={tag} jetzt={jetzt} leiste={aktLeiste(true)} />
+            : reiter === 'rangliste' ? <Rangliste stand={stand} tag={tag} teilnahme={teilnahme} leiste={aktLeiste(true)} />
             : <Regeln teilnahme={teilnahme} />}
         </>
       )}
@@ -327,7 +327,7 @@ const basis = (st: Stand, sicht: Sicht) => sicht === 'team' ? st.zeilenTeam : st
 const tippsAus = (st: Stand): WmTipp[] => st.sichtbar.map(([spiel_id, user_id, sets_a, sets_b]) => ({ spiel_id, user_id, sets_a, sets_b }));
 
 /** Tippübersicht: Umschalter „Spiele“ · „Bonus-Tipps“ (Betreiber 12.12.2026, Klick-Umfrage). */
-function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date }) {
+function Uebersicht({ stand, tag, jetzt, leiste }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; leiste: ReactNode }) {
   const [art, setArt] = useState<'spiele' | 'alle' | 'bonus'>('spiele');
   // „Alle Spiele“ (Betreiber 13.12.2026, Klick-Umfrage): dieselbe Tabelle über jedes bisher begonnene Spiel der WM.
   const ganzeWm = useMemo<WmSpieltag>(() => ({ nr: 0, datum: null, spiele: stand.spiele.filter(s => !tippOffen(s, jetzt)) }), [stand, jetzt]);
@@ -340,9 +340,9 @@ function Uebersicht({ stand, tag, jetzt }: { stand: Stand; tag: WmSpieltag | nul
         <button type="button" onClick={() => setArt('bonus')} style={{ ...chip, ...(art === 'bonus' ? chipAn : {}) }}>Bonus-Tipps</button>
       </div>
       {art === 'spiele'
-        ? <SpieleUebersicht key="tag" stand={stand} tag={tag} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />
-        : art === 'alle' ? <SpieleUebersicht key="alle" stand={stand} tag={ganzeWm} jetzt={jetzt} sicht={sicht} setSicht={setSicht} ganz />
-        : <BonusUebersicht stand={stand} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />}
+        ? <SpieleUebersicht key="tag" leiste={leiste} stand={stand} tag={tag} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />
+        : art === 'alle' ? <SpieleUebersicht key="alle" leiste={leiste} stand={stand} tag={ganzeWm} jetzt={jetzt} sicht={sicht} setSicht={setSicht} ganz />
+        : <BonusUebersicht leiste={leiste} stand={stand} jetzt={jetzt} sicht={sicht} setSicht={setSicht} />}
     </div>
   );
 }
@@ -351,7 +351,7 @@ const statusStil = (st: BonusStatus): CSSProperties => st === 'treffer'
   ? { color: 'var(--th-win)', fontWeight: 800 }
   : st === 'raus' ? { color: 'var(--th-text-faint)', textDecoration: 'line-through' } : { color: 'var(--th-text-strong)' };
 
-function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
+function BonusUebersicht({ stand, jetzt, sicht, setSicht, leiste }: { leiste: ReactNode; stand: Stand; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void }) {
   const { ich, spiele, auswertung } = stand;
   const vonUser = useMemo(() => new Map((stand.bonus ?? []).map(b => [b[0], b])), [stand.bonus]);
   if (stand.bonusGesperrt) return <div style={karte}><p style={{ ...leise, margin: 0 }}>Die Bonus-Tipps der anderen siehst du, sobald du deine Vorab-Tipps nachgetragen hast (Reiter „Vorab nachtragen“) – spätestens mit dem Anpfiff der 2. Runde am {new Date(nachtragSchluss(spiele)).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} Uhr.</p></div>;
@@ -380,6 +380,7 @@ function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetz
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <SichtWahl ich={ich} sicht={sicht} setSicht={setSicht} />
+      {leiste}
       {!daten.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier hat niemand Bonus-Tipps abgegeben.</p></div> : <>
         <div style={{ ...karte, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontFamily: font, fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', marginBottom: 2 }}>So wurde getippt <span style={{ ...leise, fontWeight: 400 }}>({daten.length} Tipper)</span></div>
@@ -432,7 +433,7 @@ function BonusUebersicht({ stand, jetzt, sicht, setSicht }: { stand: Stand; jetz
  */
 /** Spaltenbreiten der Tippübersicht in px (ohne Name); `rest` = alles außer Name und Spielen. */
 const BREITE = { pos: 30, diff: 28, p: 26, g: 40, spiel: 46, rest: 30 + 28 + 26 + 40 + 24 };
-function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void; ganz?: boolean }) {
+function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false, leiste }: { leiste: ReactNode; stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void; ganz?: boolean }) {
   const { ich } = stand;
   const alle = useMemo(() => tippsAus(stand), [stand]);
   const [proSeite, setProSeite] = useState(3);
@@ -480,6 +481,7 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
       <p style={{ ...leise, margin: 0 }}>Die Tipps der anderen siehst du ab dem Anpfiff des jeweiligen Spiels. Grün = genaues Ergebnis ({PUNKTE.genau}), hellgrün = richtiger Sieger ({PUNKTE.sieger}). {ganz
         ? <>Alle bisher begonnenen Spiele der WM, geöffnet beim aktuellen – mit ◀ zurückblättern. P = Punkte aus allen Spieltipps, G = gesamt (mit Vorab- und Bonuspunkten).</>
         : <>P = Punkte an diesem Spieltag, G = gesamt, +/- = Plätze gegenüber vor dem Spieltag.</>}</p>
+      {leiste}
       {ganz && !spiele.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Es hat noch kein Spiel begonnen.</p></div>
         : !zeilen.length ? <div style={karte}><p style={{ ...leise, margin: 0 }}>Hier tippt noch niemand mit.</p></div> : (
         <div ref={kasten} style={{ ...karte, padding: '6px 0 0', overflow: 'hidden' }}>
@@ -660,7 +662,7 @@ const zusammensetzung = (z: WmZeile) => [
   z.bonus ? `+${z.bonus} Bonusfragen` : '',
 ].filter(Boolean).join(' · ');
 
-function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | null; teilnahme: Teilnahme | null }) {
+function Rangliste({ stand, tag, teilnahme, leiste }: { leiste: ReactNode; stand: Stand; tag: WmSpieltag | null; teilnahme: Teilnahme | null }) {
   const { ich } = stand;
   const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
   const [art, setArt] = useState<'gesamt' | 'tag'>('gesamt');
@@ -680,6 +682,7 @@ function Rangliste({ stand, tag, teilnahme }: { stand: Stand; tag: WmSpieltag | 
         : `${stand.teilnehmer} tippen mit. Punkte je Spiel: genaues Ergebnis ${PUNKTE.genau}, richtiger Sieger ${PUNKTE.sieger}. Halbfinale, Finale und Weltmeister aus den Vorab-Tipps zählen, sobald die Runde erreicht ist; die Bonusfragen (180er, Neun-Darter, bester Deutscher), sobald sie feststehen. Gleichstand: mehr genaue Ergebnisse, dann mehr richtige Sieger.`}</p>
       {sicht === 'team' && <p style={{ ...leise, margin: 0 }}>{WM_TEAM_HINWEIS}</p>}
       {sicht !== 'team' && teilnahme?.nurTeam && <p style={{ ...leise, margin: 0, color: 'var(--th-text-strong)' }}>Du spielst nur im Team mit – hier tauchst du deshalb nicht auf.</p>}
+      {leiste}
       {!liste.length ? <p style={leise}>{art === 'tag' ? 'Für diesen Spieltag gibt es noch keine gewerteten Tipps.' : 'Hier tippt noch niemand.'}</p> : (
         <div style={{ ...karte, padding: 0, overflow: 'hidden' }}>
           {liste.map(z => (
