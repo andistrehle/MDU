@@ -77,6 +77,28 @@ describe('abgleichen', () => {
     expect(abgleichen(db, q, jetzt).aendern[0].felder).toEqual({ beginn: '2026-12-16T19:50:00.000Z' });
   });
 
+  it('liefert den Zwischenstand eines laufenden Spiels in der Richtung der DB – und speichert ihn nicht', () => {
+    const jetzt = new Date('2026-12-19T15:20:00Z');
+    const q = sport1Lesen(antwort([{ ...roh('2', 'ROUND_OF_128', '2026-12-19T14:28:00.000Z', 'Ratajski, Krzysztof', 'Long, Jim'), period: 'FIRST_PERIOD', isLive: true, homeScore: 2, awayScore: 0 }]));
+    expect([q[0].liveA, q[0].liveB, q[0].setsA, q[0].fertig]).toEqual([2, 0, null, false]);
+    // In der DB steht die Paarung umgekehrt: Long – Ratajski → 0:2
+    const db = [spiel('z', 'r1', 5, 'Jim Long', 'Krzysztof Ratajski', '2026-12-19T14:28:00.000Z')];
+    const r = abgleichen(db, q, jetzt);
+    expect(r.live).toEqual([['z', 0, 2]]);
+    expect(r.aendern).toEqual([]);
+    expect(r.ergebnisse).toBe(0);
+  });
+
+  it('kein Zwischenstand für fertige oder noch nicht begonnene Spiele', () => {
+    const jetzt = new Date('2026-12-19T15:20:00Z');
+    const q = sport1Lesen(antwort([
+      { ...roh('1', 'ROUND_OF_128', '2026-12-19T13:35:00.000Z', 'Chisnall, Dave', 'Ashton, Lisa'), period: 'FULL_TIME', homeScore: 3, awayScore: 0 },
+      { ...roh('3', 'ROUND_OF_128', '2026-12-19T16:00:00.000Z', 'Noppert, Danny', 'Hall, Tom'), period: 'PRE_MATCH', homeScore: 0, awayScore: 0 },
+    ]));
+    const db = [spiel('a', 'r1', 1, 'Dave Chisnall', 'Lisa Ashton', '2026-12-19T13:35:00.000Z'), spiel('b', 'r1', 2, 'Danny Noppert', 'Tom Hall', '2026-12-19T16:00:00.000Z')];
+    expect(abgleichen(db, q, jetzt).live).toEqual([]);
+  });
+
   it('macht ein Spiel, dessen Beginn vorbei ist, nie wieder auf', () => {
     const jetzt = new Date('2026-12-16T20:00:00Z');
     const db = [spiel('y', 'r1', 2, 'Luke Littler', 'Christian Kist', '2026-12-16T19:50:00.000Z')];

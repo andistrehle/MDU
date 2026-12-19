@@ -18,7 +18,7 @@ import {
   type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; bonusGesperrt?: boolean; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; bonusGesperrt?: boolean; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; live?: [string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -95,6 +95,22 @@ export function WmTipp() {
   useEffect(() => { if (darf) queueMicrotask(() => void laden()); }, [darf, laden]);
   // Knopf „Aktualisieren“ (Betreiber 13.12.2026): holt Stand, Ergebnisse und Tipps neu, ohne die Seite neu zu laden.
   const neuLaden = async () => { if (laedt) return; setLaedt(true); try { await laden(); } finally { setLaedt(false); } };
+  // Läuft ein Spiel (oder beginnt in den nächsten Minuten), lädt die Seite jede Minute von selbst nach (Betreiber 19.12.2026,
+  // Klick-Umfrage) — nur solange sie sichtbar ist; kommt man zurück und der Stand ist älter als eine Minute, sofort.
+  const imSpiel = useMemo(() => (stand?.spiele ?? []).some(s => {
+    if (s.sets_a != null || !s.beginn) return false;
+    const ab = new Date(s.beginn).getTime() - jetzt.getTime();
+    return ab < 10 * 60_000 && ab > -5 * 3600_000;
+  }), [stand, jetzt]);
+  useEffect(() => {
+    if (!darf || !imSpiel) return;
+    let zuletzt = Date.now();
+    const holen = () => { if (document.visibilityState !== 'visible') return; zuletzt = Date.now(); void laden(); };
+    const takt = setInterval(holen, 60_000);
+    const zurueck = () => { if (Date.now() - zuletzt > 60_000) holen(); };
+    document.addEventListener('visibilitychange', zurueck);
+    return () => { clearInterval(takt); document.removeEventListener('visibilitychange', zurueck); };
+  }, [darf, imSpiel, laden]);
 
   const tage = useMemo(() => spieltage(stand?.spiele ?? []), [stand]);
 
@@ -161,7 +177,7 @@ export function WmTipp() {
                 <span style={{ fontFamily: font, fontSize: 13.5, color: 'var(--th-text-strong)' }}><strong>Deine Vorab-Tipps fehlen noch</strong> – Abgabe bis {tagText(vorabSchluss(stand.spiele))}, {zeitText(vorabSchluss(stand.spiele))} Uhr ({restText(vorabSchluss(stand.spiele), jetzt)}).</span>
                 <button type="button" onClick={() => setReiter('vorab')} style={{ ...knopf(true), border: 'none', cursor: 'pointer' }}>Jetzt tippen</button>
               </div>}
-              <Spiele tag={tag} tipps={tipps} setTipps={setTipps} ich={stand.ich.id} jetzt={jetzt} weiter={tagIdx < tage.length - 1 ? () => { setTagIdx(tagIdx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); } : null} />
+              <Spiele live={stand.live} tag={tag} tipps={tipps} setTipps={setTipps} ich={stand.ich.id} jetzt={jetzt} weiter={tagIdx < tage.length - 1 ? () => { setTagIdx(tagIdx + 1); window.scrollTo({ top: 0, behavior: 'smooth' }); } : null} />
             </>
             : reiter === 'vorab' ? <Vorab spiele={stand.spiele} vorab={vorab} setVorab={nv => { setVorab(nv); if (stand.bonusGesperrt && vorabVollstaendig(nv)) void laden(); }} ich={stand.ich.id} jetzt={jetzt} weiter={() => { setReiter('tippen'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
             : reiter === 'uebersicht' ? <Uebersicht stand={stand} tag={tag} jetzt={jetzt} />
@@ -218,7 +234,7 @@ function SpieltagLeiste({ tage, idx, setIdx, tipps, jetzt }: { tage: WmSpieltag[
 
 // ── Tippen ────────────────────────────────────────────────
 
-function Spiele({ tag, tipps, setTipps, ich, jetzt, weiter }: { tag: WmSpieltag | null; tipps: Map<string, [number, number]>; setTipps: (m: Map<string, [number, number]>) => void; ich: string; jetzt: Date; weiter: (() => void) | null }) {
+function Spiele({ tag, tipps, setTipps, ich, jetzt, weiter, live }: { live?: [string, number, number][]; tag: WmSpieltag | null; tipps: Map<string, [number, number]>; setTipps: (m: Map<string, [number, number]>) => void; ich: string; jetzt: Date; weiter: (() => void) | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [fehler, setFehler] = useState<{ id: string; text: string } | null>(null);
   if (!tag) return <div style={karte}><p style={{ ...leise, margin: 0 }}>Der Spielplan kommt nach der Auslosung. Bis dahin kannst du schon die Vorab-Tipps abgeben.</p></div>;
@@ -248,7 +264,7 @@ function Spiele({ tag, tipps, setTipps, ich, jetzt, weiter }: { tag: WmSpieltag 
           <div key={s.id} style={karte}>
             <div style={{ ...leise, fontSize: 11.5, display: 'flex', justifyContent: 'space-between', gap: 8 }}>
               <span>{zeitText(s.beginn)}{s.beginn ? ' Uhr' : ''} · {rundenName(s.runde)} · Best of {s.ziel * 2 - 1}</span>
-              {fertig(s) ? <strong style={{ color: 'var(--th-text-strong)' }}>Ergebnis {s.sets_a}:{s.sets_b}</strong> : !auf ? <span style={{ color: 'var(--th-loss)', fontWeight: 700 }}>● läuft</span> : null}
+              {fertig(s) ? <strong style={{ color: 'var(--th-text-strong)' }}>Ergebnis {s.sets_a}:{s.sets_b}</strong> : !auf ? <span style={{ color: 'var(--th-loss)', fontWeight: 700 }}>● läuft{(() => { const l = live?.find(x => x[0] === s.id); return l ? ` · ${l[1]}:${l[2]}` : ''; })()}</span> : null}
             </div>
             <div style={{ fontFamily: font, fontWeight: 800, fontSize: 15, color: 'var(--th-text-strong)', margin: '6px 0 10px' }}>{s.spieler_a} <span style={{ color: 'var(--th-text-faint)', fontWeight: 500 }}>–</span> {s.spieler_b}</div>
             {auf ? (
@@ -470,7 +486,8 @@ function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false }: 
                 <th style={{ ...kopf, ...nameZelle }}>Name</th>
                 {sichtbar.map(s => {
                   const laeuft = !fertig(s) && !tippOffen(s, jetzt);
-                  return <th key={s.id} style={{ ...kopf, fontFamily: 'var(--font-jetbrains-mono)', fontSize: laeuft ? 11 : 13, color: laeuft ? 'var(--th-loss)' : 'var(--th-text-strong)' }}>{fertig(s) ? `${s.sets_a}:${s.sets_b}` : laeuft ? '● live' : '-:-'}</th>;
+                  const zw = laeuft ? stand.live?.find(x => x[0] === s.id) : undefined;
+                  return <th key={s.id} title={zw ? 'Zwischenstand, Spiel läuft' : undefined} style={{ ...kopf, fontFamily: 'var(--font-jetbrains-mono)', fontSize: laeuft && !zw ? 11 : 13, color: laeuft ? 'var(--th-loss)' : 'var(--th-text-strong)', whiteSpace: 'nowrap' }}>{fertig(s) ? `${s.sets_a}:${s.sets_b}` : zw ? `●${zw[1]}:${zw[2]}` : laeuft ? '● live' : '-:-'}</th>;
                 })}
                 <th style={{ ...kopf, minWidth: BREITE.p }}>P</th>
                 <th style={{ ...kopf, minWidth: BREITE.g, paddingRight: 10, fontWeight: 800, color: 'var(--th-text-strong)' }}>G</th>

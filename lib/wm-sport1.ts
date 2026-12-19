@@ -30,7 +30,9 @@ const RUNDE: Record<string, Runde> = {
   ROUND_OF_128: 'r1', ROUND_OF_64: 'r2', ROUND_OF_32: 'r3', ROUND_OF_16: 'r4', QUARTER_FINALS: 'vf', SEMI_FINALS: 'hf', FINAL: 'f',
 };
 
-export interface Sport1Spiel { id: string; runde: Runde; start: string | null; a: string; b: string; setsA: number | null; setsB: number | null; fertig: boolean; laeuft?: boolean }
+export interface Sport1Spiel { id: string; runde: Runde; start: string | null; a: string; b: string; setsA: number | null; setsB: number | null; fertig: boolean; laeuft?: boolean;
+  /** Zwischenstand in Sätzen, nur solange das Spiel läuft (Betreiber 19.12.2026). */
+  liveA?: number; liveB?: number }
 
 /** „de Zwaan, Jeffrey“ → „Jeffrey de Zwaan“. Platzhalter (leer, TBD) → ''. */
 export function nameAusSport1(roh: string | null | undefined): string {
@@ -56,11 +58,14 @@ export function sport1Lesen(antwort: unknown): Sport1Spiel[] {
     const runde = RUNDE[m.roundType ?? ''];
     if (!runde || !m.id) continue;
     const fertig = m.period === 'FULL_TIME' && m.homeScore != null && m.awayScore != null && m.homeScore !== m.awayScore;
+    const laeuft = !fertig && (m.isLive === true || (!!m.period && !['PRE_MATCH', 'NOT_STARTED', 'FULL_TIME'].includes(m.period)));
+    const zahl = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9;
     out.push({
       id: m.id, runde, start: m.scheduledStartTime ?? null,
       a: nameAusSport1(m.homeTeam?.name), b: nameAusSport1(m.awayTeam?.name),
       setsA: fertig ? m.homeScore! : null, setsB: fertig ? m.awayScore! : null, fertig,
-      laeuft: !fertig && (m.isLive === true || (!!m.period && !['PRE_MATCH', 'NOT_STARTED', 'FULL_TIME'].includes(m.period))),
+      laeuft,
+      ...(laeuft && zahl(m.homeScore) && zahl(m.awayScore) ? { liveA: m.homeScore!, liveB: m.awayScore! } : {}),
     });
   }
   return out;
@@ -77,6 +82,8 @@ export interface Abgleich {
   neu: Omit<WmSpiel, 'id'>[];
   ergebnisse: number;
   abweichungen: string[];
+  /** Zwischenstände laufender Spiele als [Spiel-Kennung der DB, Sätze A, Sätze B] — in der Richtung der DB, wird nicht gespeichert. */
+  live: [string, number, number][];
 }
 
 /** So kurz vor dem Beginn wandert er nicht mehr nach hinten. */
@@ -88,7 +95,7 @@ const zeitGleich = (x: string | null, y: string | null) => (x && y ? new Date(x)
 export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Date()): Abgleich {
   const jetztIso = jetzt.toISOString();
   const vorbei = (iso: string | null) => !!iso && new Date(iso).getTime() <= jetzt.getTime();
-  const aendern: Aenderung[] = [], neu: Abgleich['neu'] = [], abweichungen: string[] = [];
+  const aendern: Aenderung[] = [], neu: Abgleich['neu'] = [], abweichungen: string[] = [], live: Abgleich['live'] = [];
   let ergebnisse = 0;
   const vergeben = new Set<string>();
   const naechsteNr = new Map<Runde, number>();
@@ -116,6 +123,7 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Dat
     vergeben.add(treffer.id);
     const gedreht = gleich(treffer.spieler_a, q.b) && gleich(treffer.spieler_b, q.a) && !(gleich(treffer.spieler_a, q.a) && gleich(treffer.spieler_b, q.b));
     const [a, b, sa, sb] = gedreht ? [q.b, q.a, q.setsB, q.setsA] : [q.a, q.b, q.setsA, q.setsB];
+    if (q.laeuft && q.liveA != null && q.liveB != null && treffer.sets_a == null) live.push(gedreht ? [treffer.id, q.liveB, q.liveA] : [treffer.id, q.liveA, q.liveB]);
     const felder: Aenderung['felder'] = {}, text: string[] = [];
     if (treffer.spieler_a !== a) { felder.spieler_a = a; text.push(`${treffer.spieler_a} → ${a}`); }
     if (treffer.spieler_b !== b) { felder.spieler_b = b; text.push(`${treffer.spieler_b} → ${b}`); }
@@ -143,5 +151,5 @@ export function abgleichen(db: WmSpiel[], quelle: Sport1Spiel[], jetzt = new Dat
     }
     if (text.length) aendern.push({ id: treffer.id, felder, text });
   }
-  return { aendern, neu, ergebnisse, abweichungen };
+  return { aendern, neu, ergebnisse, abweichungen, live };
 }
