@@ -14,6 +14,8 @@ import { SpieltagBanner } from '@/components/mdu/spieltag-banner';
 import { TeamManagerBanner } from '@/components/mdu/team-manager-banner';
 import { LiveBand } from '@/components/mdu/live-ticker';
 import { DeinTeam } from '@/components/mdu/dein-team';
+import { EventsKarte } from '@/components/mdu/events-karte';
+import { ladeKalender } from '@/lib/server/events';
 import { WmTippHinweis } from '@/components/mdu/wm-tipp-hinweis';
 import { ladeDeinTeam } from '@/lib/server/dein-team';
 import { PREMIUM_OEFFENTLICH, TM_START } from '@/lib/premium';
@@ -84,7 +86,7 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
     : getRecentResults(undefined, 5).map(m => ({ homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId, leagueName: findLeague(m.leagueId)?.name ?? m.leagueId, date: m.date, result: m.result, offen: false, neu: false as const, bericht: null }));
   // Nächstes Spielwochenende der Saison 2026/27 (vorläufiger Plan), alle Ligen.
   const naechstes = naechstesWochenende27();
-  const [newsArticles, banner, deinTeam, einzel] = await Promise.all([getHomepageNews(), ladeSpieltagBanner(), ladeDeinTeam(), ladeEinzel27()]);
+  const [newsArticles, banner, deinTeam, einzel, events] = await Promise.all([getHomepageNews(), ladeSpieltagBanner(), ladeDeinTeam(), ladeEinzel27(), ladeKalender()]);
   // Top 3 der Highlights über alle Ligen (Seite /ligen/uebergreifend, Betreiber 13.12.2026).
   const hlTop = hlRanglisteAlle(Object.values(einzel.jeLiga).flat(), t => team27(t)?.league, einzel.spieleJeTeam).filter(p => p.pos <= 3).slice(0, 5);
   const tmBanner = tmBannerAktiv();
@@ -105,6 +107,7 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
           {tmBanner && <TeamManagerBanner />}
           <DeinTeam teams={deinTeam} />
           <WmTippHinweis />
+          <EventsKarte eintraege={events.eintraege} heute={events.heute} />
 
           {/* Hero */}
           <section style={{ position: 'relative', overflow: 'hidden', background: 'var(--th-bg-page)', borderBottom: '1px solid var(--th-line-4)' }}>

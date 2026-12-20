@@ -14,6 +14,7 @@ const SEITEN: [string, string, string][] = [
   ['Teams', '/teams', 'mannschaften'],
   ['Spielstätten', '/spielstaetten', 'lokale kneipen adresse route'],
   ['Live-Ticker', '/live', 'live heute zwischenstand'],
+  ['Turniere & Events', '/events', 'eventkalender turnier turniere event termine kalender mdc ranking veranstaltung'],
   ['WM-Tipp', '/wm-tipp', 'tippspiel darts wm weltmeisterschaft tippen tippkönig'],
   ['News', '/news', 'aktuelles spieltagsberichte neuigkeiten'],
   ['Häufige Fragen', '/faq', 'faq hilfe'],

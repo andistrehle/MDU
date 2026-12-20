@@ -467,6 +467,12 @@ Es geht um die Ehre: Wer die Gesamtwertung gewinnt, ist **WM-Tippkönig 2027**. 
         stichworte: ['suchen', 'lupe', 'spieler finden', 'profil finden'],
       },
       {
+        id: 'eventkalender',
+        frage: 'Wo finde ich Turniere und Events – und wie trage ich eins ein?',
+        antwort: `Unter [Turniere & Events](/events) (über **„Mehr“**, die Suche oder die Karte auf der Startseite). Dort stehen Turniere und Events in den Spielstätten der MDU, Termine der MDU selbst und – automatisch aus deren Wochenplan – die Ranking-Abende der Munich Darts Challenge für die nächsten 14 Tage.\n\n**Eigenes Turnier eintragen:** Mit deinem Konto tippst du unten auf der Seite auf **„Event vorschlagen“**, wählst Datum und Spielstätte und schickst es ab. Die Ligaleitung prüft den Vorschlag und gibt ihn frei – du bekommst über die Glocke Bescheid. Vorschlagen kannst du Turniere und Events in einer Spielstätte der MDU.`,
+        stichworte: ['turnier', 'event', 'eventkalender', 'kalender', 'veranstaltung', 'mdc', 'ranking', 'termine'],
+      },
+      {
         id: 'dein-team-startseite',
         frage: 'Wie komme ich schnell zu meinem Team und meiner Liga?',
         antwort: `Auf der **Startseite** steht ganz oben die Karte **„Dein Team“**: Tabellenplatz und nächstes Spiel auf einen Blick, ein Tipp klappt sie auf – dann siehst du auch das letzte Ergebnis mit Spielbericht und kommst direkt zu Tabelle, Spielplan und Kader. Bist du angemeldet, ist es dein eigenes Team; hat es den Team Manager, sagst du dort gleich zu oder ab. Ohne Konto wählst du ein Team aus, das du verfolgen willst – gemerkt wird das nur auf deinem Gerät.

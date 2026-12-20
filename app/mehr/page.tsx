@@ -13,6 +13,13 @@ const SECTIONS = [
     ready: true,
   },
   {
+    href: '/events',
+    icon: 'calendar',
+    label: 'Turniere & Events',
+    description: 'Turniere in den MDU-Lokalen, Termine der MDU und die Ranking-Abende der MDC – oder schlag selbst eins vor.',
+    ready: true,
+  },
+  {
     href: '/teams',
     icon: 'users',
     label: 'Teams',

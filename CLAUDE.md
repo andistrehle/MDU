@@ -633,6 +633,15 @@ Schließen verloren). „Geh ma ned auf'n Wecker“ in der großen Umfrage wird 
 er doch mit, ersetzt der Server die Zeile) und führt — solange die WM-Umfrage läuft — direkt zur WM-Frage (`wmNachfragen`, Vorschau
 `?umfrage=probe&wm=1`).
 
+**Turnier- und Eventkalender** (Migration 0088 `events`, Betreiber 20.12.2026, Klick-Umfrage; Wunsch Nr. 1 der Website-Umfrage): `/events`
+(statisch, stündlich + `revalidatePath` nach jeder Änderung; unter „Mehr“, in der Suche, Karte `EventsKarte` auf der Startseite unter dem WM-Tipp).
+Drei Arten: `mdu` (Termine der MDU, nur Ligaleitung, auch freier Ort), `turnier` (Turnier/Event in einer MDU-Spielstätte — externe Turniere bewusst
+NICHT) und `mdc` (Ranking-Abende der nächsten `MDC_TAGE` = 14 Tage, automatisch aus `playDaysFrom`, stehen nicht in der DB). Jeder mit Konto schlägt
+vor (`EventVorschlag`, höchstens 5 offene), die Ligaleitung gibt unter Admin → Spielbetrieb → Turniere & Events frei/lehnt ab (Glocke an sie je
+Vorschlag, Antwort-Glocke an die Person); eigene Einträge der Ligaleitung sind sofort frei. Glocke + Push an ALLE nur auf Knopfdruck, einmal je Event
+(`push_am`). Rechnung rein in `lib/events.ts` (getestet), Server `lib/server/events.ts` + `/api/events` (service_role, Tabelle ohne Policy); ohne
+Tabelle zeigt die Seite nur die MDC-Abende. Kein Kalender-Abo. FAQ `eventkalender`.
+
 **Mannschaftswechsel nur zum Rückrundenstart** (Betreiber 12.12.2026, zwei Klick-Umfragen; Anlass Michael Dörner Black Storm → Leider Geil):
 EIN Fenster je Saison (Spielbedingungen 4.3, FAQ `mannschaft-wechseln`). Steht der Spieler (genau ein Namenstreffer) schon im Kader 2026/27
 eines ANDEREN Teams: vor `RUECKRUNDE_AB` (29.01.2027) geht „Spieler nachmelden“ durch und meldet „Vorgemerkt … Wechsel erst zur Rückrunde
