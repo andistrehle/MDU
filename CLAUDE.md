@@ -623,7 +623,7 @@ Tipps ALLER ab Anpfiff des Spiels (Server liefert nur `sichtbar` = Tipps begonne
 Spiel eines Tages Glocke + Push an jeden Mitspieler (wer schon etwas getippt hat) mit fehlenden Tipps für den Tag, einmal je Konto und Tag (gemerkt
 über die Glocke `type 'wm_tipp'`, Link `/wm-tipp?tag=…`); nur mit `WM_TIPP_LIVE`.
 **Läuft ein Spiel** (Betreiber 19.12.2026, Klick-Umfrage „jede Minute“): `/api/wm-tipp` gleicht dann höchstens jede Minute VOR der Antwort mit Sport1 ab (6 s Geduld) und liefert `live` = Zwischenstand in Sätzen `[spielId, a, b]` (`Abgleich.live`, getestet; steht NICHT in der DB, nur im Speicher der Instanz, gilt 2 Min.) — Tippübersicht-Kopf „●2:0“, Tippen „● läuft · 2:0“; die offene Seite lädt jede Minute von selbst nach, solange ein Spiel läuft/gleich beginnt und sie sichtbar ist (`imSpiel`). Ergebnisse kommen alle 5 Min. (pg_cron 'wm-abgleich' → `/api/cron/wm-abgleich`, Migration 0078; ohne sie stündlich im Postfach-Cron) und zusätzlich, wenn jemand `/api/wm-tipp` aufruft (höchstens alle 2 Min.). Vorab-Tipps aufbauend: HF aus allen, Finale aus HF, Weltmeister aus den Finalisten. **LIVE seit 10.12.2026** (`WM_TIPP_LIVE = true`, Betreiber „Stell online“): Link in der Kopfzeile, unter „Mehr“, in der Suche, Karte
-`WmTippHinweis` auf der Startseite unter „Dein Team“ (bis 05.01.2027), FAQ `wm-tipp`. News mit Glocke/Push nur nach eigener Freigabe.
+`WmTippHinweis` auf der Startseite unter dem Kopfbild (bis 05.01.2027), FAQ `wm-tipp`. News mit Glocke/Push nur nach eigener Freigabe.
 Kurz-Umfrage dazu (Betreiber 25.11.2026, `WM_UMFRAGE`/`WM_FRAGEN` in lib/umfrage.ts, Seite `/umfrage/wm-tipp`, LIVE seit 25.11.2026
 bis 01.12.): Bock? → bei Ja Konto (Tipp je Antwort, `tippFuer`), Einsatz (10/15/ohne), Wertung (alle/Liga/Team). Wer die Website-Umfrage
 schon beantwortet hat bzw. sie nicht mehr läuft, bekommt sie als eigenes Popup (1×/Tag, nicht nach „Geh ma ned …“); sonst hängen die
@@ -634,7 +634,7 @@ er doch mit, ersetzt der Server die Zeile) und führt — solange die WM-Umfrage
 `?umfrage=probe&wm=1`).
 
 **Turnier- und Eventkalender** (Migration 0088 `events`, Betreiber 20.12.2026, Klick-Umfrage; Wunsch Nr. 1 der Website-Umfrage): `/events`
-(statisch, stündlich + `revalidatePath` nach jeder Änderung; unter „Mehr“, in der Suche, Karte `EventsKarte` auf der Startseite unter dem WM-Tipp).
+(statisch, stündlich + `revalidatePath` nach jeder Änderung; unter „Mehr“, in der Suche, Karte `EventsKarte` auf der Startseite — sie und die WM-Tipp-Karte stehen UNTER dem Kopfbild, oben nur „Dein Team“, Betreiber 20.12.2026).
 Drei Arten: `mdu` (Termine der MDU, nur Ligaleitung, auch freier Ort), `turnier` (Turnier/Event in einer MDU-Spielstätte — externe Turniere bewusst
 NICHT) und `mdc` (Ranking-Abende der nächsten `MDC_TAGE` = 14 Tage, automatisch aus `playDaysFrom`, stehen nicht in der DB). Jeder mit Konto schlägt
 vor (`EventVorschlag`, höchstens 5 offene), die Ligaleitung gibt unter Admin → Spielbetrieb → Turniere & Events frei/lehnt ab (Glocke an sie je

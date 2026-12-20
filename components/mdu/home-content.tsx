@@ -106,8 +106,6 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
           {banner && <SpieltagBanner daten={banner} />}
           {tmBanner && <TeamManagerBanner />}
           <DeinTeam teams={deinTeam} />
-          <WmTippHinweis />
-          <EventsKarte eintraege={events.eintraege} heute={events.heute} />
 
           {/* Hero */}
           <section style={{ position: 'relative', overflow: 'hidden', background: 'var(--th-bg-page)', borderBottom: '1px solid var(--th-line-4)' }}>
@@ -175,6 +173,7 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
               <div className="mdu-hero-spacer" style={{ minHeight: 400 }} />
             </div>
           </section>
+
         </>
       )}
 
@@ -214,6 +213,12 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
             </Link>
           ))}
         </div>
+      </div>
+
+      {/* Hinweis-Karten bewusst UNTER Kopfbild und Schnellleiste (Betreiber 20.12.2026): oben steht nur „Dein Team“. */}
+      <div style={{ marginTop: 8 }}>
+        <WmTippHinweis />
+        <EventsKarte eintraege={events.eintraege} heute={events.heute} />
       </div>
 
       {/* Aktuelles + Nächste Spiele */}
