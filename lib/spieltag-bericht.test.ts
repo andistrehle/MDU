@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  saisonForm,
   einordnen, fenster, HF_PUNKTE, liveRechtzeitig, liveZaehlung, meisteHighlights, SL_PUNKTE, spielerDesSpieltages, spielerWertung, spielverlauf, tabellenAenderung, tagDanach,
   type BegegnungDaten, type BerichtSpiel,
 } from './spieltag-bericht';
@@ -246,5 +247,23 @@ describe('Live-Zahl im Spieltagsbericht', () => {
       { erstes: t, beginn, foto: false, geschaetzt: true },
       { erstes: t, beginn, foto: false, geschaetzt: false },
     ], 0)).toEqual({ live: 1, von: 3 });
+  });
+});
+
+describe('saisonForm', () => {
+  const g = (begegnung: string | null, legs: number, legsGegner: number) => ({ begegnung, legs, legsGegner });
+  it('zählt Abende vor dem Bericht, ohne Niederlage erst ab drei Einzeln', () => {
+    const verlauf = [
+      g('a|b', 2, 0), g('a|b', 2, 1), g('a|b', 2, 0), g('a|b', 2, 1),   // 4:0
+      g('c|a', 2, 0), g('c|a', 1, 2), g('c|a', 2, 0),                   // 2:1
+      g('a|d', 2, 0), g('a|d', 2, 0),                                   // 2:0, aber nur zwei Einzel
+      g('a|e', 2, 0), g('a|e', 2, 0), g('a|e', 2, 0),                   // 3:0
+      g('f|a', 2, 0), g('f|a', 2, 0), g('f|a', 2, 0), g('f|a', 2, 0),   // dieser Bericht — zählt nicht
+      g(null, 0, 2),                                                    // ohne Begegnung — zählt nicht
+    ];
+    expect(saisonForm(verlauf, new Set(['f|a']))).toEqual({ abende: 4, ohneNiederlage: 2, siege: 11, niederlagen: 1 });
+  });
+  it('ohne frühere Einsätze alles null', () => {
+    expect(saisonForm([{ begegnung: 'f|a', legs: 2, legsGegner: 0 }], new Set(['f|a']))).toEqual({ abende: 0, ohneNiederlage: 0, siege: 0, niederlagen: 0 });
   });
 });

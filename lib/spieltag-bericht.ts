@@ -100,6 +100,8 @@ export function spielverlauf(spiele: BerichtSpiel[]): Verlauf {
 
 export interface SpielerWertung {
   name: string;
+  /** players.id, falls der Spieler ein Profil hat — für die Saisonform (`saisonForm`) */
+  playerId?: string | null;
   teamId: string;
   /** gewichtete Highlight-Punkte (nur für Gleichstände) */
   highlightPunkte: number;
@@ -128,7 +130,7 @@ export function spielerWertung(begegnungen: BegegnungDaten[]): SpielerWertung[] 
       // höchstens vier Einzel gibt. Jeder Abend zählt für sich, auch bei den Highlights.
       const key = `${p.playerId ?? `name:${teamId}:${p.name.toLowerCase()}`}@${b.key}`;
       let z = m.get(key);
-      if (!z) { z = { name: p.name, teamId, highlightPunkte: 0, highlightAnzahl: 0, einzelSiege: 0, einzelNiederlagen: 0, legsFor: 0, legsAgainst: 0, b180: 0, b171: 0, hf: [], sl: [] }; m.set(key, z); }
+      if (!z) { z = { name: p.name, playerId: p.playerId, teamId, highlightPunkte: 0, highlightAnzahl: 0, einzelSiege: 0, einzelNiederlagen: 0, legsFor: 0, legsAgainst: 0, b180: 0, b171: 0, hf: [], sl: [] }; m.set(key, z); }
       return z;
     };
     for (const g of b.spiele) {
@@ -173,6 +175,35 @@ export function meisteHighlights(liste: SpielerWertung[]): SpielerWertung[] {
     .sort((a, b) => (b.highlightAnzahl - a.highlightAnzahl) || (b.highlightPunkte - a.highlightPunkte));
   if (!mit.length) return [];
   return mit.filter(z => z.highlightAnzahl === mit[0].highlightAnzahl && z.highlightPunkte === mit[0].highlightPunkte);
+}
+
+// ── Saisonform (Betreiber 21.12.2026: wer oft stark ist, soll im Bericht „wieder mal“ durchklingen) ──
+
+export interface SaisonForm {
+  /** Abende mit mindestens einem Einzel VOR den Begegnungen dieses Berichts */
+  abende: number;
+  /** davon ohne Niederlage bei mindestens `FORM_MIN_EINZEL` Einzeln */
+  ohneNiederlage: number;
+  siege: number;
+  niederlagen: number;
+}
+export const FORM_MIN_EINZEL = 3;
+
+/** Bilanz eines Spielers aus seinen Einzeln der Saison, OHNE die Begegnungen in `ohne` (die dieses Berichts). */
+export function saisonForm(verlauf: { begegnung: string | null; legs: number; legsGegner: number }[], ohne: Set<string>): SaisonForm {
+  const jeAbend = new Map<string, { s: number; n: number }>();
+  for (const g of verlauf) {
+    if (!g.begegnung || ohne.has(g.begegnung)) continue;
+    const a = jeAbend.get(g.begegnung) ?? jeAbend.set(g.begegnung, { s: 0, n: 0 }).get(g.begegnung)!;
+    if (g.legs > g.legsGegner) a.s += 1; else a.n += 1;
+  }
+  const abende = [...jeAbend.values()];
+  return {
+    abende: abende.length,
+    ohneNiederlage: abende.filter(a => a.n === 0 && a.s >= FORM_MIN_EINZEL).length,
+    siege: abende.reduce((x, a) => x + a.s, 0),
+    niederlagen: abende.reduce((x, a) => x + a.n, 0),
+  };
 }
 
 // ── Tabellen vorher/nachher ──────────────────────────────────

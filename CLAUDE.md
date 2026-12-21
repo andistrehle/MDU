@@ -431,6 +431,9 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   27.10.2026) = Einzelbilanz zuerst (Siege ↓, Niederlagen ↑), Gleichstand → Highlight-Punkte (180/171 = 3, HF
   100–129/130–159/160+ = 2/3/4, SL ≤12/13–15/16–20 = 3/2/1, La Liga × ⅔), dann Legdifferenz. Eigens: „die
   meisten Highlights“ (Anzahl) und besondere (höchstes Finish, HF ≥ 140, SL ≤ 15, 180er/171er ab zwei).
+  **Saisonform im Bericht** (Betreiber 21.12.2026: wer oft stark ist, soll „wieder mal“ durchklingen): `saisonForm` (lib/spieltag-bericht.ts, getestet)
+  rechnet je Spieler die Saison VOR dem Bericht (Abende, davon ohne Niederlage bei ≥ 3 Einzeln, Einzel S:N), dazu der Platz in der Einzelrangliste
+  der Liga → `saisonVorher` im Fakten-JSON; Claude darf es nur bei Auffälligem (≥ 2 Abende ohne Niederlage oder Platz 1–3) in einem Halbsatz nennen.
   Von Hand „Bericht jetzt erzeugen“ (Admin → News) jederzeit, auch mitten im Wochenende (noch nicht Gespieltes steht als
   „spielt …“ unter offen); ist der Bericht des letzten Plan-Wochenendes schon veröffentlicht, entsteht ein NACHTRAG
   `spieltag-<heute>` (Betreiber 01.11.2026) mit allem, was in keinem Bericht stand (`sammeln(fri, nachtragBis)`,

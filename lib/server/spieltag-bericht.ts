@@ -24,15 +24,15 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { PREMIUM_OEFFENTLICH, TESTTAGE } from '@/lib/premium';
 import { LIGEN_2027, alleBegegnungen27, team27, wochenendeText, datumKurz27, type Begegnung27, type Liga27Code } from '@/lib/data/saison-2027';
 import { berechneTabelle, type Ergebnis27 } from '@/lib/tabelle-2027';
-import { ladeErgebnisse27, ladeBericht27 } from '@/lib/server/ergebnisse-2027';
+import { ladeErgebnisse27, ladeBericht27, ladeEinzel27 } from '@/lib/server/ergebnisse-2027';
 import { berichtPfad } from '@/lib/spieltag';
 import { SPIELTAG_HINWEISE_2027 } from '@/lib/data/spieltag-hinweise-2027';
 import { berichtLink, facebookKopf, type SocialDaten } from '@/lib/spieltag-social';
 import { LIVE_TICKER_AN } from '@/lib/live-ticker';
 import { ladeErfassung } from '@/lib/server/erfassung';
 import {
-  einordnen, fenster, tagDanach, spielverlauf, spielerWertung, spielerDesSpieltages, meisteHighlights, tabellenAenderung, liveZaehlung,
-  type BegegnungDaten, type EintragArt, type SpielerWertung,
+  einordnen, fenster, tagDanach, spielverlauf, spielerWertung, spielerDesSpieltages, meisteHighlights, tabellenAenderung, liveZaehlung, saisonForm,
+  type BegegnungDaten, type EintragArt, type SpielerWertung, type SaisonForm,
 } from '@/lib/spieltag-bericht';
 
 const MODELL = process.env.SPIELTAG_MODEL || 'claude-opus-5-5';
@@ -76,6 +76,8 @@ export interface Fakten {
   /** die meisten Highlights (eigene Erwähnung) */
   meiste: SpielerWertung[];
   tabellen: Partial<Record<Liga27Code, ReturnType<typeof tabellenAenderung>>>;
+  /** Saisonform je Spieler-ID VOR diesem Bericht + Platz in der Einzelrangliste seiner Liga (Betreiber 21.12.2026) */
+  form?: Map<string, SaisonForm & { platz: number }>;
 }
 
 /** Zählt als Spiel des Spieltags dieser Liga (für die Überschrift „n. Spieltag“): regulär oder vorgezogen. */
@@ -139,7 +141,14 @@ export async function sammeln(fri: string, nachtragBis?: string): Promise<Fakten
     );
   }
   const wertung = spielerWertung([...daten.values()]);
-  return { fri, sun: w.sun, nachtrag: nachtragBis ? { von: f.von, bis: f.bis } : undefined, eintraege, vorab, offen, daten, wertung, sieger: spielerDesSpieltages(wertung), meiste: meisteHighlights(wertung), tabellen };
+  // Saisonform nur für die, die im Bericht vorkommen können (Bestenliste + Highlights), aus der Einzelrangliste.
+  const form: NonNullable<Fakten['form']> = new Map();
+  const einzel = await ladeEinzel27();
+  for (const z of wertung) {
+    const zeile = z.playerId ? einzel.byPlayer[z.playerId] : null;
+    if (zeile && !form.has(z.playerId!)) form.set(z.playerId!, { ...saisonForm(zeile.verlauf, neu), platz: zeile.pos });
+  }
+  return { form, fri, sun: w.sun, nachtrag: nachtragBis ? { von: f.von, bis: f.bis } : undefined, eintraege, vorab, offen, daten, wertung, sieger: spielerDesSpieltages(wertung), meiste: meisteHighlights(wertung), tabellen };
 }
 
 // ── Für Claude: nur Zahlen, als JSON ─────────────────────────
@@ -152,7 +161,13 @@ export function faktenJson(f: Fakten) {
     name: z.name, team: name(z.teamId), liga: ligaName(team27(z.teamId)?.league ?? ''),
     einzel: `${z.einzelSiege}:${z.einzelNiederlagen}`, legs: `${z.legsFor}:${z.legsAgainst}`, highlights: z.highlightAnzahl,
     '180er': z.b180, '171er': z.b171, highFinishes: z.hf, shortLegsDarts: z.sl,
+    saisonVorher: saison(z),
   });
+  const saison = (z: SpielerWertung) => {
+    const s = z.playerId ? f.form?.get(z.playerId) : null;
+    if (!s || !s.abende) return null;
+    return { abende: s.abende, abendeOhneNiederlage: s.ohneNiederlage, einzel: `${s.siege}:${s.niederlagen}`, platzEinzelranglisteLiga: s.platz };
+  };
   return {
     wochenende: zeitraumText(f),
     art: f.nachtrag ? 'nachtrag' : 'wochenende',
@@ -235,7 +250,7 @@ Abschnitte (jeweils Liste von Absätzen, meist 1–2 kurze Absätze; leere Liste
 - highlights: 180er, 171er, High Finishes (Wert = Checkout), Short Legs (Wert = Darts) — wer, für welches Team. Eigens hervorheben: das höchste Finish (hoechstesFinish) und alles aus besondereHighlights (Finishes ab 140, Short Legs bis 15 Darts, wer zwei oder mehr 180er bzw. 171er hatte). Kleinere Highlights gern zusammengefasst.
 - knappe: Begegnungen mit knapp=true; beschreibe den Spielverlauf anhand der Zwischenstände (nach jedem Spiel Heim:Gast), Führungswechsel, Rückstand, wann es entschieden war.
 - deutliche: Begegnungen mit deutlich=true.
-- spieler: zuerst der Spieler des Spieltages (spielerDesSpieltages; bei mehreren geteilter Titel) — gewählt nach der Einzelbilanz EINER Begegnung (je Abend höchstens vier Einzel; die meisten Siege ohne Niederlage), bei Gleichstand nach Highlights; nenne seine Bilanz und seine Highlights. Danach eigens, wer die meisten Highlights hatte (meisteHighlights, mit Anzahl und welche) — auch wenn es dieselbe Person ist. Gern die nächsten aus der bestenliste kurz erwähnen. Nenne KEINE Punkte, keine Formel und keine Gewichtung.
+- spieler: zuerst der Spieler des Spieltages (spielerDesSpieltages; bei mehreren geteilter Titel) — gewählt nach der Einzelbilanz EINER Begegnung (je Abend höchstens vier Einzel; die meisten Siege ohne Niederlage), bei Gleichstand nach Highlights; nenne seine Bilanz und seine Highlights. Danach eigens, wer die meisten Highlights hatte (meisteHighlights, mit Anzahl und welche) — auch wenn es dieselbe Person ist. Gern die nächsten aus der bestenliste kurz erwähnen. Nenne KEINE Punkte, keine Formel und keine Gewichtung. saisonVorher (falls vorhanden) ist die Saison des Spielers VOR diesem Wochenende (der Abend aus diesem Bericht zählt dort noch NICHT mit — für „zum n-ten Mal“ also selbst dazuzählen): abende = Abende mit Einsatz, abendeOhneNiederlage = davon ohne Niederlage bei mindestens drei Einzeln, einzel = Siege:Niederlagen, platzEinzelranglisteLiga = aktueller Platz in der Einzelrangliste seiner Liga. Wer dort auffällt (mindestens zwei Abende ohne Niederlage oder Platz 1–3), bei dem darf das durchklingen — „wieder einmal“, „schon zum dritten Mal in dieser Saison ohne Niederlage“, „der Führende der Einzelrangliste“ — auch im Titel; immer mit der Zahl aus den Fakten, in einem Halbsatz, nicht bei jedem Spieler. Fehlt saisonVorher oder ist es unauffällig, schreibe nichts dazu und nie „wieder“.
 - tabelle: Auswirkungen auf die Tabellen je Liga (Tabellenführung, Sprünge nach oben/unten über platzVorher → platz; platzVorher null = erstes Spiel).
 - facebook: EIN kurzer Teaser für die Facebook-Gruppe der MDU, 3–5 Sätze, locker, Du/Ihr-Ansprache erlaubt, ein paar passende Emojis (🎯 🔥 💯 …, nicht übertreiben). Das Spannendste des Wochenendes (Krimi, deutlichster Sieg, Spieler des Spieltages, höchstes Finish) — macht Lust auf den ganzen Bericht. KEIN Link, KEINE Hashtags, kein „Link in Bio“ — das fügt das System an. Kein Markdown, kein **fett**.
 
