@@ -17,6 +17,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { ladeErgebnisse27 } from '@/lib/server/ergebnisse-2027';
 import type { SpielStat, SpielerImSpiel } from '@/lib/team-statistik';
 import { istNichtBesetzt } from '@/lib/nicht-besetzt';
+import { doppelAusBericht } from '@/lib/doppel-statistik';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
 
 export const dynamic = 'force-dynamic';
@@ -81,7 +82,8 @@ export async function GET(request: Request) {
       else if (h.type === 'high_finish') z.hf.push(h.value);
       else if (h.type === 'short_leg') z.sl.push(h.value);
     }
-    spiele[e.key] = { datum: e.datum, heim: seite === 'home', bestaetigt: e.bestaetigt, spieler };
+    const doppel = doppelAusBericht(seite, ((pl.data ?? []) as P[]).filter(p => p.report_id === e.reportId), ((gm.data ?? []) as G[]).filter(g => g.report_id === e.reportId));
+    spiele[e.key] = { datum: e.datum, heim: seite === 'home', bestaetigt: e.bestaetigt, spieler, doppel };
   }
   return NextResponse.json({ spiele }, { headers: { 'Cache-Control': 'no-store' } });
 }

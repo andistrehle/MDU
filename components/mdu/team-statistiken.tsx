@@ -3,12 +3,15 @@
 // ============================================================
 // Team Manager → Statistiken (/mein-team/statistik), Betreiber 30.10.2026
 // ============================================================
-// Drei Reiter, alle für das ganze Team sichtbar:
+// Vier Reiter, alle für das ganze Team sichtbar:
 //   • Teilnahme — Spieler × vergangene Termine. Grundlage ist die Zu-/Absage;
 //     steht jemand im Spielbericht, wird unterschieden: zugesagt UND gespielt
 //     zählt er als gespielt (auch ohne Zusage). Teilnahme = zugesagt oder gespielt.
 //   • Spielberichte — je Spieler aus den Berichten (/api/team-statistik/detail):
 //     Einsätze, Einzel, Doppel, Legs, 180er, 171er, High Finishes, Short Legs.
+//   • Doppel (Betreiber 21.12.2026) — Paarungen des Teams: häufigstes und
+//     erfolgreichstes Doppel, alle Paarungen, Doppel-Bilanz je Spieler
+//     (Rechnung lib/doppel-statistik.ts).
 //   • Aufgaben — erledigte Aufgaben je Bezeichnung, wer sie wie oft übernommen hat.
 // Filter: Terminart (MDU-Spiel, andere Spiele, Training, Event, Sonstiges),
 // Zeitraum (Saison, Hin-/Rückrunde, letzte 30 Tage), Heim/Auswärts.
@@ -25,6 +28,7 @@ import { ladeKader, type KaderOption } from '@/lib/supabase/season-teams';
 import { ladeZusagen, ladeAufgaben, type Zusage, type Aufgabe } from '@/lib/supabase/zusagen';
 import { ladeTermine, terminKey, terminTitel, type TeamTermin } from '@/lib/supabase/termine';
 import type { SpielStat } from '@/lib/team-statistik';
+import { doppelPaare, doppelJeSpieler, haeufigstesDoppel, erfolgreichstesDoppel, quote, DOPPEL_MIN, type DoppelPaar } from '@/lib/doppel-statistik';
 import { MemberShell, Notice, Muted, LoginLink } from './member-area';
 import { karte } from './zusagen-ui';
 import { Icon } from './icon';
@@ -42,7 +46,7 @@ const TYPEN: { typ: Typ; name: string; mehrzahl: string; kurz: string }[] = [
 ];
 type Zeitraum = 'saison' | 'hin' | 'rueck' | '30';
 type Ort = 'alle' | 'heim' | 'aus';
-type Reiter = 'teilnahme' | 'berichte' | 'aufgaben';
+type Reiter = 'teilnahme' | 'berichte' | 'doppel' | 'aufgaben';
 
 export interface Termin { key: string; datum: string; typ: Typ; heim: boolean | null; titel: string; half: 'hin' | 'rueck' }
 
@@ -107,7 +111,7 @@ export function TeamStatistiken() {
   const [geladen, setGeladen] = useState(false);
   const [reiter, setReiterRoh] = useState<Reiter>('teilnahme');
   // Reiter steht als #anker in der Adresse: „Zurück“ landet im selben Reiter (Betreiber 16.11.2026).
-  useEffect(() => { queueMicrotask(() => { const h = window.location.hash.slice(1); if (h === 'berichte' || h === 'aufgaben') setReiterRoh(h); }); }, []);
+  useEffect(() => { queueMicrotask(() => { const h = window.location.hash.slice(1); if (h === 'berichte' || h === 'doppel' || h === 'aufgaben') setReiterRoh(h); }); }, []);
   const setReiter = (r: Reiter) => { setReiterRoh(r); window.history.replaceState(window.history.state, '', `${window.location.pathname}#${r}`); };
   const [typen, setTypen] = useState<Set<Typ>>(new Set(TYPEN.map(t => t.typ)));
   const [zeitraum, setZeitraum] = useState<Zeitraum>('saison');
@@ -157,12 +161,12 @@ export function TeamStatistiken() {
         : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <ZurueckLink href="/mein-team/zusagen" text="Team Manager" />
-            <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 13.5, color: 'var(--th-text-muted)' }}>Teilnahme, Spielberichte und Aufgaben deines Teams in der {NEUE_SAISON.kurz}.</div>
+            <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 13.5, color: 'var(--th-text-muted)' }}>Teilnahme, Spielberichte, Doppel und Aufgaben deines Teams in der {NEUE_SAISON.kurz}.</div>
 
             <div role="tablist" style={{ display: 'flex', gap: 4, background: 'var(--th-bg-card3)', border: '1px solid var(--th-line-6)', borderRadius: 999, padding: 4 }}>
-              {([['teilnahme', 'Teilnahme'], ['berichte', 'Spielberichte'], ['aufgaben', 'Aufgaben']] as [Reiter, string][]).map(([r, n]) => (
+              {([['teilnahme', 'Teilnahme'], ['berichte', 'Berichte'], ['doppel', 'Doppel'], ['aufgaben', 'Aufgaben']] as [Reiter, string][]).map(([r, n]) => (
                 <button key={r} role="tab" aria-selected={reiter === r} type="button" onClick={() => setReiter(r)} style={{
-                  flex: 1, padding: '9px 8px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 13,
+                  flex: 1, padding: '9px 4px', borderRadius: 999, border: 'none', cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5,
                   background: reiter === r ? 'var(--th-accent)' : 'transparent', color: reiter === r ? '#fff' : 'var(--th-text-muted)',
                 }}>{n}</button>
               ))}
@@ -200,6 +204,7 @@ export function TeamStatistiken() {
 
             {reiter === 'teilnahme' && <TeilnahmeTabelle teamId={teamId ?? undefined} termine={gefiltert} personen={personen} zusagen={zusagen} berichte={berichte ?? {}} ichId={user.playerId ?? null} />}
             {reiter === 'berichte' && (berichte === null ? <Muted>Lade Spielberichte …</Muted> : <Spielberichte termine={gefiltert} berichte={berichte} ichId={user.playerId ?? null} />)}
+            {reiter === 'doppel' && (berichte === null ? <Muted>Lade Spielberichte …</Muted> : <Doppel termine={gefiltert} berichte={berichte} ichId={user.playerId ?? null} />)}
             {reiter === 'aufgaben' && <Aufgaben termine={gefiltert} aufgaben={aufgaben} />}
           </div>
         )}
@@ -340,6 +345,94 @@ function Spielberichte({ termine, berichte, ichId }: { termine: Termin[]; berich
       </div>
       <div style={{ ...klein, padding: '10px 14px', borderTop: '1px solid var(--th-line-6)' }}>
         Aus {spiele.length} {spiele.length === 1 ? 'Spielbericht' : 'Spielberichten'}{spiele.some(t => !berichte[t.key].bestaetigt) ? ' (auch noch nicht bestätigte)' : ''}. Legs zählen nur aus den Einzeln.
+      </div>
+    </div>
+  );
+}
+
+// ── Doppel ─────────────────────────────────────────────────
+
+function Doppel({ termine, berichte, ichId }: { termine: Termin[]; berichte: Record<string, SpielStat>; ichId: string | null }) {
+  const spiele = termine.filter(t => t.typ === 'mdu' && berichte[t.key]);
+  const { paare, leute } = useMemo(() => {
+    const alle = spiele.flatMap(t => berichte[t.key].doppel ?? []);
+    return { paare: doppelPaare(alle), leute: doppelJeSpieler(alle) };
+  }, [spiele, berichte]);
+
+  if (!paare.length) return <div style={{ ...karte, ...klein }}>Für diese Auswahl gibt es noch keine Doppel. Sie kommen aus den Spielberichten der MDU-Spiele.</div>;
+  const oft = haeufigstesDoppel(paare), top = erfolgreichstesDoppel(paare);
+  const pz = (p: DoppelPaar) => `${Math.round(quote(p) * 100)} %`;
+  const kachel = (titel: string, p: DoppelPaar | null, zeile: string) => (
+    <div style={{ ...karte, flex: '1 1 220px', gap: 4 }}>
+      <div style={{ fontFamily: 'var(--font-manrope)', fontSize: 10.5, fontWeight: 800, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'var(--th-text-muted)' }}>{titel}</div>
+      {p ? <>
+        <div style={{ fontFamily: 'var(--font-saira-condensed)', fontWeight: 900, fontSize: 21, lineHeight: 1.15, color: 'var(--th-text-strong)' }}>{p.namen[0]} / {p.namen[1]}</div>
+        <div style={klein}>{zeile}</div>
+      </> : <div style={klein}>{zeile}</div>}
+    </div>
+  );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+        {kachel('Häufigstes Doppel', oft, oft ? `${oft.spiele}× zusammen · ${oft.siege}:${oft.niederlagen}` : '')}
+        {kachel('Erfolgreichstes Doppel', top, top ? `${pz(top)} gewonnen · ${top.siege}:${top.niederlagen} in ${top.spiele} Doppeln` : `Noch keine Paarung mit ${DOPPEL_MIN} gemeinsamen Doppeln.`)}
+      </div>
+
+      <div style={{ ...karte, padding: 0, overflow: 'hidden' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ borderCollapse: 'separate', borderSpacing: 0, fontFamily: 'var(--font-manrope)', fontSize: 13, minWidth: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ ...kopf, ...links, left: 0, minWidth: 170, borderRight: '1px solid var(--th-line-8)' }}>Paarung</th>
+                {([['Doppel', 'gemeinsame Doppel'], ['S:N', 'Siege:Niederlagen'], ['Quote', 'Anteil gewonnener Doppel'], ['Legs', 'Legdifferenz']] as [string, string][]).map(([k, t]) => <th key={k} title={t} style={{ ...kopf, textAlign: 'center', minWidth: 54 }}>{k}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {paare.map(p => {
+                const dl = p.lf - p.la, ich = !!ichId && p.ids.includes(ichId);
+                return (
+                  <tr key={p.key}>
+                    <td style={{ ...zelle, ...links, left: 0, borderRight: '1px solid var(--th-line-8)', fontWeight: ich ? 800 : 700, color: 'var(--th-text-strong)', maxWidth: 190 }}>
+                      <ProfilName id={p.ids[0]} name={p.namen[0]} /> / <ProfilName id={p.ids[1]} name={p.namen[1]} />
+                      {p.key === top?.key && <small style={{ display: 'block', color: GRUEN, fontWeight: 800 }}>erfolgreichstes</small>}
+                    </td>
+                    <Zahl>{p.spiele}</Zahl>
+                    <Zahl>{p.siege}:{p.niederlagen}</Zahl>
+                    <Zahl hell={p.spiele < DOPPEL_MIN}>{pz(p)}</Zahl>
+                    <Zahl farbe={dl > 0 ? GRUEN : dl < 0 ? ROT : undefined}>{dl > 0 ? `+${dl}` : dl}</Zahl>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div style={{ ...klein, padding: '10px 14px', borderTop: '1px solid var(--th-line-6)' }}>
+          {paare.length} {paare.length === 1 ? 'Paarung' : 'Paarungen'} aus {spiele.length} {spiele.length === 1 ? 'Spielbericht' : 'Spielberichten'}. Erfolgreichstes Doppel = beste Siegquote ab {DOPPEL_MIN} gemeinsamen Doppeln, bei Gleichstand mehr Siege, dann die Legdifferenz.
+        </div>
+      </div>
+
+      <div style={{ ...karte, padding: 0, overflow: 'hidden' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ borderCollapse: 'separate', borderSpacing: 0, fontFamily: 'var(--font-manrope)', fontSize: 13, minWidth: '100%' }}>
+            <thead>
+              <tr>
+                <th style={{ ...kopf, ...links, left: 0, minWidth: 128, borderRight: '1px solid var(--th-line-8)' }}>Spieler</th>
+                {([['Doppel', 'gespielte Doppel'], ['Siege', 'gewonnene Doppel'], ['S:N', 'Siege:Niederlagen'], ['Partner', 'verschiedene Doppelpartner']] as [string, string][]).map(([k, t]) => <th key={k} title={t} style={{ ...kopf, textAlign: 'center', minWidth: 54 }}>{k}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {leute.map(z => (
+                <tr key={z.id}>
+                  <td style={{ ...zelle, ...links, left: 0, borderRight: '1px solid var(--th-line-8)', fontWeight: z.id === ichId ? 800 : 700, color: 'var(--th-text-strong)', maxWidth: 128, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><ProfilName id={z.id} name={z.name} /></td>
+                  <Zahl>{z.spiele}</Zahl>
+                  <Zahl farbe={z.siege ? GRUEN : undefined} hell={!z.siege}>{z.siege}</Zahl>
+                  <Zahl>{z.siege}:{z.niederlagen}</Zahl>
+                  <Zahl>{z.partner}</Zahl>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

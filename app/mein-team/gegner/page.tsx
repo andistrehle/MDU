@@ -7,7 +7,7 @@
 // Vom Betreiber festgelegt (17.10.2026): eigene Seite hinter der Kachel im
 // Dashboard. Inhalt: Tabelle & Form (letzte 5 Spiele), direkter Vergleich
 // saisonübergreifend (2026/27 Spielberichte + 2025/26 Archiv, nur gleiche
-// Team-Kennung), Top 5 im Einzel. Daten: /api/team-einblick (öffentlich).
+// Team-Kennung), Top 5 im Einzel, Doppel-Paarungen (21.12.2026). Daten: /api/team-einblick (öffentlich).
 // Premium wie der ganze Team Manager.
 // ============================================================
 
@@ -27,6 +27,8 @@ interface Gegner {
   letzte: { key: string; datum: string | null; gegen: string; gegenName: string; f: number; a: number; ergebnis: 'S' | 'U' | 'N'; wertung: boolean; bestaetigt: boolean }[];
   vergleich: { saison: string; wettbewerb: string; datum: string | null; wir: number; sie: number; key?: string | null }[];
   beste: { name: string; playerId: string | null; points: number; wins: number; singles: number; b180: number; b171: number; hf: number; hfBest: number | null; sl: number; slBest: number | null }[];
+  doppel?: { namen: [string, string]; ids: [string, string]; spiele: number; siege: number; niederlagen: number; bestes: boolean }[];
+  doppelMehr?: number;
 }
 
 const GRUEN = '#1FA34A', ROT = '#D2352B', GOLD = '#E8B84A';
@@ -196,6 +198,23 @@ export default function GegnerSeite() {
                   ))}
                   <Link href={`/teams/${gegnerId}#kader`} style={mehr}>Ganzer Kader von {G?.name ?? gegnerId} →</Link>
                   {G && <Link href={`/ligen/${G.league}?tab=einzelrangliste`} style={{ ...mehr, marginTop: 6 }}>Einzelrangliste der {findLiga27(G.league)?.name} →</Link>}
+                </section>
+
+                {/* Doppel (Betreiber 21.12.2026) */}
+                <section style={karte}>
+                  <Kopf titel="Doppel" />
+                  {!info.doppel?.length ? <p style={leise}>Sobald der Gegner Doppel gespielt hat, stehen hier seine Paarungen.</p> : info.doppel.map((d, i) => (
+                    <div key={d.ids.join('+')} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? '1px solid var(--th-line-5)' : 'none', fontFamily: 'var(--font-manrope)', fontSize: 13.5 }}>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ fontWeight: 800, color: 'var(--th-text-strong)' }}>{d.namen[0]} / {d.namen[1]}</span>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--th-text-muted)', marginTop: 1 }}>
+                          {d.spiele}× zusammen{i === 0 ? ' · häufigstes Doppel' : ''}{d.bestes ? ' · erfolgreichstes Doppel' : ''}
+                        </span>
+                      </span>
+                      <b style={{ width: 46, textAlign: 'right', color: d.siege > d.niederlagen ? GRUEN : d.siege < d.niederlagen ? ROT : 'var(--th-text-strong)' }}>{d.siege}:{d.niederlagen}</b>
+                    </div>
+                  ))}
+                  {!!info.doppel?.length && <p style={{ ...leise, fontSize: 12, marginTop: 8 }}>Siege:Niederlagen je Paarung, häufigste zuerst{info.doppelMehr ? ` (${info.doppelMehr} weitere nicht gezeigt)` : ''}. Erfolgreichstes Doppel = beste Siegquote ab 3 gemeinsamen Doppeln.</p>}
                 </section>
               </>
             )}

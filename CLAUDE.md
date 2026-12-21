@@ -566,6 +566,10 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Spielberichte (Einsätze, Einzel/Doppel S:N, Legs aus Einzeln, 180/171/HF/SL aus `/api/team-statistik/detail`,
   Typen in `lib/team-statistik.ts`), Aufgaben (erledigte `match_tasks` je Bezeichnung, Pokale). Filter: Terminart
   (MDU-Spiel · andere Spiele · Training · Event · Sonstiges), Zeitraum (Saison/Hin-/Rückrunde/30 Tage), Heim/Auswärts.
+  **Reiter „Doppel“** (Betreiber 21.12.2026, Klick-Umfrage; `#doppel`): häufigstes + erfolgreichstes Doppel (beste Siegquote ab `DOPPEL_MIN` = 3
+  gemeinsamen Doppeln → mehr Siege → Legdifferenz), alle Paarungen, Doppel-Bilanz je Spieler; Rechnung rein in `lib/doppel-statistik.ts` (getestet),
+  `/api/team-statistik/detail` liefert je Spiel `doppel`. Dieselben Paarungen des GEGNERS in der Gegneranalyse (Karte „Doppel“, `ladeDoppelPaare` in
+  lib/server/doppel.ts über `/api/team-einblick`, höchstens 6).
   Eigene Termine kennen dafür seit Migration 0067 `kind` = spiel · training · event · sonstiges (`TERMIN_ARTEN`).
   **Teamkasse** (Migration 0051, `/mein-team/kasse`, Kopf zeigt seit 26.11.2026 die letzten 3 Bewegungen + „Ganzes Kassenbuch →“, `lib/supabase/kasse.ts`, Betreiber 16.10.2026,
   Vorbild SpielerPlus, Teil des Team Managers = Premium): Strafenkatalog, Strafen/Beiträge je Spieler

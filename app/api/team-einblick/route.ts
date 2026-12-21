@@ -6,7 +6,8 @@
 //   Gegneranalyse (/mein-team/gegner) zum nächsten Spiel: Tabellenplatz, die
 //   letzten 5 Spiele, direkter Vergleich SAISONÜBERGREIFEND (2026/27 aus den
 //   Spielberichten, 2025/26 aus dem Archiv — nur unter derselben Team-Kennung,
-//   umbenannte Teams werden nicht zugeordnet) und die Top 5 im Einzel.
+//   umbenannte Teams werden nicht zugeordnet), die Top 5 im Einzel und die
+//   Doppel-Paarungen des Gegners (Betreiber 21.12.2026).
 // Alles davon steht ohnehin öffentlich auf Tabelle/Ergebnisse/Einzelrangliste
 // — deshalb ohne Anmeldung; nur zusammengefasst. Kurz zwischengespeichert.
 // ============================================================
@@ -16,6 +17,8 @@ import { ladeErgebnisse27, ladeEinzel27, tabelle27 } from '@/lib/server/ergebnis
 import { team27, alleBegegnungen27, findLiga27 } from '@/lib/data/saison-2027';
 import { MATCHES } from '@/lib/data/matches';
 import { findLeague } from '@/lib/data/leagues';
+import { ladeDoppelPaare } from '@/lib/server/doppel';
+import { erfolgreichstesDoppel } from '@/lib/doppel-statistik';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +35,8 @@ export async function GET(request: Request) {
   let gegnerInfo = null;
   const G = gegner ? team27(gegner) : undefined;
   if (G) {
-    const tab = await tabelle27(G.league);
+    const [tab, paare] = await Promise.all([tabelle27(G.league), ladeDoppelPaare(gegner)]);
+    const bestes = erfolgreichstesDoppel(paare);
     const zeile = tab.find(z => z.team === gegner) ?? null;
     const plan = new Map(alleBegegnungen27().map(b => [b.key, b]));
     const spiele = Object.values(byKey).filter(e => e.home === gegner || e.away === gegner)
@@ -56,6 +60,8 @@ export async function GET(request: Request) {
       beste: alleEinzel.filter(z => z.teamId === gegner).sort((a, b) => b.points - a.points || b.wins - a.wins).slice(0, 5)
         .map(z => ({ name: z.name, playerId: z.playerId, points: z.points, wins: z.wins, singles: z.singles,
           b180: z.b180, b171: z.b171, hf: z.hfAnzahl, hfBest: z.highFinish, sl: z.slAnzahl, slBest: z.shortLeg })),
+      doppel: paare.slice(0, 6).map(p => ({ namen: p.namen, ids: p.ids, spiele: p.spiele, siege: p.siege, niederlagen: p.niederlagen, bestes: p.key === bestes?.key })),
+      doppelMehr: Math.max(0, paare.length - 6),
     };
   }
 
