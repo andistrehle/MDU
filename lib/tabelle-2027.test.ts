@@ -6,14 +6,14 @@
 // Nur erfundene Daten, kein Datenbank- oder Netzzugriff.
 
 import { describe, expect, it } from 'vitest';
-import { berechneTabelle, ergebnisAusBericht, zaehlt, type Ergebnis27, type Rohbericht, type TabellenZeile } from './tabelle-2027';
+import { berechneTabelle, ergebnisAusBericht, zaehlt, type Ergebnis27, type Rohbericht, type TabellenZeile, type Wertung } from './tabelle-2027';
 
 let nr = 0;
 function bericht(home: string, guest: string, spiele: [number, number], legs: [number, number], status = 'confirmed'): Rohbericht {
   return { id: `r${++nr}`, home_team_id: home, guest_team_id: guest, spiele_home: spiele[0], spiele_guest: spiele[1],
     legs_home: legs[0], legs_guest: legs[1], status, forfeit: null, match_date: '2026-11-06' };
 }
-function wertung(home: string, guest: string, forfeit: 'home_no_show' | 'guest_no_show' | 'no_report'): Rohbericht {
+function wertung(home: string, guest: string, forfeit: Wertung): Rohbericht {
   return { id: `r${++nr}`, home_team_id: home, guest_team_id: guest, spiele_home: null, spiele_guest: null,
     legs_home: null, legs_guest: null, status: 'draft', forfeit, match_date: '2026-11-06' };
 }
@@ -95,6 +95,15 @@ describe('Tabelle 2026/27', () => {
     const tab = berechneTabelle(['h', 'g'], [e(wertung('h', 'g', 'home_no_show'))]);
     expect(zeile(tab, 'g')).toMatchObject({ pts: 3, spieleFor: 18 });
     expect(zeile(tab, 'h')).toMatchObject({ pts: -3, abzug: -3, spieleAgainst: 18 });
+  });
+
+  it('Nichtantritt ohne Punktabzug (Ausnahmefall): 0:3 / 0:18, aber kein Abzug', () => {
+    const gast = berechneTabelle(['h', 'g'], [e(wertung('h', 'g', 'guest_no_show_kulant'))]);
+    expect(zeile(gast, 'h')).toMatchObject({ pts: 3, s: 1, spieleFor: 18, spieleAgainst: 0, legsFor: 36, abzug: 0 });
+    expect(zeile(gast, 'g')).toMatchObject({ pts: 0, n: 1, spieleFor: 0, spieleAgainst: 18, legsAgainst: 36, abzug: 0 });
+    const heim = berechneTabelle(['h', 'g'], [e(wertung('h', 'g', 'home_no_show_kulant'))]);
+    expect(zeile(heim, 'g')).toMatchObject({ pts: 3, spieleFor: 18, abzug: 0 });
+    expect(zeile(heim, 'h')).toMatchObject({ pts: 0, spieleAgainst: 18, abzug: 0 });
   });
 
   it('Nichtantritt in der La Liga (Best of 5): Legs 54:0', () => {

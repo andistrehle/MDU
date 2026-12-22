@@ -150,7 +150,8 @@ export default function AdminSpielberichtePage() {
     if (!b) { setWMsg({ kind: 'err', text: 'Bitte die Begegnung wählen.' }); return; }
     const heim = team27(b.home)?.name ?? b.home, gast = team27(b.away)?.name ?? b.away;
     const folge = wArt === 'no_report' ? `${heim} verliert 0:3 / 0:18.`
-      : `${wArt === 'home_no_show' ? heim : gast} verliert 0:3 / 0:18 und bekommt 3 Punkte abgezogen.`;
+      : wArt === 'home_no_show' || wArt === 'guest_no_show' ? `${wArt === 'home_no_show' ? heim : gast} verliert 0:3 / 0:18 und bekommt 3 Punkte abgezogen.`
+      : `${wArt === 'home_no_show_kulant' ? heim : gast} verliert 0:3 / 0:18, OHNE Punktabzug (Ausnahmefall). Einzelranglistenpunkte gibt es keine.`;
     if (!confirm(`${heim} – ${gast}\n${WERTUNG_LABELS[wArt]}\n\n${folge}\nBeide Kapitäne werden benachrichtigt.`)) return;
     setBusy('wertung'); setWMsg(null);
     const { error } = await setzeWertung({

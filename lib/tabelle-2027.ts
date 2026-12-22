@@ -16,7 +16,11 @@
 //     −3 Punkte. Fehlender Spielbericht: Heimteam verliert 0:3 / 0:18, ohne Abzug.
 // ============================================================
 
-export type Wertung = 'home_no_show' | 'guest_no_show' | 'no_report';
+// „…_kulant“ (Betreiber 22.12.2026): Nichtantritt in einem Ausnahmefall (kurzfristige Absage, Missverständnis) —
+// 0:3 / 0:18 wie sonst, aber OHNE die 3 Punkte Abzug. Einzelranglistenpunkte gibt es bei keiner Wertung.
+export type Wertung = 'home_no_show' | 'guest_no_show' | 'no_report' | 'home_no_show_kulant' | 'guest_no_show_kulant';
+/** Verliert bei dieser Wertung das Heimteam? */
+export const wertungHeimVerliert = (w: Wertung) => w === 'home_no_show' || w === 'home_no_show_kulant' || w === 'no_report';
 
 export interface Ergebnis27 {
   /** Begegnung (Heim|Gast) */
@@ -63,7 +67,7 @@ export function ergebnisAusBericht(r: Rohbericht, legsProSpiel = 2): Ergebnis27 
   const base = { key: `${r.home_team_id}|${r.guest_team_id}`, home: r.home_team_id, away: r.guest_team_id, datum: r.match_date, reportId: r.id };
   const w = (r.forfeit ?? null) as Wertung | null;
   if (w) {
-    const homeVerliert = w === 'home_no_show' || w === 'no_report';
+    const homeVerliert = wertungHeimVerliert(w);
     return {
       ...base, wertung: w, bestaetigt: true,
       spieleHome: homeVerliert ? 0 : 18, spieleAway: homeVerliert ? 18 : 0,

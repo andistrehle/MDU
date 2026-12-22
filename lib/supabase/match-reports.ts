@@ -13,6 +13,7 @@ import { pointsForLegs, bestOfFuerLiga, legsJeSpiel } from '@/lib/legs';
 import type { Korrektur } from '@/lib/spielbericht-korrektur';
 import { mitAnmeldung } from '@/lib/auth/mit-anmeldung';
 import { istNichtBesetzt } from '@/lib/nicht-besetzt';
+import { wertungHeimVerliert, type Wertung } from '@/lib/tabelle-2027';
 
 export type ReportStatus = 'draft' | 'submitted' | 'confirmed' | 'changes_requested';
 
@@ -147,7 +148,7 @@ export interface MatchReport {
   /** Bestätigendes Team (Migration 0042); fehlt = Gastteam wie früher. */
   confirm_team_id?: string | null;
   /** Wertung durch die Ligaleitung (Migration 0042). */
-  forfeit?: 'home_no_show' | 'guest_no_show' | 'no_report' | null;
+  forfeit?: Wertung | null;
   review_note: string | null;
   reviewed_at: string | null;
   guest_change_note: string | null;
@@ -621,16 +622,19 @@ export async function requestReportChange(id: string, note: string): Promise<{ e
 
 // ── Wertung durch die Ligaleitung (Nichtantritt / kein Spielbericht) ──
 
-export type Wertung = 'home_no_show' | 'guest_no_show' | 'no_report';
+export type { Wertung };
 export const WERTUNG_LABELS: Record<Wertung, string> = {
   home_no_show: 'Heimteam nicht angetreten',
   guest_no_show: 'Gastteam nicht angetreten',
   no_report: 'Kein Spielbericht (Heimteam verliert)',
+  home_no_show_kulant: 'Heimteam nicht angetreten – ohne Punktabzug',
+  guest_no_show_kulant: 'Gastteam nicht angetreten – ohne Punktabzug',
 };
 
 /**
  * Admin: Begegnung werten statt spielen (Spielbedingungen Ziffer 11).
- * Nichtantritt: 0:3 Punkte / 0:18 Spiele, dem nicht angetretenen Team −3
+ * Nichtantritt: 0:3 Punkte / 0:18 Spiele, dem nicht angetretenen Team −3;
+ * „ohne Punktabzug“ (Migration 0089, Ausnahmefall) dasselbe ohne die −3
  * (Abzug rechnet lib/tabelle-2027.ts aus `forfeit`). Kein Bericht bis
  * Dienstag 24 Uhr: Heimteam verliert 0:3 / 0:18. Als bestätigt angelegt —
  * es gibt nichts zu bestätigen. Beide Kapitäne werden benachrichtigt.
@@ -641,7 +645,7 @@ export async function setzeWertung(b: {
 }, wertung: Wertung): Promise<{ error: string | null }> {
   if (!supabase) return { error: NOT_CONFIGURED };
   const { data: auth } = await supabase.auth.getUser();
-  const homeVerliert = wertung !== 'guest_no_show';
+  const homeVerliert = wertungHeimVerliert(wertung);
   const legs = 18 * legsJeSpiel(bestOfFuerLiga(b.leagueLabel)); // La Liga: 18 × 3:0
   const { data, error } = await supabase.from('match_reports').insert({
     season_id: b.seasonId, league_label: b.leagueLabel, matchday: b.matchday, match_date: b.date,
@@ -653,7 +657,7 @@ export async function setzeWertung(b: {
     protest: false, review_note: `Wertung: ${WERTUNG_LABELS[wertung]}`,
   }).select('id').maybeSingle();
   if (error) {
-    if (/forfeit/.test(error.message)) return { error: 'Die Datenbank kennt die Wertung noch nicht — bitte zuerst Migration 0042 einspielen.' };
+    if (/forfeit/.test(error.message)) return { error: 'Die Datenbank kennt diese Wertung noch nicht — bitte zuerst die Migration einspielen (0042, für „ohne Punktabzug“ 0089).' };
     if (/match_reports_fixture_uq|duplicate key/i.test(error.message)) return { error: 'Für diese Begegnung gibt es schon einen Spielbericht. Bitte ihn zuerst löschen, dann werten.' };
     return { error: error.message };
   }

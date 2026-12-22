@@ -21,6 +21,8 @@ const WERTUNG_TEXT: Record<string, string> = {
   home_no_show: 'Wertung: Heimteam nicht angetreten',
   guest_no_show: 'Wertung: Gastteam nicht angetreten',
   no_report: 'Wertung: kein Spielbericht',
+  home_no_show_kulant: 'Wertung: Heimteam nicht angetreten',
+  guest_no_show_kulant: 'Wertung: Gastteam nicht angetreten',
 };
 
 /** Zusatzzeile unter einem Ergebnis: Legs bzw. Wertung, Bestätigt-Status. */

@@ -154,7 +154,7 @@ export async function sammeln(fri: string, nachtragBis?: string): Promise<Fakten
 // ── Für Claude: nur Zahlen, als JSON ─────────────────────────
 
 const ergText = (e: Ergebnis27) => `${e.spieleHome}:${e.spieleAway}`;
-const WERTUNG_TEXT: Record<string, string> = { home_no_show: 'Nichtantritt Heim', guest_no_show: 'Nichtantritt Gast', no_report: 'kein Spielbericht' };
+const WERTUNG_TEXT: Record<string, string> = { home_no_show: 'Nichtantritt Heim', guest_no_show: 'Nichtantritt Gast', no_report: 'kein Spielbericht', home_no_show_kulant: 'Nichtantritt Heim, ohne Punktabzug', guest_no_show_kulant: 'Nichtantritt Gast, ohne Punktabzug' };
 
 export function faktenJson(f: Fakten) {
   const spieler = (z: SpielerWertung) => ({
