@@ -88,6 +88,8 @@ export const PLAYERS_UPLOADED_MEN_RAW: string[] = [
   '0|601|HARLEKIN|ALEX|0|0||',
   '0|602|KOSINA|PETER|0|0||',
   '0|603|CONSOLE|JOSI|0|0||',
+  '0|604|MACH 2|KRUNO|0|0||',
+  '0|605|MACH 2|JASMIN|0|0||',
 ];
 
 /** Neue Spielerinnen der Damenwertung, aus hochgeladenen Ergebniszetteln. */
