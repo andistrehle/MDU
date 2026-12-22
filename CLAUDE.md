@@ -119,6 +119,8 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   **Team Manager**: `/mein-team/zusagen` = Dashboard (`team-dashboard.tsx`: Team-Scheibe, Kacheln Kasse/Termine/
   Aufgaben, Statistik zugesagt/gespielt über `/api/team-statistik`), `/mein-team/termine` = Terminliste;
   beide über `components/mdu/team-manager.tsx` (`ansicht`).
+  **Frühere Termine** (Betreiber 22.12.2026): `/mein-team/termine` zeigt unter den kommenden eingeklappt „Frühere Termine (n)“ (alles vor heute,
+  neueste zuerst, `baueTermine`) mit Zu-/Absagen-Zahl und „Aufstellung (n)“; Tipp → Spiel-/Terminseite von damals.
   **Zu-/Absagen je Spieltag** (Migration 0043, `lib/supabase/zusagen.ts`):
   keine Zeile = offen, keine harte Frist; Glocken-Erinnerung über `/api/zusagen/offen` (Fenster
   stellt der Kapitän ein); `zusagen-offen.ts` bleibt ohne Spielplan-Import (Glocke ist auf jeder

@@ -408,6 +408,7 @@ Eine Begegnung hat 18 Spiele: acht Einzel, ein Doppel, acht Einzel und ein absch
         antwort: `Der Team Manager hilft beim Organisieren rund um den Spieltag:
 - Spieler sagen je Spiel zu oder ab, auch direkt in der Terminliste mit ✓ ? ✕, ohne jeden Termin einzeln zu öffnen.
 - Der TC stellt aus den Zusagen die Aufstellung zusammen.
+- Unter den kommenden Terminen stehen eingeklappt die früheren – ein Tipp zeigt Zusagen, Aufstellung und Aufgaben von damals.
 - Treffzeit, Notizen und Aufgaben stehen je Spiel an einer Stelle.
 - Eigene Termine außerhalb der MDU (andere Liga, Pokal, Training) lassen sich eintragen oder aus einer Tabelle importieren.
 - Die Teamkasse führt Strafen, Beiträge und den Kassenstand.

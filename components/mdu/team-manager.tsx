@@ -41,6 +41,7 @@ import { ZurueckLink } from '@/components/mdu/zurueck-link';
 import { TeamDashboard, type DashKasse } from '@/components/mdu/team-dashboard';
 import { TeamEinladen } from '@/components/mdu/team-einladen';
 import { baueTermine } from '@/components/mdu/team-statistiken';
+import { spieltagPfad } from '@/lib/spieltag';
 import type { SpielStat } from '@/lib/team-statistik';
 import { mitAnmeldung } from '@/lib/auth/mit-anmeldung';
 import { ladeKasse, kassenstand, offenSumme, istForderung } from '@/lib/supabase/kasse';
@@ -127,6 +128,10 @@ export function TeamManager({ ansicht }: { ansicht: 'dashboard' | 'termine' }) {
 
   // Vergangene Termine der Saison (Teilnahme-Statistik im Dashboard), neueste zuerst.
   const vergangen = useMemo(() => (teamId ? baueTermine(teamId, termine) : []), [teamId, termine]);
+
+  // Terminliste: alles vor heute, eingeklappt unter den kommenden (Betreiber 22.12.2026) — Tipp öffnet die Spiel-/Terminseite
+  // mit Zusagen, Aufstellung, Treffzeit und Aufgaben von damals.
+  const frueher = useMemo(() => { const h = heuteIso(); return vergangen.filter(x => x.datum < h); }, [vergangen]);
 
   async function terminNeu(e: Parameters<typeof speichereTermin>[1], team: boolean) {
     if (!user || !teamId) return false;
@@ -294,6 +299,35 @@ export function TeamManager({ ansicht }: { ansicht: 'dashboard' | 'termine' }) {
               <button type="button" onClick={() => setAlle(a => !a)} style={{ alignSelf: 'center', padding: '9px 18px', borderRadius: 8, cursor: 'pointer', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 13, border: '1.5px solid var(--th-accent)', background: 'transparent', color: 'var(--th-accent)' }}>
                 {alle ? 'Weniger anzeigen' : `Alle ${spiele.length} Termine anzeigen`}
               </button>
+            )}
+            {frueher.length > 0 && (
+              <details className="mdu-einst" style={{ ...karte, padding: 0, overflow: 'hidden' }}>
+                <summary style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '13px 16px', cursor: 'pointer', listStyle: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)' }}>
+                  <span style={{ flex: 1 }}>Frühere Termine ({frueher.length})</span>
+                  <span className="mdu-einst-pfeil" aria-hidden style={{ color: 'var(--th-text-muted)', transition: 'transform .15s' }}>▾</span>
+                </summary>
+                <style>{'.mdu-einst summary::-webkit-details-marker{display:none}.mdu-einst[open] .mdu-einst-pfeil{transform:rotate(180deg)}'}</style>
+                <div style={{ borderTop: '1px solid var(--th-line-6)' }}>
+                  {frueher.map((f, i) => {
+                    const z = zusagen.filter(x => x.match_key === f.key);
+                    const ja = z.filter(x => x.status === 'yes').length, nein = z.filter(x => x.status === 'no').length, vllt = z.length - ja - nein;
+                    const aufgestellt = (details[f.key]?.lineup ?? []).filter(Boolean).length;
+                    return (
+                      <Link key={f.key} href={f.typ === 'mdu' ? spieltagPfad(teamId, f.key) : `/termin/${f.key.replace(/^ext:/, '')}`} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: i ? '1px solid var(--th-line-5)' : 'none', textDecoration: 'none', fontFamily: 'var(--font-manrope)' }}>
+                        <span style={{ width: 62, flexShrink: 0, fontSize: 12.5, fontWeight: 800, color: 'var(--th-text-muted)' }}>{f.datum.slice(8, 10)}.{f.datum.slice(5, 7)}.{f.datum.slice(2, 4)}</span>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <span style={{ display: 'block', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.titel}</span>
+                          <span style={{ display: 'block', fontSize: 12, color: 'var(--th-text-muted)', marginTop: 1 }}>
+                            {z.length ? [`${ja} zugesagt`, nein ? `${nein} abgesagt` : '', vllt ? `${vllt} unsicher` : ''].filter(Boolean).join(' · ') : 'keine Antworten'}
+                            {aufgestellt ? ` · Aufstellung (${aufgestellt})` : ''}
+                          </span>
+                        </span>
+                        <span aria-hidden style={{ color: 'var(--th-accent)', fontWeight: 800 }}>›</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </details>
             )}
             <Muted>Spielplan deines Teams: <Link href="/mein-team/spielplan" style={{ color: 'var(--th-accent)', fontWeight: 700, textDecoration: 'none' }}>Mein Spielplan</Link></Muted>
             </>)}
