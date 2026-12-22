@@ -261,6 +261,9 @@ export default function SpielbedingungenPage() {
           <li>Tritt eine Mannschaft unentschuldigt nicht an, ist das Spiel mit 0:3 Punkten / 0:18 Sätzen
             verloren.</li>
           <li>Dem nicht angetretenen Team werden zusätzlich 3 Punkte in der Tabelle abgezogen.</li>
+          <li>In begründeten Ausnahmefällen, etwa bei einer kurzfristigen Absage oder einem Missverständnis
+            zwischen den Mannschaften, kann die Ligaleitung auf den Punktabzug verzichten. Das Spiel bleibt mit
+            0:3 Punkten / 0:18 Sätzen verloren.</li>
           <li>Das nicht angetretene Team entrichtet 30,–&nbsp;€ an den Wirt als Entschädigung.</li>
           <li>Eine Mannschaft, die in der laufenden Saison dreimal nicht antritt, wird disqualifiziert und aus
             Tabellen und Einzelwertungen gestrichen.</li>

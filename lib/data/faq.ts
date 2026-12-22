@@ -301,8 +301,10 @@ Die Tabelle rechnet die Plattform automatisch aus den Spielberichten.`,
         frage: 'Was passiert, wenn eine Mannschaft nicht antritt?',
         antwort: `Das Spiel wird mit 0:3 Punkten und 0:18 Spielen verloren gewertet, zusätzlich werden **3 Punkte abgezogen**. Das nicht angetretene Team zahlt außerdem 30 € Entschädigung an den Wirt. Wer dreimal nicht antritt, wird disqualifiziert.
 
+In begründeten Ausnahmefällen – etwa bei einer kurzfristigen Absage oder einem Missverständnis zwischen den Mannschaften – kann die Ligaleitung auf den Punktabzug verzichten. Verloren bleibt das Spiel trotzdem mit 0:3 und 0:18. Einzelranglistenpunkte gibt es bei einer solchen Wertung für niemanden.
+
 Angetreten ist eine Mannschaft, wenn spätestens 30 Minuten nach der Startzeit mindestens drei Spieler da sind.`,
-        stichworte: ['nicht angetreten', 'absage', 'abzug'],
+        stichworte: ['nicht angetreten', 'absage', 'abzug', 'punktabzug', 'wertung', 'ausnahme'],
       },
       {
         id: 'zu-dritt',
