@@ -292,12 +292,20 @@ export const KALENDER: Terminaenderung[] = [
     "note": "Lokal geschlossen"
   },
   {
+    "id": "2026-12-24-fiakerstueberl-absage",
+    "date": "2026-12-24",
+    "venueId": "fiakerstueberl",
+    "art": "absage",
+    "time": null,
+    "note": "Beginn erst um 22:00 Uhr"
+  },
+  {
     "id": "2026-12-24-fiakerstueberl-zusatz",
     "date": "2026-12-24",
     "venueId": "fiakerstueberl",
     "art": "zusatz",
     "time": "22:00",
-    "note": null
+    "note": "Statt 19:30 Uhr"
   },
   {
     "id": "2026-12-26-fiakerstueberl-zusatz",
