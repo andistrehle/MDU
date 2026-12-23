@@ -12,7 +12,7 @@
 // ============================================================
 
 import Link from 'next/link';
-import { ArrowRight, CalendarPlus, Target, X } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Clock, Target, X } from 'lucide-react';
 import type { PlanEintrag } from '@/data/venues';
 import { venueAddress } from '@/data/venues';
 import { formatTime } from '@/lib/mdc/format';
@@ -22,7 +22,7 @@ export function PlanKarte({ eintrag, titelGroesse = '1.1rem' }: {
   eintrag: PlanEintrag;
   titelGroesse?: string;
 }) {
-  const { venue, time, zusatz, abgesagt, note } = eintrag;
+  const { venue, time, zusatz, abgesagt, statt, note } = eintrag;
 
   return (
     <div
@@ -30,7 +30,7 @@ export function PlanKarte({ eintrag, titelGroesse = '1.1rem' }: {
       style={{
         padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: 10,
         opacity: abgesagt ? 0.72 : 1,
-        borderColor: zusatz ? 'var(--mdc-red-a35)' : undefined,
+        borderColor: zusatz || statt ? 'var(--mdc-red-a35)' : undefined,
       }}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
@@ -52,13 +52,20 @@ export function PlanKarte({ eintrag, titelGroesse = '1.1rem' }: {
         </span>
       </div>
 
-      {(abgesagt || zusatz) && (
+      {/* Bei geänderter Anfangszeit steht die gültige Zeit oben groß, die
+          sonst übliche hier im Chip — einmal, nicht zweimal: Zwei Uhrzeiten
+          nebeneinander liest man am Handy falsch. */}
+      {(abgesagt || zusatz || statt) && (
         <span
           className={`mdc-chip ${abgesagt ? '' : 'mdc-chip-red'}`}
           style={{ alignSelf: 'flex-start' }}
         >
-          {abgesagt ? <X size={12} /> : <CalendarPlus size={12} />}
-          {abgesagt ? 'Fällt aus' : 'Zusatztermin'}
+          {abgesagt ? <X size={12} /> : statt ? <Clock size={12} /> : <CalendarPlus size={12} />}
+          {abgesagt
+            ? 'Fällt aus'
+            : statt
+              ? `Beginn geändert · statt ${formatTime(statt)}`
+              : 'Zusatztermin'}
         </span>
       )}
 

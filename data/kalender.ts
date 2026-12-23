@@ -12,7 +12,7 @@
 // Lokal hat seinen festen Wochentag und seine Uhrzeit, daraus rechnet
 // `playDaysFrom` den Plan (`data/venues.ts`). Das kann nicht veralten.
 //
-// Hier stehen nur die Abweichungen davon, und zwar genau zwei Sorten:
+// Hier stehen nur die Abweichungen davon, und zwar genau drei Sorten:
 //
 //   ABSAGE   An diesem Tag findet im Lokal X kein Ranking statt. Der Termin
 //            verschwindet nicht stillschweigend, sondern wird durchgestrichen
@@ -23,6 +23,15 @@
 //            ausgefallenes einspringt, und das spontane Turnier am Freitag,
 //            Samstag oder Sonntag.
 //
+//   ZEIT     Der feste Abend findet statt, fängt aber einmalig später oder
+//            früher an (Fiakerstüberl am 24.12.2026: 22:00 statt 19:30 Uhr).
+//            `time` ist die NEUE Zeit; die alte steht weiter beim Lokal und
+//            wird daraus gerechnet (`lib/mdc/termin-zeit.ts`), nicht hier
+//            abgelegt — sonst veraltete sie, sobald das Lokal dauerhaft eine
+//            andere Zeit bekommt. Vor dem 23.12.2026 gab es diese Sorte nicht;
+//            eine Zeitänderung ging nur als Absage PLUS Zusatztermin, und auf
+//            der Seite standen dann zwei Zeilen für einen Abend.
+//
 // Der Spielort ist immer eines der elf MDC-Lokale — freie Eingabe gibt es
 // bewusst nicht. Gespielt wird nur dort, und ein hingeschriebener Name hätte
 // keine Adresse, keine Karte und keine Spielort-Seite.
@@ -31,7 +40,7 @@
 // anders war als im Plan. Wegräumen kann die Verwaltung sie jederzeit.
 // ============================================================
 
-export type TerminArt = 'absage' | 'zusatz';
+export type TerminArt = 'absage' | 'zusatz' | 'zeit';
 
 export interface Terminaenderung {
   /** Sprechende Kennung: „2026-09-10-fiakerstueberl-absage". */
@@ -42,8 +51,9 @@ export interface Terminaenderung {
   venueId: string;
   art: TerminArt;
   /**
-   * Uhrzeit `HH:MM` — nur bei einem Zusatztermin nötig, weil der nicht die
-   * Standardzeit des Lokals haben muss. Bei einer Absage `null`.
+   * Uhrzeit `HH:MM` — beim Zusatztermin die Anfangszeit (er muss nicht die
+   * Standardzeit des Lokals haben), bei `zeit` die NEUE Anfangszeit des festen
+   * Abends. Bei einer Absage `null`.
    */
   time: string | null;
   /** Kurzer Hinweis, z. B. „Wirt hat zu" oder „Vertretung fürs Fiakerstüberl". */
@@ -292,20 +302,12 @@ export const KALENDER: Terminaenderung[] = [
     "note": "Lokal geschlossen"
   },
   {
-    "id": "2026-12-24-fiakerstueberl-absage",
+    "id": "2026-12-24-fiakerstueberl-zeit",
     "date": "2026-12-24",
     "venueId": "fiakerstueberl",
-    "art": "absage",
-    "time": null,
-    "note": "Beginn erst um 22:00 Uhr"
-  },
-  {
-    "id": "2026-12-24-fiakerstueberl-zusatz",
-    "date": "2026-12-24",
-    "venueId": "fiakerstueberl",
-    "art": "zusatz",
+    "art": "zeit",
     "time": "22:00",
-    "note": "Statt 19:30 Uhr"
+    "note": null
   },
   {
     "id": "2026-12-26-fiakerstueberl-zusatz",
@@ -349,6 +351,17 @@ export function aenderungenAm(date: string): Terminaenderung[] {
 /** Fällt das Ranking an diesem Tag in diesem Lokal aus? */
 export function faelltAus(date: string, venueId: string): Terminaenderung | undefined {
   return KALENDER.find(t => t.date === date && t.venueId === venueId && t.art === 'absage');
+}
+
+/**
+ * Fängt das Ranking an diesem Abend ausnahmsweise zu einer anderen Zeit an?
+ *
+ * Gibt den Eintrag zurück, nicht die Zeit: Was daraus folgt, rechnet
+ * `anfangszeit` in `lib/mdc/termin-zeit.ts` — auch den Fall, dass die
+ * eingetragene Zeit inzwischen die ganz normale ist.
+ */
+export function andereZeit(date: string, venueId: string): Terminaenderung | undefined {
+  return KALENDER.find(t => t.date === date && t.venueId === venueId && t.art === 'zeit');
 }
 
 /** Zusatztermine an einem Tag, nach Uhrzeit. */

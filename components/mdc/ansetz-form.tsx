@@ -21,14 +21,21 @@
 //               kann nur, was auch stattfindet; ein freies Feld lüde dazu ein,
 //               einen Tag zu erwischen, an dem es nichts abzusagen gibt — die
 //               Aktion lehnte das ab, aber erst nach dem Tippen.
+//   Uhrzeit   → dieselbe Auswahl wie beim Absagen, dazu die neue Anfangszeit.
+//               Seit 23.12.2026 (Fiakerstüberl, 24.12.: 22:00 statt 19:30) —
+//               davor ging eine Zeitänderung nur als Absage PLUS Zusatztermin,
+//               und auf der Seite standen zwei Zeilen für einen Abend.
 // ============================================================
 
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, CalendarOff, CalendarPlus, Check, ExternalLink, Loader2, RotateCcw,
+  AlertTriangle, CalendarOff, CalendarPlus, Check, Clock, ExternalLink, Loader2, RotateCcw,
 } from 'lucide-react';
 import { formatDate, formatTime, weekdayName } from '@/lib/mdc/format';
-import { setzeZusatzAn, sageRankingAb, nimmZurueck } from '@/app/mdc/admin/ansetzen/actions';
+import { zeitFehler } from '@/lib/mdc/termin-zeit';
+import {
+  setzeZusatzAn, sageRankingAb, aendereAnfangszeit, nimmZurueck,
+} from '@/app/mdc/admin/ansetzen/actions';
 
 export interface AnsetzVenue {
   id: string;
@@ -48,8 +55,11 @@ export interface AnsetzVenue {
 export interface AngesetzterTermin {
   id: string;
   date: string;
-  /** „zusatz" = selbst angesetzt, „absage" = abgesagter Abend. */
-  art: 'zusatz' | 'absage';
+  /**
+   * „zusatz" = selbst angesetzt, „absage" = abgesagter Abend,
+   * „zeit" = fester Abend mit geänderter Anfangszeit.
+   */
+  art: 'zusatz' | 'absage' | 'zeit';
   venueName: string;
   time: string;
   note: string | null;
@@ -61,7 +71,7 @@ function wochentagVon(iso: string): number {
   return tag === 0 ? 7 : tag;
 }
 
-type Modus = 'ansetzen' | 'absagen';
+type Modus = 'ansetzen' | 'absagen' | 'zeit';
 
 export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehlt }: {
   venues: AnsetzVenue[];
@@ -80,6 +90,11 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
   const [note, setNote] = useState('');
   const [absageTag, setAbsageTag] = useState('');
   const [grund, setGrund] = useState('');
+  // Eigene Felder fürs Uhrzeit-Ändern: Wer zwischen den Knöpfen hin und her
+  // tippt, soll sich nicht versehentlich einen Absagegrund mitnehmen.
+  const [zeitTag, setZeitTag] = useState('');
+  const [neueZeit, setNeueZeit] = useState('');
+  const [zeitNote, setZeitNote] = useState('');
   const [laeuft, setLaeuft] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [erfolg, setErfolg] = useState<{ text: string; url: string } | null>(null);
@@ -93,6 +108,17 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
   /** Die noch offenen Abende des Lokals — abgesagte stehen mit drin, gesperrt. */
   const spieltage = lokal?.spieltage ?? [];
   const gewaehlterAbend = spieltage.find(t => t.date === absageTag);
+
+  // Dieselbe Prüfung wie der Server, damit der Fehler am Feld steht und nicht
+  // erst nach dem Tippen auf „Speichern" kommt.
+  const zeitAbend = spieltage.find(t => t.date === zeitTag);
+  const zeitSchief = !lokal || !zeitTag ? null : zeitFehler({
+    festerTag: true,                       // die Auswahl kennt nur feste Abende
+    abgesagt: !!zeitAbend?.abgesagt,
+    normal: lokal.time,
+    neu: neueZeit,
+    lokal: lokal.name,
+  });
 
   const eingabe: React.CSSProperties = {
     marginTop: 6, width: '100%', padding: '10px 12px', fontSize: '1rem',
@@ -108,6 +134,7 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
   function waehleLokal(id: string) {
     setVenueId(id);
     setAbsageTag('');
+    setZeitTag('');
   }
 
   function wechsle(zu: Modus) {
@@ -168,8 +195,33 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
     }
   }
 
+  async function zeitAendern() {
+    if (!lokal || !zeitTag || zeitSchief) return;
+    setLaeuft('zeit'); setFehler(null); setErfolg(null);
+    try {
+      const antwort = await aendereAnfangszeit({
+        date: zeitTag, venueId, time: neueZeit, note: zeitNote,
+      });
+      if (!antwort.ok) setFehler(antwort.fehler);
+      else {
+        setErfolg({
+          text: `${lokal.name} · ${weekdayName(zeitTag)}, ${formatDate(zeitTag)} — `
+            + `jetzt ${formatTime(neueZeit)} statt ${formatTime(lokal.time)}`,
+          url: antwort.url,
+        });
+        setZeitNote('');
+      }
+    } catch (ausnahme) {
+      setFehler(keineAntwort('die neue Anfangszeit', ausnahme));
+    } finally {
+      setLaeuft(null);
+    }
+  }
+
   async function zurueck(t: AngesetzterTermin) {
-    const was = t.art === 'absage' ? 'Die Absage für' : 'Den Termin';
+    const was = t.art === 'absage'
+      ? 'Die Absage für'
+      : t.art === 'zeit' ? 'Die Anfangszeit von' : 'Den Termin';
     if (!confirm(`${was} „${t.venueName} am ${formatDate(t.date)}" wirklich zurücknehmen?`)) return;
     setLaeuft(t.id); setFehler(null); setErfolg(null);
     try {
@@ -179,7 +231,9 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
         setErfolg({
           text: t.art === 'absage'
             ? `${t.venueName} am ${formatDate(t.date)} findet wieder statt.`
-            : `${t.venueName} am ${formatDate(t.date)} ist zurückgenommen.`,
+            : t.art === 'zeit'
+              ? `${t.venueName} am ${formatDate(t.date)} fängt wieder wie gewohnt an.`
+              : `${t.venueName} am ${formatDate(t.date)} ist zurückgenommen.`,
           url: antwort.url,
         });
       }
@@ -250,9 +304,19 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
           <CalendarOff size={16} />
           Ranking absagen
         </button>
+        <button
+          type="button"
+          className={`mdc-btn ${modus === 'zeit' ? 'mdc-btn-primary' : 'mdc-btn-ghost'}`}
+          disabled={laeuft !== null}
+          onClick={() => wechsle('zeit')}
+        >
+          <Clock size={16} />
+          Uhrzeit ändern
+        </button>
       </div>
 
       {modus === 'ansetzen' ? (
+        /* 1. Zusatztermin — freies Datum, Lokal spielt an dem Tag sonst nicht. */
         <div className="mdc-card mdc-card-accent" style={{ padding: '22px 20px' }}>
           <h2 className="mdc-display" style={{ fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: 9 }}>
             <CalendarPlus size={19} style={{ color: 'var(--mdc-red)' }} />
@@ -325,7 +389,8 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
             {laeuft === 'neu' ? 'Wird abgelegt …' : 'Ansetzen'}
           </button>
         </div>
-      ) : (
+      ) : modus === 'absagen' ? (
+        /* 2. Absage — Auswahl aus den festen Abenden, Grund ist Pflicht. */
         <div className="mdc-card mdc-card-accent" style={{ padding: '22px 20px' }}>
           <h2 className="mdc-display" style={{ fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: 9 }}>
             <CalendarOff size={19} style={{ color: 'var(--mdc-red)' }} />
@@ -406,6 +471,91 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
             {laeuft === 'absage' ? 'Wird abgelegt …' : 'Absagen'}
           </button>
         </div>
+      ) : (
+        /* 3. Anfangszeit ändern (seit 23.12.2026). Der Abend bleibt stehen,
+           nur die Uhrzeit ist eine andere — das war vorher nur als Absage plus
+           Zusatztermin möglich, und dann standen zwei Zeilen auf der Seite. */
+        <div className="mdc-card mdc-card-accent" style={{ padding: '22px 20px' }}>
+          <h2 className="mdc-display" style={{ fontSize: '1.2rem', display: 'flex', alignItems: 'center', gap: 9 }}>
+            <Clock size={19} style={{ color: 'var(--mdc-red)' }} />
+            Uhrzeit ändern
+          </h2>
+          <p style={{ marginTop: 8, fontSize: '0.88rem', lineHeight: 1.65, color: 'var(--mdc-ink-soft)' }}>
+            Der Abend findet statt, fängt aber einmalig später oder früher an? Hier die neue
+            Anfangszeit eintragen. Auf der Seite steht dann die neue Zeit und daneben, dass sie
+            von der üblichen abweicht.
+          </p>
+
+          <div style={{ display: 'grid', gap: 14, marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+            <label>
+              <span style={label}>Lokal</span>
+              <select value={venueId} style={eingabe} onChange={e => waehleLokal(e.target.value)}>
+                {venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+              </select>
+              {lokal && (
+                <span style={{ display: 'block', marginTop: 5, fontSize: '0.78rem', color: 'var(--mdc-ink-dim)' }}>
+                  Sonst: {lokal.weekdayLabel} ab {formatTime(lokal.time)}
+                </span>
+              )}
+            </label>
+            <label>
+              <span style={label}>Welcher Abend</span>
+              <select value={zeitTag} style={eingabe} onChange={e => setZeitTag(e.target.value)}>
+                <option value="">— bitte auswählen —</option>
+                {spieltage.map(t => (
+                  <option key={t.date} value={t.date} disabled={t.abgesagt}>
+                    {weekdayName(t.date)}, {formatDate(t.date)}
+                    {t.abgesagt ? ' · abgesagt' : ''}
+                  </option>
+                ))}
+              </select>
+              <span style={{ display: 'block', marginTop: 5, fontSize: '0.78rem', color: 'var(--mdc-ink-dim)' }}>
+                Nur die festen Abende des Lokals, vier Monate voraus
+              </span>
+            </label>
+            <label>
+              <span style={label}>Neuer Beginn</span>
+              <input type="time" value={neueZeit} style={eingabe} onChange={e => setNeueZeit(e.target.value)} />
+              <span style={{ display: 'block', marginTop: 5, fontSize: '0.78rem', color: 'var(--mdc-ink-dim)' }}>
+                Statt {lokal ? formatTime(lokal.time) : '—'}
+              </span>
+            </label>
+          </div>
+
+          <label style={{ display: 'block', marginTop: 14 }}>
+            <span style={label}>Hinweis (steht beim Termin auf der Seite)</span>
+            <input
+              value={zeitNote} maxLength={200} style={eingabe}
+              placeholder="z. B. wegen Weihnachtsfeier, Anmeldung bis 21:45"
+              onChange={e => setZeitNote(e.target.value)}
+            />
+          </label>
+
+          {spieltage.length === 0 && lokal && (
+            <p style={{ marginTop: 12, fontSize: '0.86rem', lineHeight: 1.6, color: 'var(--mdc-ink-soft)' }}>
+              Für das <strong>{lokal.name}</strong> steht in den nächsten vier Monaten kein fester
+              Abend im Plan. Geht es um einen Abend, den ihr selbst angesetzt habt: Den nehmt ihr
+              unten in der Liste zurück und setzt ihn mit der neuen Uhrzeit noch einmal an.
+            </p>
+          )}
+
+          {zeitSchief && (
+            <p style={{ marginTop: 12, fontSize: '0.86rem', lineHeight: 1.6, color: 'var(--mdc-red-deep)' }}>
+              {zeitSchief}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="mdc-btn mdc-btn-primary"
+            style={{ marginTop: 16 }}
+            disabled={laeuft !== null || !lokal || !zeitTag || !!zeitSchief}
+            onClick={zeitAendern}
+          >
+            {laeuft === 'zeit' ? <Loader2 size={16} className="mdc-spin" /> : <Clock size={16} />}
+            {laeuft === 'zeit' ? 'Wird abgelegt …' : 'Uhrzeit speichern'}
+          </button>
+        </div>
       )}
 
       <div className="mdc-card" style={{ padding: '20px' }}>
@@ -434,7 +584,7 @@ export function AnsetzForm({ venues, termine, heute, maxDatum, darfAblegen, fehl
                       border: '1px solid var(--mdc-line-hard)',
                       color: t.art === 'absage' ? 'var(--mdc-red-deep)' : 'var(--mdc-ink-dim)',
                     }}>
-                      {t.art === 'absage' ? 'Abgesagt' : 'Angesetzt'}
+                      {t.art === 'absage' ? 'Abgesagt' : t.art === 'zeit' ? 'Uhrzeit' : 'Angesetzt'}
                     </span>
                   </strong>
                   <p style={{ fontSize: '0.86rem', color: 'var(--mdc-ink-soft)' }}>

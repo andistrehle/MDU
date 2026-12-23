@@ -52,13 +52,13 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
-    "id": "termin-2026-12-24-fiakerstueberl-zusatz",
+    "id": "termin-2026-12-24-fiakerstueberl-zeit",
     "date": "2026-12-23",
     "title": "Fiakerstüberl am 24.12.2026 erst ab 22:00 Uhr",
-    "teaser": "Am Donnerstag, 24.12.2026 beginnt das Ranking im Fiakerstüberl erst um 22:00 Uhr statt um 19:30 Uhr.",
+    "teaser": "Am Donnerstag, 24.12.2026 beginnt das Ranking im Fiakerstüberl um 22:00 Uhr statt um 19:30 Uhr.",
     "category": "Termine",
     "paragraphs": [
-      "Am **Donnerstag, 24.12.2026** beginnt das Ranking im **Fiakerstüberl** erst um **22:00 Uhr**. Um 19:30 Uhr, der sonstigen Zeit am Donnerstag, wird an diesem Abend nicht gespielt. Angemeldet wird wie immer vor Ort im Lokal."
+      "Am **Donnerstag, 24.12.2026** beginnt das Ranking im **Fiakerstüberl** um **22:00 Uhr** statt um 19:30 Uhr, der sonst üblichen Zeit. Angemeldet wird wie immer vor Ort im Lokal."
     ],
     "published": true
   },

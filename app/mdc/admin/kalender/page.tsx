@@ -53,13 +53,16 @@ export default async function AdminKalenderPage() {
       time: e.time,
       zusatz: e.zusatz,
       abgesagt: e.abgesagt,
+      statt: e.statt,
       note: e.note,
       // Nur ein Eintrag, der aus dem Kalender stammt, lässt sich zurücknehmen.
       aenderungId: e.abgesagt
         ? terminId(tag.date, e.venue.id, 'absage')
         : e.zusatz
           ? terminId(tag.date, e.venue.id, 'zusatz')
-          : null,
+          : e.statt
+            ? terminId(tag.date, e.venue.id, 'zeit')
+            : null,
     })),
   );
 

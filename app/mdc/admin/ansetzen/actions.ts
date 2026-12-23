@@ -7,10 +7,11 @@
 // Die kleine Schwester von `app/mdc/admin/kalender/actions.ts`. Dieselbe
 // Datei wird geschrieben (`data/kalender.ts`), aber mit engen Scheuklappen:
 //
-//   • NUR Zusatztermine und Absagen — nichts an Spielorten, Ergebnissen, News.
+//   • NUR Zusatztermine, Absagen und geänderte Anfangszeiten — nichts an
+//     Spielorten, Ergebnissen, News.
 //   • Ein Zusatztermin nur an einem Tag, an dem das Lokal NICHT ohnehin
-//     spielt; eine Absage nur an einem seiner festen Abende. Umgekehrt wäre
-//     beides wirkungslos.
+//     spielt; eine Absage und eine geänderte Anfangszeit nur an einem seiner
+//     festen Abende. Umgekehrt wäre alles drei wirkungslos.
 //   • NUR ab heute (heute eingeschlossen — „heute Abend fällt aus" ist der
 //     häufigste Fall) und höchstens vier Monate voraus.
 //   • Zurücknehmen nur die eigenen Einträge, also `-zusatz` und `-absage`.
@@ -23,8 +24,9 @@
 // und ihre Kennung ließe sich auch anderswohin schicken.
 // ============================================================
 
-import type { Terminaenderung } from '@/data/kalender';
+import { faelltAus, type Terminaenderung } from '@/data/kalender';
 import { getVenue } from '@/data/venues';
+import { zeitFehler } from '@/lib/mdc/termin-zeit';
 import { speichereTermin, loescheTermin, terminId } from '@/lib/mdc/kalender-commit';
 import { CommitFehler } from '@/lib/mdc/github';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
@@ -44,6 +46,15 @@ export interface AbsageEingabe {
   venueId: string;
   /** Warum der Abend ausfällt — steht beim durchgestrichenen Termin. */
   grund: string;
+}
+
+export interface ZeitEingabe {
+  date: string;
+  venueId: string;
+  /** Die NEUE Anfangszeit, `HH:MM`. */
+  time: string;
+  /** Freiwilliger Hinweis, steht beim Termin auf der Seite. */
+  note?: string;
 }
 
 export type AnsetzErgebnis =
@@ -77,17 +88,22 @@ function tageDazwischen(von: string, bis: string): number {
  * aus"), und auch ein Zusatztermin wird manchmal mittags verabredet. Verboten
  * ist nur, was schon vorbei ist.
  */
-function pruefeTag(date: string, was: 'ansetzen' | 'absagen'): string | null {
+function pruefeTag(date: string, was: 'ansetzen' | 'absagen' | 'zeit'): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Bitte einen Tag auswählen.';
   const abstand = tageDazwischen(todayInMunich(), date);
   if (Number.isNaN(abstand)) return 'Diesen Tag gibt es nicht.';
   if (abstand < 0) {
-    return was === 'ansetzen'
-      ? 'Der Tag liegt in der Vergangenheit. Ein Ranking, das schon gelaufen ist, '
-        + 'wird nicht angesetzt — das Ergebnis lädt die Turnierleitung hoch.'
-      : 'Der Tag liegt in der Vergangenheit. Was gelaufen ist, lässt sich nicht mehr '
-        + 'absagen — bei einem Abend, der ausgefallen ist, bitte der Turnierleitung '
-        + 'Bescheid sagen.';
+    if (was === 'ansetzen') {
+      return 'Der Tag liegt in der Vergangenheit. Ein Ranking, das schon gelaufen ist, '
+        + 'wird nicht angesetzt — das Ergebnis lädt die Turnierleitung hoch.';
+    }
+    if (was === 'zeit') {
+      return 'Der Tag liegt in der Vergangenheit. An der Anfangszeit eines Abends, der '
+        + 'schon vorbei ist, ändert sich nichts mehr.';
+    }
+    return 'Der Tag liegt in der Vergangenheit. Was gelaufen ist, lässt sich nicht mehr '
+      + 'absagen — bei einem Abend, der ausgefallen ist, bitte der Turnierleitung '
+      + 'Bescheid sagen.';
   }
   if (abstand > MAX_TAGE_VORAUS) {
     return `So weit im Voraus geht es nicht — höchstens ${MAX_TAGE_VORAUS} Tage.`;
@@ -132,7 +148,9 @@ export async function setzeZusatzAn(eingabe: AnsetzEingabe): Promise<AnsetzErgeb
     return {
       ok: false,
       fehler: `Im ${venue.name} ist an diesem Wochentag ohnehin Ranking — der Termin steht `
-        + 'schon im Plan. Angesetzt wird nur, was nicht ohnehin stattfindet.',
+        + 'schon im Plan. Angesetzt wird nur, was nicht ohnehin stattfindet. Soll es an dem '
+        + 'Abend später oder früher losgehen, oben auf „Uhrzeit ändern"; fällt er aus, auf '
+        + '„Ranking absagen".',
     };
   }
 
@@ -230,6 +248,73 @@ export async function sageRankingAb(eingabe: AbsageEingabe): Promise<AnsetzErgeb
 }
 
 /**
+ * Die Anfangszeit eines festen Abends einmalig ändern (seit 23.12.2026, vom
+ * Betreiber so entschieden).
+ *
+ * Der Anlass: Das Fiakerstüberl wollte den 24.12. von 19:30 auf 22:00 Uhr
+ * verlegen. Dafür gab es keinen Weg — ansetzen darf ein Wirt am festen
+ * Spieltag nicht, und absagen hätte den Abend ganz gestrichen. Über die
+ * Verwaltung entstand dann ein Zusatztermin NEBEN dem festen Abend, und im
+ * Plan standen beide Zeiten.
+ *
+ * Deshalb hier die dritte Art: EIN Eintrag, eine Zeile auf der Seite. Die alte
+ * Zeit wird nicht mitgespeichert, sie steht beim Lokal (`anfangszeit` in
+ * `lib/mdc/termin-zeit.ts`).
+ */
+export async function aendereAnfangszeit(eingabe: ZeitEingabe): Promise<AnsetzErgebnis> {
+  if (!await darfAnsetzen()) return { ok: false, fehler: KEIN_ZUGANG };
+  const nichtBereit = bereit();
+  if (nichtBereit) return { ok: false, fehler: nichtBereit };
+
+  const schief = pruefeTag(eingabe.date, 'zeit');
+  if (schief) return { ok: false, fehler: schief };
+
+  const venue = getVenue(eingabe.venueId);
+  if (!venue) return { ok: false, fehler: 'Bitte eines der MDC-Lokale auswählen.' };
+
+  // Dieselbe Rechnung wie im Browser und im Wochenplan — eine Quelle.
+  const fehlerText = zeitFehler({
+    festerTag: venue.weekdays.includes(wochentagVon(eingabe.date)),
+    abgesagt: faelltAus(eingabe.date, venue.id) !== undefined,
+    normal: venue.time,
+    neu: (eingabe.time ?? '').trim(),
+    lokal: venue.name,
+  });
+  if (fehlerText) return { ok: false, fehler: fehlerText };
+
+  const note = (eingabe.note ?? '').trim();
+  if (note.length > 200) {
+    return { ok: false, fehler: 'Der Hinweis ist zu lang (höchstens 200 Zeichen).' };
+  }
+
+  const eintrag: Terminaenderung = {
+    id: terminId(eingabe.date, venue.id, 'zeit'),
+    date: eingabe.date,
+    venueId: venue.id,
+    art: 'zeit',
+    time: eingabe.time.trim(),
+    note: note || null,
+  };
+
+  try {
+    const commit = await speichereTermin(eintrag);
+    return {
+      ok: true,
+      url: commit.url,
+      text: `${venue.name} am ${eingabe.date} beginnt um ${eintrag.time} Uhr.`,
+    };
+  } catch (fehler) {
+    if (fehler instanceof CommitFehler) return { ok: false, fehler: fehler.message };
+    console.error('[mdc] Anfangszeit ändern fehlgeschlagen', fehler);
+    return {
+      ok: false,
+      fehler: 'Die neue Anfangszeit konnte nicht abgelegt werden. Bitte noch einmal versuchen — '
+        + 'klappt es wieder nicht, bitte der Turnierleitung Bescheid sagen.',
+    };
+  }
+}
+
+/**
  * Einen eigenen Eintrag zurücknehmen — angesetzt wie abgesagt.
  *
  * Wer absagen darf, muss die Absage auch zurücknehmen können: Die
@@ -241,11 +326,12 @@ export async function nimmZurueck(id: string): Promise<AnsetzErgebnis> {
   const nichtBereit = bereit();
   if (nichtBereit) return { ok: false, fehler: nichtBereit };
 
-  // Die Kennung ist `Datum-Lokal-Art`. Mehr als diese beiden Arten gibt es im
-  // Kalender nicht; die Prüfung bleibt trotzdem stehen, damit hier nie etwas
-  // anderes gelöscht wird, falls später eine dritte Art dazukommt.
+  // Die Kennung ist `Datum-Lokal-Art`. Mehr Arten gibt es im Kalender nicht;
+  // die Prüfung bleibt trotzdem stehen, damit hier nie etwas anderes gelöscht
+  // wird, falls später eine vierte dazukommt.
   const istZusatz = id.endsWith('-zusatz');
-  if (!istZusatz && !id.endsWith('-absage')) {
+  const istZeit = id.endsWith('-zeit');
+  if (!istZusatz && !istZeit && !id.endsWith('-absage')) {
     return { ok: false, fehler: 'Hier lassen sich nur eigene Einträge zurücknehmen.' };
   }
 
@@ -256,7 +342,9 @@ export async function nimmZurueck(id: string): Promise<AnsetzErgebnis> {
       url: commit.url,
       text: istZusatz
         ? 'Der Termin ist zurückgenommen.'
-        : 'Die Absage ist zurückgenommen — das Ranking steht wieder im Plan.',
+        : istZeit
+          ? 'Die Anfangszeit ist zurückgenommen — es gilt wieder die übliche Zeit.'
+          : 'Die Absage ist zurückgenommen — das Ranking steht wieder im Plan.',
     };
   } catch (fehler) {
     if (fehler instanceof CommitFehler) return { ok: false, fehler: fehler.message };

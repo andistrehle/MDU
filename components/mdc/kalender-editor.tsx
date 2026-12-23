@@ -19,7 +19,7 @@
 
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, CalendarPlus, Check, ExternalLink, Loader2, RotateCcw, X,
+  AlertTriangle, CalendarPlus, Check, Clock, ExternalLink, Loader2, RotateCcw, X,
 } from 'lucide-react';
 import type { Terminaenderung } from '@/data/kalender';
 import { formatDate, formatTime, weekdayName } from '@/lib/mdc/format';
@@ -45,6 +45,8 @@ export interface KalenderTermin {
   time: string;
   zusatz: boolean;
   abgesagt: boolean;
+  /** Bei einmalig geänderter Anfangszeit: die sonst übliche Zeit. */
+  statt: string | null;
   note: string | null;
   /** Kennung der Änderung, falls es eine gibt — zum Zurücknehmen. */
   aenderungId: string | null;
@@ -89,6 +91,25 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
       `absage-${t.date}-${t.venueId}`,
       () => speichereAenderung({ date: t.date, venueId: t.venueId, art: 'absage', note: grund }),
       `${t.venueName} am ${formatDate(t.date)} abgesagt`,
+    );
+  }
+
+  /**
+   * Nur die Uhrzeit dieses einen Abends (seit 23.12.2026). Wie beim Absagen
+   * ein Dialog statt eines Formulars: Es ist ein Wert, und der Plan soll eine
+   * Liste zum Antippen bleiben.
+   */
+  async function zeitAendern(t: KalenderTermin) {
+    const zeit = window.prompt(
+      `Wann fängt das Ranking am ${formatDate(t.date)} im ${t.venueName} an?\n`
+      + `Sonst ${formatTime(t.time)}. Bitte als „22:00" eintragen.`,
+      t.time,
+    );
+    if (zeit === null) return;
+    await schicke(
+      `zeit-${t.date}-${t.venueId}`,
+      () => speichereAenderung({ date: t.date, venueId: t.venueId, art: 'zeit', time: zeit.trim() }),
+      `${t.venueName} am ${formatDate(t.date)} beginnt um ${zeit.trim()} Uhr`,
     );
   }
 
@@ -288,6 +309,11 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
                         {t.venueName}
                       </span>
                       {t.zusatz && <span className="mdc-chip mdc-chip-red" style={{ marginLeft: 8 }}>Zusatz</span>}
+                      {t.statt && (
+                        <span className="mdc-chip mdc-chip-red" style={{ marginLeft: 8 }}>
+                          statt {formatTime(t.statt)}
+                        </span>
+                      )}
                       {t.note && (
                         <span style={{ display: 'block', marginTop: 3, fontWeight: 400, fontSize: '0.83rem', color: 'var(--mdc-ink-dim)' }}>
                           {t.note}
@@ -302,7 +328,8 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
                         disabled={laeuft !== null}
                         onClick={() => zuruecknehmen(
                           t.aenderungId as string,
-                          `${t.abgesagt ? 'Absage' : 'Zusatztermin'} ${t.venueName} am ${formatDate(t.date)}`,
+                          `${t.abgesagt ? 'Absage' : t.statt ? 'Anfangszeit' : 'Zusatztermin'}`
+                          + ` ${t.venueName} am ${formatDate(t.date)}`,
                         )}
                       >
                         {laeuft === `weg-${t.aenderungId}`
@@ -311,17 +338,32 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
                         Zurücknehmen
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        className="mdc-btn mdc-btn-ghost mdc-btn-sm"
-                        disabled={laeuft !== null}
-                        onClick={() => absagen(t)}
-                      >
-                        {laeuft === `absage-${t.date}-${t.venueId}`
-                          ? <Loader2 size={14} className="mdc-spin" />
-                          : <X size={14} />}
-                        Fällt aus
-                      </button>
+                      /* Im else-Zweig stehen nur feste Abende ohne Änderung —
+                         alles andere trägt eine aenderungId. */
+                      <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="mdc-btn mdc-btn-ghost mdc-btn-sm"
+                          disabled={laeuft !== null}
+                          onClick={() => absagen(t)}
+                        >
+                          {laeuft === `absage-${t.date}-${t.venueId}`
+                            ? <Loader2 size={14} className="mdc-spin" />
+                            : <X size={14} />}
+                          Fällt aus
+                        </button>
+                        <button
+                          type="button"
+                          className="mdc-btn mdc-btn-ghost mdc-btn-sm"
+                          disabled={laeuft !== null}
+                          onClick={() => zeitAendern(t)}
+                        >
+                          {laeuft === `zeit-${t.date}-${t.venueId}`
+                            ? <Loader2 size={14} className="mdc-spin" />
+                            : <Clock size={14} />}
+                          Uhrzeit
+                        </button>
+                      </span>
                     )}
                   </div>
                 ))}
@@ -352,7 +394,7 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
                   }}
                 >
                   <span className={`mdc-chip ${a.art === 'absage' ? '' : 'mdc-chip-red'}`}>
-                    {a.art === 'absage' ? 'Absage' : 'Zusatz'}
+                    {a.art === 'absage' ? 'Absage' : a.art === 'zeit' ? 'Uhrzeit' : 'Zusatz'}
                   </span>
                   <span style={{ flex: 1, minWidth: 160, fontSize: '0.9rem' }}>
                     <span className="mdc-num">{formatDate(a.date)}</span> · {name}
@@ -367,7 +409,7 @@ export function KalenderEditor({ plan, aenderungen, venues, heute, status }: {
                     type="button"
                     className="mdc-btn mdc-btn-ghost mdc-btn-sm"
                     disabled={laeuft !== null}
-                    onClick={() => zuruecknehmen(a.id, `${a.art === 'absage' ? 'Absage' : 'Zusatztermin'} ${name} am ${formatDate(a.date)}`)}
+                    onClick={() => zuruecknehmen(a.id, `${a.art === 'absage' ? 'Absage' : a.art === 'zeit' ? 'Anfangszeit' : 'Zusatztermin'} ${name} am ${formatDate(a.date)}`)}
                   >
                     {laeuft === `weg-${a.id}` ? <Loader2 size={14} className="mdc-spin" /> : <RotateCcw size={14} />}
                     Zurücknehmen

@@ -4,6 +4,10 @@
 *Absagen seit 09.11.2026: „Im Wirte log in einrichten, dass sie es selbst
 absagen können."*
 
+*Uhrzeit ändern seit 23.12.2026, nach dem Fall Fiakerstüberl (24.12.: 22:00
+statt 19:30 Uhr) — vorher gab es dafür keinen Weg, und über die Verwaltung
+standen beide Zeiten nebeneinander im Plan.*
+
 ## Warum
 
 Das Ranking am Freitag, Samstag oder Sonntag ist **kein fester Abend**. Es wird
@@ -116,7 +120,11 @@ Geht:
   der Termin bleibt auf der Seite stehen, **durchgestrichen und mit dem
   Grund**. Der Grund ist Pflicht (3–200 Zeichen): „fällt aus" allein lässt
   jeden rätseln und bringt die Frage ins Lokal zurück.
-- **Zurücknehmen**, beides. Wer absagen darf, muss die Absage auch
+- **Uhrzeit ändern** (seit 23.12.2026): Lokal, einer seiner festen Abende, neue
+  Anfangszeit, freiwilliger Hinweis → der Abend bleibt stehen, fängt aber
+  einmalig später oder früher an. Auf der Seite steht die neue Zeit und daneben
+  „statt 19:30 Uhr".
+- **Zurücknehmen**, alles drei. Wer absagen darf, muss die Absage auch
   zurücknehmen können — die Veranstaltung wird verschoben, der Abend findet
   doch statt.
 
@@ -136,14 +144,19 @@ Geht nicht, mit Absicht:
 - **Weiter als 120 Tage voraus.**
 - **Ansetzen am festen Spieltag des Lokals.** Dort steht der Abend ohnehin im
   Plan; ein Zusatztermin stünde doppelt auf der Seite. Die Oberfläche sperrt
-  den Knopf, die Aktion lehnt es noch einmal ab.
+  den Knopf, die Aktion lehnt es noch einmal ab — und verweist seit 23.12.2026
+  auf „Uhrzeit ändern", denn genau das war fast immer gemeint.
+- **Die Uhrzeit eines abgesagten Abends ändern.** Erst die Absage zurücknehmen,
+  dann die Zeit; sonst stünde eine Anfangszeit an einem Abend, den die Seite
+  durchgestrichen zeigt.
 - **Absagen an einem Tag ohne festen Abend.** Umgekehrt dasselbe: Die Absage
   stünde in der Datei und auf der Seite passierte nichts. Deshalb ist das
   Datum beim Absagen **keine freie Eingabe, sondern eine Auswahl** aus den
   festen Abenden des Lokals (schon abgesagte stehen mit drin, gesperrt). Einen
   selbst angesetzten Abend sagt man nicht ab, man nimmt ihn zurück.
 - **Dauerhafte Änderungen** (anderer Wochentag, andere Zeit, neues Lokal) —
-  die gehören zu den Spielorten (`/admin/spielorte`).
+  die gehören zu den Spielorten (`/admin/spielorte`). „Uhrzeit ändern" gilt
+  immer nur für diesen einen Abend.
 
 ## Wie es technisch zugeht
 
@@ -177,9 +190,15 @@ Geht nicht, mit Absicht:
 - **`app/mdc/admin/ansetzen/actions.ts`** schreibt in dieselbe Datei wie der
   Kalender (`data/kalender.ts`, Commit über `lib/mdc/kalender-commit.ts`):
   `setzeZusatzAn` legt `art: 'zusatz'` ab, `sageRankingAb` ein
-  `art: 'absage'` mit `time: null` und dem Grund als `note`. `nimmZurueck`
-  löscht nur, was auf `-zusatz` oder `-absage` endet — die beiden Arten, die
-  es im Kalender gibt. Mehr Arten kommen hier nicht durch.
+  `art: 'absage'` mit `time: null` und dem Grund als `note`,
+  `aendereAnfangszeit` ein `art: 'zeit'` mit der NEUEN Zeit. `nimmZurueck`
+  löscht nur, was auf `-zusatz`, `-absage` oder `-zeit` endet — die drei Arten,
+  die es im Kalender gibt. Mehr Arten kommen hier nicht durch.
+- **Die alte Uhrzeit wird nicht mitgespeichert.** Sie steht beim Lokal; was
+  gilt, rechnet `anfangszeit` in `lib/mdc/termin-zeit.ts` (getestet) — dieselbe
+  Funktion für Wochenplan, Wirte-Seite und Verwaltung. Wird das Lokal später
+  dauerhaft auf dieselbe Zeit umgestellt, wird der Eintrag von selbst
+  wirkungslos, statt „22:00 Uhr · statt 22:00 Uhr" zu zeigen.
 - **Die Abend-Auswahl kommt aus dem Plan selbst.** Die Seite rechnet mit
   `playDaysFrom(heute, 121)` die nächsten festen Abende je Lokal aus und gibt
   sie dem Formular mit (`spieltage`, `zusatz`-Einträge übersprungen). So kann

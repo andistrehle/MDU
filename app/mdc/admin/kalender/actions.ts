@@ -11,17 +11,21 @@
 // ============================================================
 
 import { headers } from 'next/headers';
-import type { TerminArt, Terminaenderung } from '@/data/kalender';
+import { faelltAus, type TerminArt, type Terminaenderung } from '@/data/kalender';
 import { getVenue } from '@/data/venues';
 import { speichereTermin, loescheTermin, terminId } from '@/lib/mdc/kalender-commit';
 import { CommitFehler } from '@/lib/mdc/github';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
+import { zeitFehler } from '@/lib/mdc/termin-zeit';
 
 export interface TerminEingabe {
   date: string;
   venueId: string;
   art: TerminArt;
-  /** Nur beim Zusatztermin; leer = die Standardzeit des Lokals. */
+  /**
+   * Beim Zusatztermin die Anfangszeit (leer = die Standardzeit des Lokals),
+   * bei `zeit` die neue Anfangszeit des festen Abends (Pflicht).
+   */
   time?: string;
   note?: string;
 }
@@ -75,18 +79,46 @@ export async function speichereAenderung(eingabe: TerminEingabe): Promise<Termin
     return { ok: false, fehler: 'Der Hinweis ist zu lang (höchstens 200 Zeichen).' };
   }
 
+  const tag = new Date(`${eingabe.date}T00:00:00Z`).getUTCDay();
+  const wochentag = (tag === 0 ? 7 : tag) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  const festerTag = venue.weekdays.includes(wochentag);
+
   // Eine Absage am falschen Wochentag wäre wirkungslos — dort steht ohnehin
   // kein Termin. Lieber sagen als stillschweigend nichts tun.
-  if (eingabe.art === 'absage') {
-    const tag = new Date(`${eingabe.date}T00:00:00Z`).getUTCDay();
-    const wochentag = tag === 0 ? 7 : tag;
-    if (!venue.weekdays.includes(wochentag as 1 | 2 | 3 | 4 | 5 | 6 | 7)) {
-      return {
-        ok: false,
-        fehler: `Im ${venue.name} wird an diesem Wochentag ohnehin nicht gespielt — `
-          + 'da gibt es nichts abzusagen.',
-      };
-    }
+  if (eingabe.art === 'absage' && !festerTag) {
+    return {
+      ok: false,
+      fehler: `Im ${venue.name} wird an diesem Wochentag ohnehin nicht gespielt — `
+        + 'da gibt es nichts abzusagen.',
+    };
+  }
+
+  // Dieselbe Rechnung wie auf der Seite der Wirte.
+  if (eingabe.art === 'zeit') {
+    const schief = zeitFehler({
+      festerTag,
+      abgesagt: faelltAus(eingabe.date, venue.id) !== undefined,
+      normal: venue.time,
+      neu: zeit,
+      lokal: venue.name,
+    });
+    if (schief) return { ok: false, fehler: schief };
+  }
+
+  // SEIT 23.12.2026: Ein Zusatztermin am festen Spieltag wird nicht mehr
+  // stillschweigend angelegt. Genau so entstand der doppelte Eintrag beim
+  // Fiakerstüberl am 24.12. — fester Abend 19:30 und Zusatztermin 22:00
+  // nebeneinander, und auf der Seite standen beide Zeiten. Für den gemeinten
+  // Fall gibt es jetzt die Art `zeit`. Angesetzt werden darf trotzdem, wenn
+  // der feste Abend abgesagt ist: dann steht dort nichts mehr im Weg.
+  if (eingabe.art === 'zusatz' && festerTag && !faelltAus(eingabe.date, venue.id)) {
+    return {
+      ok: false,
+      fehler: `Im ${venue.name} ist an diesem Wochentag ohnehin Ranking (${venue.time} Uhr). `
+        + 'Soll der Abend zu einer anderen Zeit anfangen, nimm „Uhrzeit ändern" — ein '
+        + 'Zusatztermin stünde als zweiter Eintrag daneben. Soll an dem Tag wirklich zweimal '
+        + 'gespielt werden, bitte zuerst den festen Abend absagen.',
+    };
   }
 
   const eintrag: Terminaenderung = {
@@ -94,7 +126,9 @@ export async function speichereAenderung(eingabe: TerminEingabe): Promise<Termin
     date: eingabe.date,
     venueId: venue.id,
     art: eingabe.art,
-    time: eingabe.art === 'zusatz' ? (zeit || venue.time) : null,
+    time: eingabe.art === 'zusatz'
+      ? (zeit || venue.time)
+      : eingabe.art === 'zeit' ? zeit : null,
     note: note || null,
   };
 

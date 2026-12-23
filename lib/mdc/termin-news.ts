@@ -77,6 +77,31 @@ export function terminBeitrag(eintrag: Terminaenderung, heute: string): NewsPost
   }
 
   const zeit = formatTime(eintrag.time ?? venue.time);
+
+  // Der feste Abend findet statt, fängt aber anders an. Der Beitrag nennt
+  // beide Zeiten: Wer den Plan im Kopf hat, steht sonst vor verschlossener
+  // Tür — oder kommt, wenn alles schon vorbei ist.
+  if (eintrag.art === 'zeit') {
+    const sonst = formatTime(venue.time);
+    // „erst ab" nur, wenn es wirklich später wird — sonst steht im Titel das
+    // Gegenteil von dem, was im Beitrag steht. HH:MM vergleicht sich als Text.
+    const wann = (eintrag.time ?? '') > venue.time ? 'erst ab' : 'schon ab';
+    return {
+      id: terminBeitragId(eintrag.id),
+      date: heute,
+      title: `${venue.name} am ${formatDate(eintrag.date)} ${wann} ${zeit}`,
+      teaser: `Am ${tag} beginnt das Ranking im ${venue.name} um ${zeit} statt um ${sonst}.`,
+      category: 'Termine',
+      paragraphs: [
+        `Am **${tag}** beginnt das Ranking im **${venue.name}** um **${zeit}**`
+        + ` statt um ${sonst}, der sonst üblichen Zeit.`
+        + (grund ? ` ${satz(grund)}` : '')
+        + ' Angemeldet wird wie immer vor Ort im Lokal.',
+      ],
+      published: true,
+    };
+  }
+
   return {
     id: terminBeitragId(eintrag.id),
     date: heute,

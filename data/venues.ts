@@ -16,7 +16,8 @@
 // ============================================================
 
 import type { Venue, Weekday } from './types';
-import { faelltAus, zusatzAm } from './kalender';
+import { andereZeit, faelltAus, zusatzAm } from './kalender';
+import { anfangszeit } from '@/lib/mdc/termin-zeit';
 import {
   SPIELORT_AENDERUNGEN, aenderungFuer, greiftAuf, wendeAn,
   type SpielortAenderung,
@@ -370,6 +371,11 @@ export interface PlanEintrag {
   zusatz: boolean;
   /** Abgesagt. Der Eintrag bleibt sichtbar, durchgestrichen. */
   abgesagt: boolean;
+  /**
+   * Nur bei einmalig geänderter Anfangszeit: die Zeit, zu der sonst
+   * angefangen wird. Die Anzeige macht daraus „statt 19:30 Uhr".
+   */
+  statt: string | null;
   /** Hinweis aus dem Kalender, z. B. der Grund der Absage. */
   note: string | null;
 }
@@ -398,18 +404,25 @@ export function playDaysFrom(fromIso: string, days = 7): PlanTag[] {
       .filter(v => v.weekdays.includes(weekday))
       .map(venue => {
         const absage = faelltAus(date, venue.id);
+        // Eine geänderte Anfangszeit gilt nur für einen Abend, der auch
+        // stattfindet: Bei einer Absage bleibt es bei der üblichen Zeit, die
+        // durchgestrichen dasteht — „22:00 Uhr, fällt aus" wäre zweimal
+        // dieselbe schlechte Nachricht mit einer Zahl, die niemandem hilft.
+        const zeit = absage ? null : andereZeit(date, venue.id);
+        const { time, statt } = anfangszeit(venue.time, zeit);
         return {
           venue,
-          time: venue.time,
+          time,
           zusatz: false,
           abgesagt: absage !== undefined,
-          note: absage?.note ?? null,
+          statt,
+          note: absage?.note ?? (statt ? zeit?.note ?? null : null),
         };
       });
 
     // … und was die Wirte oder die Turnierleitung zusätzlich angesetzt haben.
     const extra: PlanEintrag[] = zusatzAm(date)
-      .map(t => {
+      .map((t): PlanEintrag | null => {
         const venue = BY_ID.get(t.venueId);
         if (!venue) return null;
         return {
@@ -417,6 +430,7 @@ export function playDaysFrom(fromIso: string, days = 7): PlanTag[] {
           time: t.time ?? venue.time,
           zusatz: true,
           abgesagt: false,
+          statt: null,
           note: t.note,
         };
       })
@@ -445,6 +459,8 @@ export interface VenueAbend {
   /** Extra angesetzt, nicht der feste Spieltag. */
   zusatz: boolean;
   abgesagt: boolean;
+  /** Bei einmalig geänderter Anfangszeit: die sonst übliche Zeit. */
+  statt: string | null;
   /** Hinweis bzw. Grund der Absage. */
   note: string | null;
 }
@@ -467,7 +483,8 @@ export function nextEveningsForVenue(venueId: string, fromIso: string, count = 4
     for (const e of tag.eintraege) {
       if (e.venue.id !== venueId) continue;
       abende.push({
-        date: tag.date, time: e.time, zusatz: e.zusatz, abgesagt: e.abgesagt, note: e.note,
+        date: tag.date, time: e.time, zusatz: e.zusatz, abgesagt: e.abgesagt,
+        statt: e.statt, note: e.note,
       });
     }
   }

@@ -998,8 +998,9 @@ Scheitert nur der Beitrag, wird der Termin trotzdem abgelegt.
 **Kalender:** Der Wochenplan steht NICHT in einer Terminliste, sondern in den
 Spielorten (fester Wochentag + Uhrzeit je Lokal, `playDaysFrom`). Unter
 `/admin/kalender` trägt die Turnierleitung nur die Abweichungen ein — `absage`
-(Ranking fällt aus, bleibt durchgestrichen sichtbar) und `zusatz` (ein Lokal
-springt ein oder es gibt spontan eines am Wochenende). Landet als Commit in
+(Ranking fällt aus, bleibt durchgestrichen sichtbar), `zusatz` (ein Lokal
+springt ein oder es gibt spontan eines am Wochenende) und seit 23.12.2026 `zeit`
+(fester Abend, einmalig andere Anfangszeit). Landet als Commit in
 `data/kalender.ts` (JSON-Array, Form nicht zerstören), `playDaysFrom` legt es
 über den Plan, also wirkt es überall zugleich: Startseite, `/turniere`,
 Spielort-Seiten, Knopf in der Kopfzeile. Der Spielort ist immer eines der elf
@@ -1014,11 +1015,23 @@ Pfad in `proxy.ts` (`istAnsetzSeite`, mit und ohne `/mdc`-Präfix); überall
 sonst gilt weiter nur `MDC_ADMIN_PASSWORD`. Dieselbe Prüfung für die
 Server-Aktionen steht in `lib/mdc/zugang.ts` (`werDaIst` → 'leitung' | 'wirt' |
 null) — doppelt, weil eine Aktions-Kennung auch an eine andere Adresse
-geschickt werden kann. Dort gehen NUR `art: 'zusatz'` und `art: 'absage'`,
-nichts in der Vergangenheit (heute eingeschlossen) und höchstens 120 Tage
-voraus; zurückgenommen wird nur, was auf `-zusatz` oder `-absage` endet.
+geschickt werden kann. Dort gehen NUR `art: 'zusatz'`, `art: 'absage'` und
+`art: 'zeit'`, nichts in der Vergangenheit (heute eingeschlossen) und höchstens
+120 Tage voraus; zurückgenommen wird nur, was auf `-zusatz`, `-absage` oder
+`-zeit` endet.
 **Ansetzen** nur an einem Tag, an dem das Lokal NICHT ohnehin spielt (stünde
-sonst doppelt im Plan). **Absagen** (Betreiber, 09.11.2026 — „dass sie es
+sonst doppelt im Plan).
+**Uhrzeit ändern** (Betreiber, 23.12.2026, Klick-Umfrage; Anlass Fiakerstüberl 24.12., 22:00 statt
+19:30): dritter Knopf `art: 'zeit'` — fester Abend bleibt, nur die Anfangszeit ist eine andere,
+EIN Eintrag statt Absage+Zusatz. `time` = die NEUE Zeit; die alte steht beim Lokal und wird über
+`anfangszeit` in `lib/mdc/termin-zeit.ts` gerechnet (getestet, dieselbe Quelle für Wochenplan,
+Wirte-Seite und Verwaltung; `zeitFehler` prüft Tag/Zeit an allen drei Stellen). Anzeige über
+`PlanEintrag.statt` / `VenueAbend.statt`: „22:00 Uhr · statt 19:30 Uhr" (Plan-Karte, Spielort-Seite,
+Kalender-Feed der MDU, News-Beitrag). Nur an festen Abenden, nicht an abgesagten, nicht auf dieselbe
+Zeit. Im Kalender der Leitung dazu der Knopf „Uhrzeit" je Termin — und ein Zusatztermin am festen
+Spieltag wird dort jetzt ABGELEHNT, solange der Abend nicht abgesagt ist (genau so entstanden am
+24.12. zwei Zeiten nebeneinander). NEUE Stellen, die mit `PlanEintrag` rechnen: `statt` bedenken.
+**Absagen** (Betreiber, 09.11.2026 — „dass sie es
 selbst absagen können“; vorher blieb es bei der Turnierleitung, aber der Wirt
 weiß es zuerst und schrieb es ohnehin nur auf Facebook) umgekehrt nur an einem
 FESTEN Abend des Lokals, mit Grund (3–200 Zeichen, Pflicht) und `time: null` —

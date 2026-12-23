@@ -175,9 +175,15 @@ export default async function SpielortDetailPage(
                     >
                       {formatDate(abend.date)}
                     </span>
-                    {abend.zusatz && !abend.abgesagt && (
-                      <span style={{ fontSize: '0.78rem', color: 'var(--mdc-ink-dim)' }}>
+                    {/* Die Uhrzeit steht hier nur, wenn sie von der üblichen
+                        abweicht — die normale steht oben im Kopf der Seite. */}
+                    {(abend.zusatz || abend.statt) && !abend.abgesagt && (
+                      <span style={{
+                        fontSize: '0.78rem',
+                        color: abend.statt ? 'var(--mdc-red-deep)' : 'var(--mdc-ink-dim)',
+                      }}>
                         · {formatTime(abend.time)}
+                        {abend.statt ? ` statt ${formatTime(abend.statt)}` : ''}
                       </span>
                     )}
                     {abend.abgesagt && (

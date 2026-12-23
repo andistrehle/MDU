@@ -29,8 +29,13 @@ function mdcEintraege(heute: string): KalenderEintrag[] {
   for (const tag of playDaysFrom(heute, MDC_TAGE)) {
     for (const p of tag.eintraege) {
       out.push({
-        id: `mdc-${tag.date}-${p.venue.id}`, art: 'mdc', titel: p.zusatz ? 'MDC-Ranking (Zusatztermin)' : 'MDC-Ranking', datum: tag.date, uhrzeit: p.time,
-        ort: p.venue.name, adresse: `${p.venue.street}, ${p.venue.zip} ${p.venue.city}`, text: p.abgesagt ? (p.note ?? 'Fällt aus.') : null,
+        id: `mdc-${tag.date}-${p.venue.id}`, art: 'mdc',
+        titel: p.zusatz
+          ? 'MDC-Ranking (Zusatztermin)'
+          : p.statt ? 'MDC-Ranking (Beginn geändert)' : 'MDC-Ranking',
+        datum: tag.date, uhrzeit: p.time,
+        ort: p.venue.name, adresse: `${p.venue.street}, ${p.venue.zip} ${p.venue.city}`,
+        text: p.abgesagt ? (p.note ?? 'Fällt aus.') : p.statt ? `Statt ${p.statt} Uhr.` : null,
         link: `${MDC_ORIGIN}/turniere`, ...(p.abgesagt ? { abgesagt: true } : {}),
       });
     }
