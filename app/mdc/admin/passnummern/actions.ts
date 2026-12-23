@@ -7,6 +7,10 @@
 // Der einzige schreibende Vorgang auf dieser Seite. Alles andere unter
 // `/admin/passnummern` wertet nur aus.
 //
+// `korrigiereName` wird seit 23.12.2026 von ZWEI Seiten aufgerufen: hier von
+// der Turnierleitung und auf `/admin/ansetzen` von den Wirten. Alles andere in
+// dieser Datei bleibt der Turnierleitung vorbehalten.
+//
 // Wie bei News, Ergebnis-Upload und Kalender prüft die Aktion den Zugang
 // selbst nach. Der Proxy tut das schon (`proxy.ts`), aber eine Aktion ist eine
 // eigene Adresse im Netz und darf sich nicht darauf verlassen, dass vor ihr
@@ -24,7 +28,6 @@
 //      sonst würden zwei Menschen zu einem verschmolzen.
 // ============================================================
 
-import { headers } from 'next/headers';
 import type { Namenskorrektur } from '@/data/namen';
 import { namensKorrektur, neuePlayerId } from '@/data/namen';
 import { PLAYERS, getPlayerByPassNr, playerName } from '@/data/players';
@@ -36,6 +39,8 @@ import { loescheName, speichereName } from '@/lib/mdc/namen-commit';
 import { loescheRegisterKorrektur, speichereRegisterKorrektur } from '@/lib/mdc/register-commit';
 import { doppelteEintraege } from '@/lib/mdc/passnummern';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
+import { darfVerwalten, werDaIst } from '@/lib/mdc/zugang';
+import { todayInMunich } from '@/data/season';
 
 export interface NameEingabe {
   passNr: number;
@@ -48,18 +53,16 @@ export type NameErgebnis =
   | { ok: true; url: string; neu: boolean; passNr: number; playerId: string }
   | { ok: false; fehler: string };
 
-async function zugangGeprueft(): Promise<boolean> {
-  const passwort = (process.env.MDC_ADMIN_PASSWORD ?? '').trim();
-  if (!passwort) return false;
-  const header = (await headers()).get('authorization') ?? '';
-  if (!header.startsWith('Basic ')) return false;
-  try {
-    const entschluesselt = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
-    return entschluesselt.slice(entschluesselt.indexOf(':') + 1) === passwort;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Zugang: zentral in `lib/mdc/zugang.ts`.
+ *
+ * Bis 23.12.2026 stand hier eine eigene Prüfung, die NUR die
+ * `Authorization`-Kopfzeile las. Seit 13.12.2026 kommt man aber auch über das
+ * Formular der Abweisungsseite herein (`?zugang=…` an der Adresse, siehe
+ * `proxy.ts`) — wer diesen Weg nahm, bekam hier „Kein Zugang" zu sehen,
+ * obwohl die Seite aufging. `darfVerwalten()` liest beide Wege.
+ */
+const zugangGeprueft = darfVerwalten;
 
 const KEIN_ZUGANG = 'Kein Zugang zur Turnierverwaltung.';
 
@@ -87,8 +90,31 @@ function pruefeName(wert: string, feld: string, mitKlammern: boolean): string | 
   return null;
 }
 
+/**
+ * Namen berichtigen — seit 23.12.2026 AUCH für die Wirte (Betreiber: „Namen
+ * ändern soll er aber selbst können", nachdem Toni den Nachnamen von Igor
+ * nachtragen wollte und nicht konnte).
+ *
+ * Es ist der einzige schreibende Vorgang dieser Datei, der nicht der
+ * Turnierleitung vorbehalten ist. Warum er sich dafür eignet: Er legt keine
+ * Nummer an, vergibt keine und nimmt keine weg, er ändert keine Punkte und
+ * kein Ergebnis — er schreibt die Schreibweise eines Namens um. Und der Wirt
+ * ist meistens der, der den Menschen kennt.
+ *
+ * Die drei Prüfungen unten gelten für beide gleich. Was ein Wirt einträgt,
+ * bekommt zusätzlich eine Herkunft in die Notiz: Das Passwort ist für alle
+ * Lokale dasselbe, der Eintrag lässt sich also keinem bestimmten zuordnen —
+ * aber die Turnierleitung soll unter `/admin/passnummern` wenigstens sehen,
+ * dass die Korrektur nicht von ihr selbst stammt.
+ */
 export async function korrigiereName(eingabe: NameEingabe): Promise<NameErgebnis> {
-  if (!await zugangGeprueft()) return { ok: false, fehler: KEIN_ZUGANG };
+  const rolle = await werDaIst();
+  if (rolle === null) {
+    return {
+      ok: false,
+      fehler: 'Kein Zugang — bitte die Seite neu laden und das Passwort eingeben.',
+    };
+  }
   const nichtBereit = bereit();
   if (nichtBereit) return { ok: false, fehler: nichtBereit };
 
@@ -107,10 +133,16 @@ export async function korrigiereName(eingabe: NameEingabe): Promise<NameErgebnis
   const fehlerVorname = pruefeName(firstName, 'Der Vorname', true);
   if (fehlerVorname) return { ok: false, fehler: fehlerVorname };
 
-  const note = (eingabe.note ?? '').trim();
-  if (note.length > 200) {
+  const eigene = (eingabe.note ?? '').trim();
+  if (eigene.length > 200) {
     return { ok: false, fehler: 'Der Hinweis ist zu lang (höchstens 200 Zeichen).' };
   }
+  // Herkunft dazu, wenn es ein Lokal war — und nur so lang, dass die eigene
+  // Notiz nicht abgeschnitten wird.
+  const herkunft = rolle === 'wirt'
+    ? `Von einem Lokal eingetragen (${todayInMunich()})`
+    : '';
+  const note = [eigene, herkunft].filter(Boolean).join(' · ').slice(0, 200);
 
   // (1) Gehört die Nummer überhaupt jemandem?
   const heutiger = getPlayerByPassNr(passNr);

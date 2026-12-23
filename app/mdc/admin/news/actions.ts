@@ -10,11 +10,11 @@
 // hat.
 // ============================================================
 
-import { headers } from 'next/headers';
 import type { NewsPost } from '@/data/news';
 import { veroeffentlicheBeitrag, loescheBeitrag, newsId } from '@/lib/mdc/news-commit';
 import { CommitFehler } from '@/lib/mdc/github';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
+import { darfVerwalten } from '@/lib/mdc/zugang';
 
 export interface NewsEingabe {
   /** Gesetzt beim Bearbeiten — dann wird dieser Beitrag ersetzt. */
@@ -32,18 +32,16 @@ export type NewsErgebnis =
   | { ok: true; url: string; neu: boolean; id: string; published: boolean }
   | { ok: false; fehler: string };
 
-async function zugangGeprueft(): Promise<boolean> {
-  const passwort = (process.env.MDC_ADMIN_PASSWORD ?? '').trim();
-  if (!passwort) return false;
-  const header = (await headers()).get('authorization') ?? '';
-  if (!header.startsWith('Basic ')) return false;
-  try {
-    const entschluesselt = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
-    return entschluesselt.slice(entschluesselt.indexOf(':') + 1) === passwort;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Zugang: zentral in `lib/mdc/zugang.ts`.
+ *
+ * Bis 23.12.2026 stand hier eine eigene Prüfung, die NUR die
+ * `Authorization`-Kopfzeile las. Seit 13.12.2026 kommt man aber auch über das
+ * Formular der Abweisungsseite herein (`?zugang=…` an der Adresse, siehe
+ * `proxy.ts`) — wer diesen Weg nahm, bekam hier „Kein Zugang" zu sehen,
+ * obwohl die Seite aufging. `darfVerwalten()` liest beide Wege.
+ */
+const zugangGeprueft = darfVerwalten;
 
 const KEIN_ZUGANG = 'Kein Zugang zur Turnierverwaltung.';
 

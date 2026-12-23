@@ -111,8 +111,15 @@ async function passwoerter(): Promise<string[]> {
  * Die Turnierleitung gewinnt: Wer das Admin-Passwort schickt, ist `leitung`,
  * auch wenn beide Passwörter zufällig gleich wären.
  */
-export async function werDaIst(): Promise<Rolle | null> {
+export async function werDaIst(ausAdresse?: string | null): Promise<Rolle | null> {
   const geschickt = await passwoerter();
+  // Eine SEITE kennt ihre eigene Adresse nicht über den `Referer` — der zeigt
+  // auf die Seite davor. Wer über das Formular der Abweisungsseite
+  // hereinkommt (`?zugang=…`), wäre hier also niemand, obwohl der Proxy ihn
+  // durchgelassen hat. Die Seite reicht den Wert deshalb selbst herein
+  // (`searchParams`), siehe `app/mdc/admin/ansetzen/page.tsx`. Geprüft wird
+  // auch das gleich darauf gegen das echte Passwort.
+  if (ausAdresse) geschickt.push(ausAdresse);
   if (geschickt.length === 0) return null;
 
   const admin = wert('MDC_ADMIN_PASSWORD');

@@ -17,7 +17,6 @@
 // nicht darauf verlassen, dass vor ihr jemand aufgepasst hat.
 // ============================================================
 
-import { headers } from 'next/headers';
 import { liesErgebniszettel, FotoNichtLesbarError } from '@/lib/mdc/ergebnis-foto';
 import { ordneSpielerZu, type Zuordnung } from '@/lib/mdc/spieler-zuordnung';
 import { veroeffentlicheTurniere, type Veroeffentlichung, type NeuerSpieler } from '@/lib/mdc/ergebnis-commit';
@@ -31,6 +30,7 @@ import { getVenue, venueName } from '@/data/venues';
 import { SEASONS, todayInMunich } from '@/data/season';
 import { getTournamentRecord, ALL_TOURNAMENTS } from '@/data/tournament-results';
 import { doppelstarts } from '@/lib/mdc/ein-ranking-pro-tag';
+import { darfVerwalten } from '@/lib/mdc/zugang';
 
 export interface VorschlagZeile {
   /** Endgültige Platzierung: die Reihenfolge auf dem Zettel, 1-basiert. */
@@ -87,18 +87,16 @@ export type FreigabeErgebnis =
  * Aktion zu. Das ist die ehrlichere Sperre als eine offene Aktion, die sich
  * auf den Proxy verlässt.
  */
-async function zugangGeprueft(): Promise<boolean> {
-  const passwort = (process.env.MDC_ADMIN_PASSWORD ?? '').trim();
-  if (!passwort) return false;
-  const header = (await headers()).get('authorization') ?? '';
-  if (!header.startsWith('Basic ')) return false;
-  try {
-    const entschluesselt = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
-    return entschluesselt.slice(entschluesselt.indexOf(':') + 1) === passwort;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Zugang: zentral in `lib/mdc/zugang.ts`.
+ *
+ * Bis 23.12.2026 stand hier eine eigene Prüfung, die NUR die
+ * `Authorization`-Kopfzeile las. Seit 13.12.2026 kommt man aber auch über das
+ * Formular der Abweisungsseite herein (`?zugang=…` an der Adresse, siehe
+ * `proxy.ts`) — wer diesen Weg nahm, bekam hier „Kein Zugang" zu sehen,
+ * obwohl die Seite aufging. `darfVerwalten()` liest beide Wege.
+ */
+const zugangGeprueft = darfVerwalten;
 
 const KEIN_ZUGANG = 'Kein Zugang zur Turnierverwaltung.';
 

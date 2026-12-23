@@ -13,30 +13,28 @@
 // dass der Proxy vor ihr aufgepasst hat.
 // ============================================================
 
-import { headers } from 'next/headers';
 import {
   facebookStatus, posteAufFacebook, posteBilderAufFacebook, FacebookFehler,
 } from '@/lib/mdc/facebook-api';
 import { aktuellerFacebookPost } from '@/lib/mdc/facebook-post';
 import { bildDatenAus, ranglisteBild } from '@/lib/mdc/facebook-bild';
 import { MDC_ORIGIN } from '@/lib/mdc/site';
+import { darfVerwalten } from '@/lib/mdc/zugang';
 
 export type PostErgebnis =
   | { ok: true; url: string }
   | { ok: false; fehler: string };
 
-async function zugangGeprueft(): Promise<boolean> {
-  const passwort = (process.env.MDC_ADMIN_PASSWORD ?? '').trim();
-  if (!passwort) return false;
-  const header = (await headers()).get('authorization') ?? '';
-  if (!header.startsWith('Basic ')) return false;
-  try {
-    const entschluesselt = Buffer.from(header.slice('Basic '.length), 'base64').toString('utf8');
-    return entschluesselt.slice(entschluesselt.indexOf(':') + 1) === passwort;
-  } catch {
-    return false;
-  }
-}
+/**
+ * Zugang: zentral in `lib/mdc/zugang.ts`.
+ *
+ * Bis 23.12.2026 stand hier eine eigene Prüfung, die NUR die
+ * `Authorization`-Kopfzeile las. Seit 13.12.2026 kommt man aber auch über das
+ * Formular der Abweisungsseite herein (`?zugang=…` an der Adresse, siehe
+ * `proxy.ts`) — wer diesen Weg nahm, bekam hier „Kein Zugang" zu sehen,
+ * obwohl die Seite aufging. `darfVerwalten()` liest beide Wege.
+ */
+const zugangGeprueft = darfVerwalten;
 
 export async function posteRangliste(text: string): Promise<PostErgebnis> {
   if (!await zugangGeprueft()) return { ok: false, fehler: 'Kein Zugang zur Turnierverwaltung.' };

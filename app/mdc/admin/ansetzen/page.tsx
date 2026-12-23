@@ -22,17 +22,22 @@ import { PageHero } from '@/components/mdc/ui';
 import {
   AnsetzForm, type AnsetzVenue, type AngesetzterTermin,
 } from '@/components/mdc/ansetz-form';
+import { NamenEditor } from '@/components/mdc/namen-editor';
+import { namenSpieler } from '@/lib/mdc/passnummern';
+import { alleKorrekturen } from '@/data/namen';
 import { KALENDER } from '@/data/kalender';
 import { VENUES, getVenue, venueWeekdayLabel, playDaysFrom } from '@/data/venues';
 import { todayInMunich } from '@/data/season';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
 import { werDaIst } from '@/lib/mdc/zugang';
+import { ZUGANG_PARAM } from '@/lib/mdc/zugang-param';
 import { mdcPath } from '@/lib/mdc/site';
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
   title: 'Ranking ansetzen',
-  description: 'Einen zusätzlichen Turnierabend eintragen oder einen Abend absagen.',
+  description: 'Einen zusätzlichen Turnierabend eintragen, einen Abend absagen oder '
+    + 'verschieben — und Namen berichtigen.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -44,9 +49,16 @@ function maxDatumAb(heute: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-export default async function AnsetzenPage() {
+export default async function AnsetzenPage(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
   const heute = todayInMunich();
-  const rolle = await werDaIst();
+  // Das Anhängsel der eigenen Adresse mitgeben: Wer sich über das Formular der
+  // Abweisungsseite angemeldet hat (`?zugang=…`, seit 13.12.2026), schickt
+  // keine Passwort-Kopfzeile mit — ohne das hier wäre er für die Seite
+  // niemand, und die Turnierleitung sähe die Karten der Wirte.
+  const ausAdresse = (await props.searchParams)[ZUGANG_PARAM];
+  const rolle = await werDaIst(typeof ausAdresse === 'string' ? ausAdresse : null);
   const status = getUploadStatus();
 
   // Die nächsten Abende je Lokal — daraus wählt die Absage aus, statt ein
@@ -65,6 +77,10 @@ export default async function AnsetzenPage() {
       abende.set(eintrag.venue.id, liste);
     }
   }
+
+  // Für das Berichtigen von Namen: je Nummer der Mensch, der sie heute trägt
+  // (dieselbe Liste wie unter `/admin/passnummern`).
+  const namen = namenSpieler();
 
   const venues: AnsetzVenue[] = VENUES.map(v => ({
     id: v.id,
@@ -93,8 +109,8 @@ export default async function AnsetzenPage() {
     <>
       <PageHero
         kicker="Für die Lokale"
-        title="Ranking ansetzen oder absagen"
-        description="Ihr macht am Freitag, Samstag oder Sonntag ein Ranking? Hier eintragen. Und fällt ein Abend aus, sagt ihr ihn hier ab — dann steht es auf der Seite, im Wochenplan und bei eurem Lokal, statt nur in der Facebook-Gruppe. Am festen Spieltag selbst ändert das nichts; der bleibt bei der Turnierleitung."
+        title="Ranking ansetzen, absagen oder verschieben"
+        description="Ihr macht am Freitag, Samstag oder Sonntag ein Ranking? Hier eintragen. Fällt ein Abend aus oder fängt er einmal später an, tragt ihr auch das hier ein — dann steht es auf der Seite, im Wochenplan und bei eurem Lokal, statt nur in der Facebook-Gruppe. Weiter unten lässt sich ein Name berichtigen, der falsch in der Wertung steht. Nur der feste Wochentag eures Lokals bleibt bei der Turnierleitung."
       />
 
       <section className="mdc-section">
@@ -108,12 +124,29 @@ export default async function AnsetzenPage() {
             fehlt={status.missing}
           />
 
+          {/* Namen berichtigen — seit 23.12.2026 auch für die Wirte (Betreiber:
+              „Namen ändern soll er aber selbst können"). Es ist derselbe
+              Editor wie unter `/admin/passnummern`; zurücknehmen darf nur die
+              Turnierleitung. Für die Wirte ist das der Fall „der Spieler läuft
+              unter dem Namen meines Lokals" — Igor Harlekin heißt Knezovic. */}
+          <NamenEditor
+            spieler={namen}
+            korrekturen={alleKorrekturen()}
+            zuruecknehmbar={rolle === 'leitung'}
+            status={{
+              canPublish: status.canPublish,
+              missing: status.missing.filter(m => m.startsWith('MDC_GITHUB_TOKEN')),
+            }}
+          />
+
           <div className="mdc-card" style={{ padding: '18px 20px', display: 'flex', gap: 12 }}>
             <ShieldCheck size={18} style={{ flexShrink: 0, marginTop: 2, color: 'var(--mdc-ink-dim)' }} />
             <div style={{ fontSize: '0.86rem', lineHeight: 1.7, color: 'var(--mdc-ink-soft)' }}>
               <p>
                 Dieses Passwort öffnet <strong>nur diese Seite</strong>. Ergebnisse, Passnummern
-                und News bleiben zu — dafür hat die Turnierleitung ein eigenes.
+                und News bleiben zu — dafür hat die Turnierleitung ein eigenes. Einen{' '}
+                <strong>Namen berichtigen</strong> geht hier; eine Passnummer vergeben oder
+                umschreiben nicht.
               </p>
               <p style={{ marginTop: 8 }}>
                 Es ist für alle Lokale <strong>dasselbe</strong> Passwort. Ein Eintrag lässt sich

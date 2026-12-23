@@ -35,24 +35,24 @@ export interface NamenStatus {
   missing: string[];
 }
 
-/** Ein Mensch mit Nummer, so wie er heute auf der Seite steht. */
-export interface NamenSpieler {
-  passNr: number;
-  playerId: string;
-  /** Anzeigename „Vorname Nachname". */
-  name: string;
-  /** Wie in der Arbeitsmappe: Großbuchstaben, Spitzname in Klammern. */
-  lastName: string;
-  firstName: string;
-  starts: number;
-  /** Die Nummer steht bei mehr als einem Menschen — dann geht es hier nicht. */
-  mehrfach: boolean;
-}
+// Die Liste baut `namenSpieler()` in `lib/mdc/passnummern.ts` — zwei Seiten
+// zeigen diesen Editor (Turnierleitung und Wirte), und die Felder sollen
+// überall gleich vorbelegt sein. Nur der Typ kommt hier herüber; `import type`
+// zieht nichts in das Bündel des Browsers.
+export type { NamenSpieler } from '@/lib/mdc/passnummern';
+import type { NamenSpieler } from '@/lib/mdc/passnummern';
 
-export function NamenEditor({ spieler, korrekturen, status }: {
+export function NamenEditor({ spieler, korrekturen, status, zuruecknehmbar = true }: {
   spieler: NamenSpieler[];
   korrekturen: Namenskorrektur[];
   status: NamenStatus;
+  /**
+   * Nur die Turnierleitung nimmt eine Korrektur wieder zurück (seit
+   * 23.12.2026, als die Wirte das Berichtigen bekamen). Ein Lokal, das sich
+   * vertippt hat, trägt den Namen einfach noch einmal ein — dafür muss es
+   * nicht an fremde Korrekturen herankommen.
+   */
+  zuruecknehmbar?: boolean;
 }) {
   const [suche, setSuche] = useState('');
   const [gewaehlt, setGewaehlt] = useState<NamenSpieler | null>(null);
@@ -343,17 +343,19 @@ export function NamenEditor({ spieler, korrekturen, status }: {
                     </span>
                   )}
                 </span>
-                <button
-                  type="button"
-                  className="mdc-btn mdc-btn-ghost mdc-btn-sm"
-                  disabled={laeuft !== null}
-                  onClick={() => zuruecknehmen(k)}
-                >
-                  {laeuft === `weg-${k.passNr}`
-                    ? <Loader2 size={14} className="mdc-spin" />
-                    : <RotateCcw size={14} />}
-                  Zurücknehmen
-                </button>
+                {zuruecknehmbar && (
+                  <button
+                    type="button"
+                    className="mdc-btn mdc-btn-ghost mdc-btn-sm"
+                    disabled={laeuft !== null}
+                    onClick={() => zuruecknehmen(k)}
+                  >
+                    {laeuft === `weg-${k.passNr}`
+                      ? <Loader2 size={14} className="mdc-spin" />
+                      : <RotateCcw size={14} />}
+                    Zurücknehmen
+                  </button>
+                )}
               </div>
             ))}
           </div>

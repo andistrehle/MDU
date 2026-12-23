@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { PageHero } from '@/components/mdc/ui';
 import { AdminNav } from '@/components/mdc/admin-nav';
 import { PassUebersicht, type PassZeile } from '@/components/mdc/pass-uebersicht';
-import { NamenEditor, type NamenSpieler } from '@/components/mdc/namen-editor';
+import { NamenEditor } from '@/components/mdc/namen-editor';
 import { RegisterDoppelt, type Stillgelegt } from '@/components/mdc/register-doppelt';
 import {
   NummernVergabe, type NummerStand, type Vergabe, type VergabeSpieler,
@@ -24,7 +24,7 @@ import { alleKorrekturen } from '@/data/namen';
 import { PLAYERS, playerName } from '@/data/players';
 import { AKTIVE_REGISTER_KORREKTUREN, ERLEDIGTE_REGISTER_KORREKTUREN } from '@/data/register';
 import { appearancesOf } from '@/data/tournament-results';
-import { passUebersicht, quelleLabel } from '@/lib/mdc/passnummern';
+import { namenSpieler, passUebersicht, quelleLabel } from '@/lib/mdc/passnummern';
 import { getUploadStatus } from '@/lib/mdc/upload-config';
 import { mdcPath } from '@/lib/mdc/site';
 
@@ -54,25 +54,9 @@ export default async function AdminPassnummernPage() {
     })),
   }));
 
-  // Für den Namenseditor: je Nummer der Mensch, der sie heute trägt — mit dem
-  // Namen in der Schreibweise der Arbeitsmappe, damit die Felder gefüllt
-  // dastehen und nur geändert werden muss, was falsch ist.
-  const namenSpieler: NamenSpieler[] = u.belegungen.flatMap(b => {
-    const haupt = b.inhaber.find(i => i.aktuell) ?? b.inhaber[0];
-    const player = PLAYERS.find(p => p.id === haupt.playerId);
-    if (!player) return [];
-    return [{
-      passNr: b.passNr,
-      playerId: player.id,
-      name: haupt.name,
-      lastName: player.lastName.toUpperCase(),
-      firstName: player.nickname
-        ? `${player.firstName.toUpperCase()} (${player.nickname.toUpperCase()})`
-        : player.firstName.toUpperCase(),
-      starts: haupt.starts,
-      mehrfach: b.inhaber.length > 1,
-    }];
-  });
+  // Je Nummer der Mensch, der sie heute trägt (lib/mdc/passnummern.ts) —
+  // dieselbe Liste nutzt die Seite der Wirte.
+  const namen = namenSpieler();
 
   // Die Berichtigungen nach Art auf die beiden Karten verteilt.
   const nurStill = (liste: typeof AKTIVE_REGISTER_KORREKTUREN): Stillgelegt[] =>
@@ -113,7 +97,7 @@ export default async function AdminPassnummernPage() {
           <AdminNav aktiv="passnummern" />
 
           <NamenEditor
-            spieler={namenSpieler}
+            spieler={namen}
             korrekturen={alleKorrekturen()}
             // Der Schlüssel für die Bilderkennung spielt hier keine Rolle —
             // eine Namenskorrektur wird nur abgelegt, nicht gelesen.

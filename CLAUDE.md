@@ -1019,6 +1019,19 @@ geschickt werden kann. Dort gehen NUR `art: 'zusatz'`, `art: 'absage'` und
 `art: 'zeit'`, nichts in der Vergangenheit (heute eingeschlossen) und höchstens
 120 Tage voraus; zurückgenommen wird nur, was auf `-zusatz`, `-absage` oder
 `-zeit` endet.
+**Namen berichtigen dürfen die Wirte auch** (Betreiber 23.12.2026: „Namen ändern soll er aber selbst
+können“; Anlass Igor Harlekin → Knezovic): derselbe `NamenEditor` steht auf `/admin/ansetzen`
+(`zuruecknehmbar={rolle === 'leitung'}` — Zurücknehmen bleibt bei der Leitung), die Liste baut
+`namenSpieler()` in lib/mdc/passnummern.ts für BEIDE Seiten. `korrigiereName` (app/mdc/admin/
+passnummern/actions.ts) prüft dafür `werDaIst()` statt `darfVerwalten()` und hängt bei einem Wirt
+„Von einem Lokal eingetragen (Datum)“ an die Notiz; alles andere dieser Datei (Nummer vergeben,
+zuordnen, stilllegen, Korrektur zurücknehmen) bleibt der Leitung. **Zugang zentral:** Alle
+Verwaltungs-Aktionen (ergebnis · news · kalender · spielorte · facebook · passnummern) nutzen
+seit 23.12.2026 `darfVerwalten()` statt einer eigenen Prüfung — die las nur die
+`Authorization`-Kopfzeile, also kam niemand durch, der sich über das Formular `?zugang=…`
+angemeldet hatte (seit 13.12.2026). NEUE Aktionen nie wieder von Hand prüfen. Eine SEITE kennt ihre
+eigene Adresse nicht über den `referer` — `/admin/ansetzen` reicht `searchParams[ZUGANG_PARAM]` an
+`werDaIst(ausAdresse)` weiter, sonst wäre die Leitung beim Link-Login für die Seite „niemand“.
 **Ansetzen** nur an einem Tag, an dem das Lokal NICHT ohnehin spielt (stünde
 sonst doppelt im Plan).
 **Uhrzeit ändern** (Betreiber, 23.12.2026, Klick-Umfrage; Anlass Fiakerstüberl 24.12., 22:00 statt

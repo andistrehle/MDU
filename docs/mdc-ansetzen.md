@@ -14,14 +14,16 @@ Das Ranking am Freitag, Samstag oder Sonntag ist **kein fester Abend**. Es wird
 von Lokal zu Lokal verabredet — mal spontan, wenn genug Leute da sind. Bisher
 musste der Wirt dafür bei der Turnierleitung anrufen, die es unter
 `/admin/kalender` eintrug. Jetzt trägt er es selbst ein, ohne an Ergebnisse,
-Passnummern oder News zu kommen.
+Passnummern oder News zu kommen. Dasselbe gilt seit 23.12.2026 für die
+Schreibweise eines Namens: Den Menschen kennt der Wirt, nicht die
+Turnierleitung.
 
 ## Die zwei Passwörter
 
 | ENV | Wer | Darf |
 | --- | --- | --- |
 | `MDC_ADMIN_PASSWORD` | Turnierleitung | alles (`/admin/**`) |
-| `MDC_TERMIN_PASSWORD` | die Wirte | **nur** `/admin/ansetzen` (ansetzen, absagen, zurücknehmen) |
+| `MDC_TERMIN_PASSWORD` | die Wirte | **nur** `/admin/ansetzen` (ansetzen, absagen, Uhrzeit ändern, zurücknehmen — und Namen berichtigen) |
 
 Beide sind server-only, kein `NEXT_PUBLIC_`. Ist `MDC_TERMIN_PASSWORD` nicht
 gesetzt, ändert sich nichts: Dann kommt auch auf die Ansetz-Seite nur die
@@ -127,6 +129,13 @@ Geht:
 - **Zurücknehmen**, alles drei. Wer absagen darf, muss die Absage auch
   zurücknehmen können — die Veranstaltung wird verschoben, der Abend findet
   doch statt.
+- **Einen Namen berichtigen** (seit 23.12.2026, Betreiber: „Namen ändern soll
+  er aber selbst können"): derselbe Editor wie unter `/admin/passnummern`
+  (`NamenEditor`), nur ohne „Zurücknehmen" — das bleibt bei der
+  Turnierleitung. Der typische Fall ist der Spieler, der unter dem Namen des
+  Lokals läuft („Igor Harlekin" → Knezovic); der Wirt kennt den Menschen, die
+  Turnierleitung nicht. Die Korrektur hängt an der Passnummer und gilt überall
+  zugleich, die Punkte ändert sie nicht.
 
 **Warum Absagen jetzt doch hier sind:** Bis 09.11.2026 blieben sie bei der
 Turnierleitung, mit der Überlegung, eine Absage nehme anderen den Abend weg.

@@ -232,3 +232,51 @@ const STARTS_JE_NUMMER: Map<number, number> = (() => {
 function startsMitNummer(passNr: number): number {
   return STARTS_JE_NUMMER.get(passNr) ?? 0;
 }
+
+// ------------------------------------------------------------
+// Wer steht hinter einer Nummer — für das Berichtigen von Namen
+// ------------------------------------------------------------
+//
+// Steht hier, seit das Namen-Berichtigen an ZWEI Stellen hängt (23.12.2026):
+// `/admin/passnummern` für die Turnierleitung und `/admin/ansetzen` für die
+// Wirte. Zweimal dieselbe Liste zu bauen hieße, sie zweimal zu pflegen — und
+// an ihr hängt, welche Felder vorbelegt dastehen.
+
+/** Ein Mensch mit Nummer, so wie er heute auf der Seite steht. */
+export interface NamenSpieler {
+  passNr: number;
+  playerId: string;
+  /** Anzeigename „Vorname Nachname". */
+  name: string;
+  /** Wie in der Arbeitsmappe: Großbuchstaben, Spitzname in Klammern. */
+  lastName: string;
+  firstName: string;
+  starts: number;
+  /** Die Nummer steht bei mehr als einem Menschen — dann geht es nicht. */
+  mehrfach: boolean;
+}
+
+/**
+ * Je vergebener Nummer der Mensch, der sie heute trägt — mit dem Namen in der
+ * Schreibweise der Arbeitsmappe, damit die Felder gefüllt dastehen und nur
+ * geändert werden muss, was falsch ist.
+ */
+export function namenSpieler(): NamenSpieler[] {
+  return passUebersicht().belegungen.flatMap(b => {
+    const haupt = b.inhaber.find(i => i.aktuell) ?? b.inhaber[0];
+    if (!haupt) return [];
+    const player = PLAYERS.find(p => p.id === haupt.playerId);
+    if (!player) return [];
+    return [{
+      passNr: b.passNr,
+      playerId: player.id,
+      name: haupt.name,
+      lastName: player.lastName.toUpperCase(),
+      firstName: player.nickname
+        ? `${player.firstName.toUpperCase()} (${player.nickname.toUpperCase()})`
+        : player.firstName.toUpperCase(),
+      starts: haupt.starts,
+      mehrfach: b.inhaber.length > 1,
+    }];
+  });
+}
