@@ -65,6 +65,13 @@ export const NAMEN: Namenskorrektur[] = [
     "note": "Saison 2025/26 „Schul Micky“, Sommer-Ranking „Schul Mikky“ — es gilt die Saison-Auswertung."
   },
   {
+    "passNr": 104,
+    "lastName": "KNEZOVIC",
+    "firstName": "IGOR",
+    "alteId": "igor-harlekin",
+    "note": "Stand als „Igor Harlekin“ im Stamm — das ist der Lokalname, nicht der Nachname (Hinweis des Wirts, 23.12.2026)."
+  },
+  {
     "passNr": 153,
     "lastName": "POGREMNO",
     "firstName": "JIMMY",
