@@ -145,8 +145,10 @@ export default function AdminSpielberichtePage() {
   const [wKey, setWKey] = useState('');
   const [wArt, setWArt] = useState<Wertung>('guest_no_show');
   const [wMsg, setWMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  async function onWertung() {
-    const b = begegnungen.find(x => x.key === wKey);
+  // `key`/`art` kommen vom Knopf „Werten“ direkt an der Begegnung (Betreiber 24.12.2026), sonst aus dem Formular unten.
+  async function onWertung(key: string = wKey, art: Wertung = wArt) {
+    const wArt = art;
+    const b = begegnungen.find(x => x.key === key);
     if (!b) { setWMsg({ kind: 'err', text: 'Bitte die Begegnung wählen.' }); return; }
     const heim = team27(b.home)?.name ?? b.home, gast = team27(b.away)?.name ?? b.away;
     const folge = wArt === 'no_report' ? `${heim} verliert 0:3 / 0:18.`
@@ -159,7 +161,7 @@ export default function AdminSpielberichtePage() {
       date: b.termin?.datum ?? b.fri, homeId: b.home, homeName: heim, guestId: b.away, guestName: gast,
     }, wArt);
     setBusy(null);
-    if (error) { setWMsg({ kind: 'err', text: error }); return; }
+    if (error) { setWMsg({ kind: 'err', text: error }); if (key !== wKey) alert(error); return; }
     setWMsg({ kind: 'ok', text: `Gewertet: ${heim} – ${gast} (${WERTUNG_LABELS[wArt]}).` });
     setWKey('');
     setRows(await listAllReports());
@@ -241,7 +243,7 @@ export default function AdminSpielberichtePage() {
                   {g.list.length} {g.list.length === 1 ? 'Partie' : 'Partien'}{!g.begonnen && ' · kommt noch'}
                 </span>
               </div>
-              {g.list.map(x => <PartieZeile key={x.b.key} x={x} busy={busy} aenderungen={x.r ? aenderungen.get(x.r.id) : undefined} onDelete={onDelete} onProtestErledigt={onProtestErledigt} />)}
+              {g.list.map(x => <PartieZeile key={x.b.key} x={x} busy={busy} aenderungen={x.r ? aenderungen.get(x.r.id) : undefined} onDelete={onDelete} onProtestErledigt={onProtestErledigt} onWerten={(k, a) => void onWertung(k, a)} />)}
             </div>
           ))}
         </div>
@@ -253,7 +255,7 @@ export default function AdminSpielberichtePage() {
       <div style={{ background: 'var(--th-bg-card)', border: '1px solid var(--th-line-6)', borderRadius: 14, padding: '16px 18px', marginBottom: 22, maxWidth: 960 }}>
         <div style={{ fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 14, color: 'var(--th-text-strong)', marginBottom: 4 }}>Begegnung werten ({NEUE_SAISON.kurz})</div>
         <p style={{ ...muted, fontSize: 12.5, margin: '0 0 12px' }}>
-          Nichtantritt: 0:3 Punkte, 0:18 Spiele und 3 Punkte Abzug für das nicht angetretene Team. Kein Spielbericht bis Dienstag 24 Uhr: Heimteam verliert 0:3 / 0:18 (ohne Abzug).
+          Schneller geht es oben in der Liste: bei jeder Begegnung ohne Bericht steht „⚖ Werten“. Nichtantritt: 0:3 Punkte, 0:18 Spiele und 3 Punkte Abzug für das nicht angetretene Team – oder im Ausnahmefall ohne Abzug. Kein Spielbericht bis Dienstag 24 Uhr: Heimteam verliert 0:3 / 0:18 (ohne Abzug).
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <select value={wKey} onChange={e => setWKey(e.target.value)} style={{ ...sel, flex: '1 1 320px' }}>
@@ -269,7 +271,7 @@ export default function AdminSpielberichtePage() {
           <select value={wArt} onChange={e => setWArt(e.target.value as Wertung)} style={{ ...sel, flex: '0 1 260px' }}>
             {(Object.keys(WERTUNG_LABELS) as Wertung[]).map(k => <option key={k} value={k}>{WERTUNG_LABELS[k]}</option>)}
           </select>
-          <button type="button" onClick={onWertung} disabled={busy === 'wertung'} style={{ padding: '9px 16px', borderRadius: 8, cursor: 'pointer', background: 'var(--th-loss)', color: '#fff', border: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5 }}>
+          <button type="button" onClick={() => void onWertung()} disabled={busy === 'wertung'} style={{ padding: '9px 16px', borderRadius: 8, cursor: 'pointer', background: 'var(--th-loss)', color: '#fff', border: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5 }}>
             {busy === 'wertung' ? '…' : 'Werten'}
           </button>
         </div>
@@ -379,8 +381,11 @@ interface Partie {
   ueberfaellig: boolean; problem: boolean; woche: string; weg: Erfassungsweg | null;
 }
 
-function PartieZeile({ x, busy, aenderungen, onDelete, onProtestErledigt }: { x: Partie; busy: string | null; aenderungen?: BerichtAenderung[]; onDelete: (r: MatchReport) => void; onProtestErledigt: (r: MatchReport) => void }) {
+function PartieZeile({ x, busy, aenderungen, onDelete, onProtestErledigt, onWerten }: { x: Partie; busy: string | null; aenderungen?: BerichtAenderung[]; onDelete: (r: MatchReport) => void; onProtestErledigt: (r: MatchReport) => void; onWerten: (key: string, art: Wertung) => void }) {
   const { b, r } = x;
+  const [werten, setWerten] = useState(false);
+  const [art, setArt] = useState<Wertung>('guest_no_show_kulant');
+  const heimName = team27(b.home)?.name ?? b.home, gastName = team27(b.away)?.name ?? b.away;
   const t = b.termin;
   const etikett = x.st === 'kommend' ? (b.terminOffen ? { text: 'verlegt – neuer Termin fehlt', farbe: 'var(--th-gold)' } : { text: 'kommt noch', farbe: 'var(--th-text-faint)' })
     : x.st === 'fehlt' ? { text: r ? 'Entwurf – nicht eingereicht' : x.ueberfaellig ? 'fehlt – überfällig' : 'fehlt', farbe: 'var(--th-loss)' }
@@ -421,9 +426,25 @@ function PartieZeile({ x, busy, aenderungen, onDelete, onProtestErledigt }: { x:
           <>
             <Link href={`/mein-bereich/spielberichte?from=admin&begegnung=${encodeURIComponent(b.key)}`} style={link}>＋ Bericht</Link>
             <Link href={`/mein-bereich/spielberichte/ocr?from=admin&begegnung=${encodeURIComponent(b.key)}`} style={link}>📷 Foto/PDF</Link>
+            <button type="button" onClick={() => setWerten(w => !w)} aria-expanded={werten} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--th-loss)', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5, padding: 0, whiteSpace: 'nowrap' }}>⚖ Werten</button>
           </>
         )}
       </span>
+      {werten && !r && (
+        <div style={{ flexBasis: '100%', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '10px 12px', borderRadius: 10, background: 'var(--th-line-4)' }}>
+          <select value={art} onChange={e => setArt(e.target.value as Wertung)} aria-label="Art der Wertung" style={{ ...sel, flex: '1 1 260px' }}>
+            <option value="guest_no_show_kulant">{gastName} nicht angetreten – ohne Punktabzug</option>
+            <option value="home_no_show_kulant">{heimName} nicht angetreten – ohne Punktabzug</option>
+            <option value="guest_no_show">{gastName} nicht angetreten – mit 3 Punkten Abzug</option>
+            <option value="home_no_show">{heimName} nicht angetreten – mit 3 Punkten Abzug</option>
+            <option value="no_report">Kein Spielbericht – {heimName} verliert</option>
+          </select>
+          <button type="button" onClick={() => onWerten(b.key, art)} disabled={busy === 'wertung'} style={{ padding: '9px 16px', borderRadius: 8, cursor: 'pointer', background: 'var(--th-loss)', color: '#fff', border: 'none', fontFamily: 'var(--font-manrope)', fontWeight: 800, fontSize: 12.5 }}>
+            {busy === 'wertung' ? '…' : 'Werten'}
+          </button>
+          <button type="button" onClick={() => setWerten(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--th-text-muted)', fontFamily: 'var(--font-manrope)', fontWeight: 700, fontSize: 12.5 }}>Abbrechen</button>
+        </div>
+      )}
     </div>
   );
 }

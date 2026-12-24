@@ -74,7 +74,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   die Seiten zum Neubau (kein kurzes `revalidate`).
   **Wertung „nicht angetreten – ohne Punktabzug“** (Migration 0089, Betreiber 22.12.2026; Anlass Gambas – Alptraum): `forfeit` kennt zusätzlich
   `home_no_show_kulant`/`guest_no_show_kulant` — 0:3 / 0:18 wie beim Nichtantritt, aber OHNE −3 (`wertungHeimVerliert`, lib/tabelle-2027.ts, getestet);
-  wählbar unter Admin → Spielberichte → Werten. Öffentlich steht nur „Wertung: … nicht angetreten“. Einzelranglistenpunkte gibt es bei KEINER
+  wählbar unter Admin → Spielberichte: „⚖ Werten“ direkt an jeder Begegnung OHNE Bericht (Betreiber 24.12.2026, klappt Auswahl mit Teamnamen auf, Vorgabe Gast ohne Abzug) oder im Formular „Begegnung werten“ darunter. Öffentlich steht nur „Wertung: … nicht angetreten“. Einzelranglistenpunkte gibt es bei KEINER
   Wertung (vom Betreiber so entschieden, nachdem „frei verteilen“ erwogen war). NEUE Stellen, die `forfeit`/`wertung` auswerten: alle fünf Werte bedenken.
   **„nicht besetzt“ — zu dritt angetreten** (Betreiber 03.12.2026, Klick-Umfrage; Spielbedingungen 12): auf EINEM der Plätze 1–4 je Seite
   wählbar (Formular: Auswahl `__nicht_besetzt`, Tablet: Knopf) — gespeichert als Spielerzeile mit Name `NICHT_BESETZT` ohne Pass/Profil.
