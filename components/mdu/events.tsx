@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { alleVenues27 } from '@/lib/data/saison-2027';
-import { nachTagen, tagText, EVENT_TEXT_MAX, EVENT_TITEL_MAX, type EventEingabe, type EventZeile, type KalenderEintrag } from '@/lib/events';
+import { nachTagen, tagText, EVENT_BILD_MAX_BYTES, EVENT_BILD_SEITE, EVENT_TEXT_MAX, EVENT_TITEL_MAX, type EventEingabe, type EventZeile, type KalenderEintrag } from '@/lib/events';
 import { ladeEvents, eventAktion } from '@/lib/supabase/events';
 
 const F = 'var(--font-manrope)';
@@ -32,6 +32,56 @@ export function ArtMarke({ art }: { art: KalenderEintrag['art'] }) {
   return <span style={{ fontFamily: F, fontWeight: 800, fontSize: 10.5, letterSpacing: '0.08em', textTransform: 'uppercase', color: a.farbe, background: a.grund, borderRadius: 5, padding: '3px 7px', whiteSpace: 'nowrap' }}>{a.name}</span>;
 }
 
+/**
+ * Bild im Browser verkleinern (lange Seite `EVENT_BILD_SEITE`, JPEG) und als Daten-Adresse liefern — so geht es mit
+ * den übrigen Angaben in EINER Anfrage an /api/events. JPEG, weil es jeder Browser schreiben kann (WebP nicht).
+ */
+async function bildVerkleinern(f: File): Promise<string | null> {
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise<HTMLImageElement>((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const faktor = Math.min(1, EVENT_BILD_SEITE / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * faktor)), h = Math.max(1, Math.round(img.naturalHeight * faktor));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); // transparente PNGs nicht schwarz werden lassen
+    ctx.drawImage(img, 0, 0, w, h);
+    for (const q of [0.82, 0.65, 0.45]) {
+      const d = canvas.toDataURL('image/jpeg', q);
+      if (d.startsWith('data:image/jpeg') && d.length * 0.75 < EVENT_BILD_MAX_BYTES) return d;
+    }
+    return null;
+  } catch { return null; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+
+/** Kleines Vorschaubild; ein Tipp öffnet es groß (Betreiber 25.12.2026, Klick-Umfrage). */
+export function EventBild({ src, titel, groesse = 68 }: { src: string; titel: string; groesse?: number }) {
+  const [gross, setGross] = useState(false);
+  useEffect(() => {
+    if (!gross) return;
+    const zu = (e: KeyboardEvent) => { if (e.key === 'Escape') setGross(false); };
+    window.addEventListener('keydown', zu);
+    return () => window.removeEventListener('keydown', zu);
+  }, [gross]);
+  return (
+    <>
+      <button type="button" onClick={() => setGross(true)} aria-label={`Bild zu „${titel}“ vergrößern`} style={{ flexShrink: 0, width: groesse, height: groesse, padding: 0, border: '1px solid var(--th-line-10)', borderRadius: 10, overflow: 'hidden', cursor: 'zoom-in', background: 'var(--th-bg-card3)' }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      </button>
+      {gross && (
+        <div role="dialog" aria-modal="true" aria-label={`Bild zu „${titel}“`} onClick={() => setGross(false)} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.88)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, cursor: 'zoom-out' }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={`Bild zu „${titel}“`} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', borderRadius: 8 }} />
+          <button type="button" autoFocus onClick={() => setGross(false)} aria-label="Schließen" style={{ position: 'absolute', top: 12, right: 12, width: 44, height: 44, borderRadius: 999, border: 'none', cursor: 'pointer', background: 'rgba(255,255,255,0.16)', color: '#fff', fontSize: 22, fontWeight: 800 }}>×</button>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Ein Eintrag der Liste. */
 export function EventZeileAnzeige({ e }: { e: KalenderEintrag }) {
   const maps = e.adresse ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.ort ?? ''} ${e.adresse}`)}` : null;
@@ -50,6 +100,7 @@ export function EventZeileAnzeige({ e }: { e: KalenderEintrag }) {
         {e.text && <div style={{ fontSize: 13.5, color: 'var(--th-text-body)', marginTop: 6, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{e.text}</div>}
         {e.link && <a href={e.link} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 13, fontWeight: 800, color: 'var(--th-accent)', textDecoration: 'none' }}>{e.art === 'mdc' ? 'Zur Munich Darts Challenge ›' : 'Mehr Infos ›'}</a>}
       </div>
+      {e.bild && <EventBild src={e.bild} titel={e.titel} />}
     </div>
   );
 }
@@ -105,14 +156,26 @@ export function EventFormular({ admin, start, knopfText, onFertig, onAbbruch }: 
   const [ort, setOrt] = useState(start?.ort ?? '');
   const [text, setText] = useState(start?.beschreibung ?? '');
   const [link, setLink] = useState(start?.link ?? '');
+  // Bild: `neu` = frisch gewählte Daten-Adresse, `weg` = vorhandenes Bild entfernen; sonst bleibt es, wie es ist.
+  const [bildNeu, setBildNeu] = useState<string | null>(null);
+  const [bildWeg, setBildWeg] = useState(false);
+  const [bildFehler, setBildFehler] = useState<string | null>(null);
+  const bildJetzt = bildNeu ?? (bildWeg ? null : start?.bild_url ?? null);
+  async function bildWaehlen(f: File | undefined) {
+    if (!f) return;
+    setBildFehler(null);
+    const d = await bildVerkleinern(f);
+    if (!d) { setBildFehler('Das Bild konnte nicht gelesen werden – bitte ein Foto oder Bild (JPG, PNG) wählen.'); return; }
+    setBildNeu(d); setBildWeg(false);
+  }
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   async function senden() {
     setLaeuft(true); setFehler(null);
-    const f = await onFertig({ art, titel, datum, uhrzeit: uhrzeit || null, venueId: venueId || null, ort: venueId ? null : ort, beschreibung: text, link: link || null });
+    const f = await onFertig({ art, titel, datum, uhrzeit: uhrzeit || null, venueId: venueId || null, ort: venueId ? null : ort, beschreibung: text, link: link || null, ...(bildNeu ? { bild: bildNeu } : bildWeg ? { bild: null } : {}) });
     setLaeuft(false);
     if (f) { setFehler(f); return; }
-    if (!start) { setTitel(''); setDatum(''); setUhrzeit(''); setVenueId(''); setOrt(''); setText(''); setLink(''); }
+    if (!start) { setTitel(''); setDatum(''); setUhrzeit(''); setVenueId(''); setOrt(''); setText(''); setLink(''); setBildNeu(null); }
   }
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
@@ -136,6 +199,18 @@ export function EventFormular({ admin, start, knopfText, onFertig, onAbbruch }: 
         <textarea value={text} maxLength={EVENT_TEXT_MAX} rows={3} onChange={e => setText(e.target.value)} placeholder="Modus, Startgeld, Anmeldung …" style={{ ...feld, resize: 'vertical' }} />
       </label>
       <label style={{ ...lab, gridColumn: '1 / -1' }}>Link zur Ausschreibung (freiwillig)<input value={link} maxLength={300} onChange={e => setLink(e.target.value)} placeholder="https://…" inputMode="url" style={feld} /></label>
+      <div style={{ ...lab, gridColumn: '1 / -1' }}>Bild (freiwillig)
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          {bildJetzt && <EventBild src={bildJetzt} titel={titel || 'Event'} />}
+          <label style={{ ...knopf(false), display: 'inline-block', position: 'relative' }}>
+            {bildJetzt ? 'Anderes Bild wählen' : 'Bild wählen'}
+            <input type="file" accept="image/*" onChange={e => { void bildWaehlen(e.target.files?.[0]); e.target.value = ''; }} style={{ position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' }} />
+          </label>
+          {bildJetzt && <button type="button" onClick={() => { setBildNeu(null); setBildWeg(true); }} style={knopf(false, 'var(--th-text-muted)')}>Bild entfernen</button>}
+        </div>
+        <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--th-text-faint)' }}>Zum Beispiel euer Plakat. Das Bild ist für alle sichtbar – bitte nur eines, das ihr zeigen dürft.</span>
+        {bildFehler && <span role="alert" style={{ fontWeight: 600, fontSize: 13, color: '#E24B4A' }}>{bildFehler}</span>}
+      </div>
       {fehler && <div role="alert" style={{ gridColumn: '1 / -1', fontFamily: F, fontSize: 13, color: '#E24B4A' }}>{fehler}</div>}
       <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" disabled={laeuft} onClick={() => void senden()} style={{ ...knopf(true), opacity: laeuft ? 0.6 : 1 }}>{laeuft ? 'Sende …' : knopfText}</button>
@@ -180,7 +255,7 @@ export function EventVorschlag() {
         ? <EventFormular admin={stand.admin} knopfText={stand.admin ? 'Eintragen' : 'Vorschlag abschicken'} onAbbruch={() => setOffen(false)} onFertig={async e => {
             const r = await eventAktion('vorschlagen', { event: e });
             if (r.error) return r.error;
-            setOffen(false); setOk(stand.admin ? 'Eingetragen – in wenigen Sekunden steht es im Kalender (Seite neu laden).' : 'Danke! Dein Vorschlag liegt bei der Ligaleitung.'); void laden();
+            setOffen(false); setOk((stand.admin ? 'Eingetragen – in wenigen Sekunden steht es im Kalender (Seite neu laden).' : 'Danke! Dein Vorschlag liegt bei der Ligaleitung.') + (r.hinweis ? ` Aber: ${r.hinweis}` : '')); void laden();
             return null;
           }} />
         : <button type="button" onClick={() => { setOffen(true); setOk(null); }} style={knopf(true)}>+ Event vorschlagen</button>}

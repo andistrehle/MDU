@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pruefeEvent, kalender, startseite, nachTagen, tagText, type KalenderEintrag } from './events';
+import { pruefeBild, pruefeEvent, EVENT_BILD_MAX_BYTES, kalender, startseite, nachTagen, tagText, type KalenderEintrag } from './events';
 
 const HEUTE = '2026-12-20';
 const LOKALE = ['venue-a', 'venue-b'];
@@ -57,5 +57,23 @@ describe('kalender', () => {
     expect(g.map(x => [x.datum, x.eintraege.length])).toEqual([['2026-12-22', 1], ['2027-01-02', 2]]);
     expect(tagText('2026-12-22', HEUTE)).toBe('Di 22.12.');
     expect(tagText('2027-01-02', HEUTE)).toBe('Sa 02.01.2027');
+  });
+});
+
+describe('pruefeBild', () => {
+  it('nimmt JPEG, PNG und WebP und rechnet die Größe aus der base64-Länge', () => {
+    // 4 Zeichen base64 = 3 Bytes; ein „=“ am Ende = 1 Byte weniger, zwei = 2 weniger.
+    expect(pruefeBild('data:image/jpeg;base64,AAAA')).toEqual({ typ: 'image/jpeg', endung: 'jpg', base64: 'AAAA', bytes: 3 });
+    expect(pruefeBild('data:image/png;base64,AAA=')).toMatchObject({ endung: 'png', bytes: 2 });
+    expect(pruefeBild('data:image/webp;base64,AA==')).toMatchObject({ endung: 'webp', bytes: 1 });
+  });
+  it('lehnt anderes ab: kein Bild, SVG, keine base64-Daten, leer', () => {
+    for (const s of ['', 'https://example.com/a.jpg', 'data:image/svg+xml;base64,AAAA', 'data:text/html;base64,AAAA', 'data:image/jpeg;base64,', 'data:image/jpeg,AAAA', 'data:image/jpeg;base64,AA<script>', 'data:image/jpeg;base64,AAA'])
+      expect(pruefeBild(s)).toHaveProperty('fehler');
+  });
+  it('Grenze: genau EVENT_BILD_MAX_BYTES geht, drei Bytes mehr nicht', () => {
+    const zeichen = EVENT_BILD_MAX_BYTES / 3 * 4; // 900.000 Bytes = 1.200.000 Zeichen
+    expect(pruefeBild(`data:image/jpeg;base64,${'A'.repeat(zeichen)}`)).toMatchObject({ bytes: EVENT_BILD_MAX_BYTES });
+    expect(pruefeBild(`data:image/jpeg;base64,${'A'.repeat(zeichen + 4)}`)).toHaveProperty('fehler');
   });
 });

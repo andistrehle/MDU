@@ -473,8 +473,8 @@ Es geht um die Ehre: Wer die Gesamtwertung gewinnt, ist **WM-Tippkönig 2027**. 
       {
         id: 'eventkalender',
         frage: 'Wo finde ich Turniere und Events – und wie trage ich eins ein?',
-        antwort: `Unter [Turniere & Events](/events) (über **„Mehr“**, die Suche oder die Karte auf der Startseite). Dort stehen Turniere und Events in den Spielstätten der MDU, Termine der MDU selbst und – automatisch aus deren Wochenplan – die Ranking-Abende der Munich Darts Challenge für die nächsten 14 Tage.\n\n**Eigenes Turnier eintragen:** Mit deinem Konto tippst du unten auf der Seite auf **„Event vorschlagen“**, wählst Datum und Spielstätte und schickst es ab. Die Ligaleitung prüft den Vorschlag und gibt ihn frei – du bekommst über die Glocke Bescheid. Vorschlagen kannst du Turniere und Events in einer Spielstätte der MDU.`,
-        stichworte: ['turnier', 'event', 'eventkalender', 'kalender', 'veranstaltung', 'mdc', 'ranking', 'termine'],
+        antwort: `Unter [Turniere & Events](/events) (über **„Mehr“**, die Suche oder die Karte auf der Startseite). Dort stehen Turniere und Events in den Spielstätten der MDU, Termine der MDU selbst und – automatisch aus deren Wochenplan – die Ranking-Abende der Munich Darts Challenge für die nächsten 14 Tage.\n\n**Eigenes Turnier eintragen:** Mit deinem Konto tippst du unten auf der Seite auf **„Event vorschlagen“**, wählst Datum und Spielstätte, hängst auf Wunsch ein Bild an (zum Beispiel euer Plakat) und schickst es ab. Die Ligaleitung prüft den Vorschlag und gibt ihn frei – du bekommst über die Glocke Bescheid. Vorschlagen kannst du Turniere und Events in einer Spielstätte der MDU.`,
+        stichworte: ['turnier', 'event', 'eventkalender', 'kalender', 'veranstaltung', 'mdc', 'ranking', 'termine', 'plakat', 'bild', 'foto'],
       },
       {
         id: 'dein-team-startseite',

@@ -5,6 +5,8 @@
 // POST — aktion: vorschlagen (jeder mit Konto; Ligaleitung = sofort frei) · freigeben · ablehnen · aendern ·
 //        loeschen (Ligaleitung; eigene offene Vorschläge auch selbst) · push (Glocke + Push an alle, einmal je Event).
 // Tabelle `events` hat keine Policy — alles läuft hier über service_role. Regeln rein in lib/events.ts.
+// Bild je Event (Migration 0090, Betreiber 25.12.2026): der Browser schickt es verkleinert als Daten-Adresse mit,
+// der Server legt es in den öffentlichen Bucket `media` (events/…) und merkt sich die Adresse in `bild_url`.
 // ============================================================
 
 import { NextResponse } from 'next/server';
@@ -13,13 +15,20 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { authenticateRequest, isAdminUser } from '@/lib/server/auth';
 import { alleVenues27, venue27 } from '@/lib/data/saison-2027';
 import { heuteBerlin } from '@/lib/server/events';
-import { pruefeEvent, tagText, EVENT_VORSCHLAEGE_MAX, type EventEingabe, type EventZeile } from '@/lib/events';
+import { pruefeBild, pruefeEvent, tagText, EVENT_VORSCHLAEGE_MAX, type EventEingabe, type EventZeile } from '@/lib/events';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const fehlt = (m?: string | null) => !!m && /events/.test(m) && /(does not exist|schema cache|Could not find)/i.test(m);
 const neuBauen = () => { revalidatePath('/events'); revalidatePath('/'); };
+const BUCKET = 'media', BILD_ORDNER = 'events';
+const BILD_SPALTE_FEHLT = 'Das Bild konnte nicht gespeichert werden – die Migration 0090 fehlt in der Datenbank.';
+/** Pfad im Bucket aus der öffentlichen Adresse — nur für Dateien im Event-Ordner (nie etwas anderes löschen). */
+function bildPfad(url: string | null | undefined): string | null {
+  const i = url ? url.indexOf(`/${BUCKET}/${BILD_ORDNER}/`) : -1;
+  return i < 0 ? null : url!.slice(i + BUCKET.length + 2).split('?')[0];
+}
 const wannWo = (z: EventZeile) => `${tagText(z.datum, heuteBerlin())}${z.uhrzeit ? ` ${z.uhrzeit} Uhr` : ''} · ${venue27(z.venue_id)?.name ?? z.ort ?? ''}`;
 
 export async function GET(request: Request) {
@@ -54,9 +63,26 @@ export async function POST(request: Request) {
     ? db.from('notifications').insert(ids.map(uid => ({ recipient_user_id: uid, type: 'event', title: titel, message: text, short_text: text, related_entity_type: 'event', related_entity_id: id, action_url: url })))
     : Promise.resolve({ error: null });
 
+  const bildWeg = async (url: string | null | undefined) => { const p = bildPfad(url); if (p) await db.storage.from(BUCKET).remove([p]); };
+  /** Legt das Bild ab und schreibt die Adresse ans Event. Liefert die Adresse oder einen Fehlertext. */
+  const bildSetzen = async (id: string, bild: string, alt?: string | null): Promise<{ url: string } | { fehler: string }> => {
+    const g = pruefeBild(bild);
+    if ('fehler' in g) return g;
+    const pfad = `${BILD_ORDNER}/${id}-${Date.now()}.${g.endung}`;
+    const { error: up } = await db.storage.from(BUCKET).upload(pfad, Buffer.from(g.base64, 'base64'), { contentType: g.typ, upsert: true });
+    if (up) return { fehler: `Das Bild konnte nicht gespeichert werden: ${up.message}` };
+    const url = db.storage.from(BUCKET).getPublicUrl(pfad).data.publicUrl;
+    const { error } = await db.from('events').update({ bild_url: url }).eq('id', id);
+    if (error) { await db.storage.from(BUCKET).remove([pfad]); return { fehler: /bild_url/.test(error.message) ? BILD_SPALTE_FEHLT : error.message }; }
+    await bildWeg(alt);
+    return { url };
+  };
+
   if (b.aktion === 'vorschlagen') {
     const p = pruefeEvent(b.event ?? {}, heute, { admin, lokale });
     if ('fehler' in p) return NextResponse.json({ error: p.fehler }, { status: 400 });
+    const bild = typeof b.event?.bild === 'string' ? b.event.bild : null;
+    if (bild) { const g = pruefeBild(bild); if ('fehler' in g) return NextResponse.json({ error: g.fehler }, { status: 400 }); }
     if (!admin) {
       const { count, error } = await db.from('events').select('id', { count: 'exact', head: true }).eq('erstellt_von', auth.user.id).eq('status', 'vorschlag');
       if (error) return NextResponse.json({ error: fehlt(error.message) ? 'Der Eventkalender ist noch nicht eingerichtet.' : error.message }, { status: 500 });
@@ -70,12 +96,15 @@ export async function POST(request: Request) {
     }).select('*').single();
     if (error) return NextResponse.json({ error: fehlt(error.message) ? 'Der Eventkalender ist noch nicht eingerichtet.' : error.message }, { status: 500 });
     const z = data as EventZeile;
+    // Das Event steht schon — scheitert nur das Bild, sagen wir das dazu, statt alles zu verwerfen.
+    let hinweis: string | undefined;
+    if (bild) { const r = await bildSetzen(z.id, bild); if ('fehler' in r) hinweis = r.fehler; else z.bild_url = r.url; }
     if (admin) neuBauen();
     else {
       const { data: leitung } = await db.from('profiles').select('id').in('role', ['league_admin', 'super_admin']);
       await glocke(((leitung ?? []) as { id: string }[]).map(x => x.id), 'Neuer Event-Vorschlag', `${name ?? 'Jemand'} schlägt vor: ${z.titel} (${wannWo(z)}). Bitte freigeben oder ablehnen.`, '/admin/events', z.id);
     }
-    return NextResponse.json({ event: z });
+    return NextResponse.json({ event: z, hinweis });
   }
 
   if (b.aktion === 'loeschen') {
@@ -84,6 +113,7 @@ export async function POST(request: Request) {
     if (!admin && !(z.erstellt_von === auth.user.id && z.status === 'vorschlag')) return NextResponse.json({ error: 'Das darf nur die Ligaleitung.' }, { status: 403 });
     const { error } = await db.from('events').delete().eq('id', z.id);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    await bildWeg(z.bild_url);
     if (z.status === 'frei') neuBauen();
     return NextResponse.json({ ok: true });
   }
@@ -111,10 +141,18 @@ export async function POST(request: Request) {
   if (b.aktion === 'aendern') {
     const p = pruefeEvent(b.event ?? {}, z.datum < heute ? z.datum : heute, { admin, lokale });
     if ('fehler' in p) return NextResponse.json({ error: p.fehler }, { status: 400 });
+    const bild = b.event?.bild;
+    if (typeof bild === 'string') { const g = pruefeBild(bild); if ('fehler' in g) return NextResponse.json({ error: g.fehler }, { status: 400 }); }
     const { data, error } = await db.from('events').update({ ...p.wert, updated_at: jetzt }).eq('id', z.id).select('*').maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    let hinweis: string | undefined;
+    if (typeof bild === 'string') { const r = await bildSetzen(z.id, bild, z.bild_url); if ('fehler' in r) hinweis = r.fehler; }
+    else if (bild === null && z.bild_url) {
+      const { error: e2 } = await db.from('events').update({ bild_url: null }).eq('id', z.id);
+      if (e2) hinweis = e2.message; else await bildWeg(z.bild_url);
+    }
     if (z.status === 'frei') neuBauen();
-    return NextResponse.json({ event: data });
+    return NextResponse.json({ event: data, hinweis });
   }
 
   if (b.aktion === 'push') {

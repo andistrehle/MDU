@@ -21,6 +21,7 @@ export function alsEintrag(z: EventZeile): KalenderEintrag {
   return {
     id: z.id, art: z.art, titel: z.titel, datum: z.datum, uhrzeit: z.uhrzeit,
     ort: v?.name ?? z.ort, adresse: v?.address ?? null, text: z.beschreibung, link: z.link,
+    ...(z.bild_url ? { bild: z.bild_url } : {}),
   };
 }
 

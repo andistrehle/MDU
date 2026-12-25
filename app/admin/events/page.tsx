@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { AdminGuard } from '@/components/mdu/admin-guard';
-import { ArtMarke, EventFormular, knopf } from '@/components/mdu/events';
+import { ArtMarke, EventBild, EventFormular, knopf } from '@/components/mdu/events';
 import { venue27 } from '@/lib/data/saison-2027';
 import { tagText, type EventZeile } from '@/lib/events';
 import { ladeEvents, eventAktion } from '@/lib/supabase/events';
@@ -45,7 +45,7 @@ export default function AdminEventsPage() {
         ? <EventFormular admin start={e} knopfText="Änderung speichern" onAbbruch={() => setEdit(null)} onFertig={async ev => {
             const r = await eventAktion('aendern', { id: e.id, event: ev });
             if (r.error) return r.error;
-            setEdit(null); void laden(); return null;
+            setEdit(null); setMeldung(r.hinweis ? `Gespeichert. Aber: ${r.hinweis}` : null); void laden(); return null;
           }} />
         : <>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontFamily: F }}>
@@ -57,6 +57,7 @@ export default function AdminEventsPage() {
           </div>
           {e.beschreibung && <div style={{ fontFamily: F, fontSize: 13.5, color: 'var(--th-text-body)', marginTop: 6, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{e.beschreibung}</div>}
           {e.link && <a href={e.link} target="_blank" rel="noopener noreferrer" style={{ fontFamily: F, fontSize: 12.5, color: 'var(--th-accent)', overflowWrap: 'anywhere' }}>{e.link}</a>}
+          {e.bild_url && <div style={{ marginTop: 8 }}><EventBild src={e.bild_url} titel={e.titel} groesse={96} /></div>}
           {e.status === 'abgelehnt' && <div style={{ fontFamily: F, fontSize: 12.5, color: 'var(--th-loss)', marginTop: 4 }}>Abgelehnt{e.notiz ? `: ${e.notiz}` : ''}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
             {e.status === 'vorschlag' && <>
@@ -93,7 +94,7 @@ export default function AdminEventsPage() {
           ? <EventFormular admin knopfText="Eintragen" onAbbruch={() => setNeu(false)} onFertig={async ev => {
               const r = await eventAktion('vorschlagen', { event: ev });
               if (r.error) return r.error;
-              setNeu(false); setMeldung('Eingetragen – steht im Kalender.'); void laden(); return null;
+              setNeu(false); setMeldung(`Eingetragen – steht im Kalender.${r.hinweis ? ` Aber: ${r.hinweis}` : ''}`); void laden(); return null;
             }} />
           : <button type="button" style={knopf(true)} onClick={() => setNeu(true)}>+ Event eintragen</button>}
       </div>

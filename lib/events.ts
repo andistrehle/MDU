@@ -15,17 +15,23 @@ export interface EventZeile {
   id: string; art: EventArt; titel: string; beschreibung: string | null; datum: string; uhrzeit: string | null;
   venue_id: string | null; ort: string | null; link: string | null; status: EventStatus; notiz: string | null;
   erstellt_von: string | null; erstellt_name: string | null; push_am: string | null; created_at: string;
+  /** Öffentliche Adresse des Event-Bildes (Migration 0090); fehlt die Spalte, ist das Feld nicht da. */
+  bild_url?: string | null;
 }
 
 /** Ein Eintrag der öffentlichen Liste (klein gehalten — steht im HTML der Seite). */
 export interface KalenderEintrag {
   id: string; art: EventArt | 'mdc'; titel: string; datum: string; uhrzeit: string | null;
   ort: string | null; adresse: string | null; text: string | null; link: string | null; abgesagt?: boolean;
+  /** Nur gesetzt, wenn das Event ein Bild hat. */
+  bild?: string;
 }
 
 export interface EventEingabe {
   art?: string; titel?: string; beschreibung?: string | null; datum?: string; uhrzeit?: string | null;
   venueId?: string | null; ort?: string | null; link?: string | null;
+  /** Bild: weggelassen = unverändert · null = entfernen · Daten-Adresse (`data:image/jpeg;base64,…`) = neues Bild. */
+  bild?: string | null;
 }
 export interface EventWert {
   art: EventArt; titel: string; beschreibung: string | null; datum: string; uhrzeit: string | null;
@@ -33,6 +39,25 @@ export interface EventWert {
 }
 
 export const EVENT_TITEL_MIN = 3, EVENT_TITEL_MAX = 80, EVENT_TEXT_MAX = 600, EVENT_TAGE_VORAUS = 365;
+/** Event-Bild: der Browser verkleinert auf diese lange Seite (JPEG); der Server nimmt höchstens `EVENT_BILD_MAX_BYTES`. */
+export const EVENT_BILD_SEITE = 1400, EVENT_BILD_MAX_BYTES = 900_000;
+const BILD_ENDUNG: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+/**
+ * Prüft das mitgeschickte Bild (Daten-Adresse aus dem Browser). Nur JPEG/PNG/WebP, nur base64, höchstens
+ * `EVENT_BILD_MAX_BYTES`. Liefert Typ, Dateiendung und die base64-Daten — hochgeladen wird im Server.
+ */
+export function pruefeBild(s: string): { typ: string; endung: string; base64: string; bytes: number } | { fehler: string } {
+  const m = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(s);
+  if (!m || !BILD_ENDUNG[m[1]]) return { fehler: 'Das Bild konnte nicht gelesen werden – bitte ein Foto oder Bild (JPG, PNG) wählen.' };
+  const base64 = m[2];
+  if (base64.length % 4 !== 0) return { fehler: 'Das Bild ist beschädigt – bitte noch einmal wählen.' };
+  const bytes = base64.length / 4 * 3 - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+  if (bytes === 0) return { fehler: 'Das Bild ist leer.' };
+  if (bytes > EVENT_BILD_MAX_BYTES) return { fehler: 'Das Bild ist zu groß – bitte ein kleineres wählen.' };
+  return { typ: m[1], endung: BILD_ENDUNG[m[1]], base64, bytes };
+}
+
 /** So viele unbeantwortete Vorschläge darf ein Konto gleichzeitig haben. */
 export const EVENT_VORSCHLAEGE_MAX = 5;
 

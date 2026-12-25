@@ -654,6 +654,12 @@ vor (`EventVorschlag`, höchstens 5 offene), die Ligaleitung gibt unter Admin �
 Vorschlag, Antwort-Glocke an die Person); eigene Einträge der Ligaleitung sind sofort frei. Glocke + Push an ALLE nur auf Knopfdruck, einmal je Event
 (`push_am`). Rechnung rein in `lib/events.ts` (getestet), Server `lib/server/events.ts` + `/api/events` (service_role, Tabelle ohne Policy); ohne
 Tabelle zeigt die Seite nur die MDC-Abende. Kein Kalender-Abo. FAQ `eventkalender`.
+**Bild je Event** (Migration 0090 `events.bild_url`, Betreiber 25.12.2026, Klick-Umfrage): jeder, der vorschlägt, kann ein Bild anhängen (Plakat);
+der Browser verkleinert auf `EVENT_BILD_SEITE` = 1400 px JPEG und schickt es als Daten-Adresse in DERSELBEN Anfrage (`EventEingabe.bild`: weggelassen =
+unverändert, null = entfernen), `pruefeBild` (lib/events.ts, getestet) prüft Typ/Größe, `/api/events` legt es per service_role in den öffentlichen
+Bucket `media` unter `events/` (keine neue Storage-Policy) und räumt alte Dateien beim Ersetzen/Löschen ab. Öffentlich erst mit der Freigabe; die
+Ligaleitung tauscht/entfernt es über „✎ Ändern“. Anzeige `EventBild`: klein rechts am Event, Tipp öffnet es groß — NUR auf `/events`, nicht in der
+Startseiten-Karte. Scheitert nur das Bild, bleibt das Event und die Antwort trägt `hinweis`. Datenschutz-Absatz dazu: nur auf Anweisung.
 
 **Mannschaftswechsel nur zum Rückrundenstart** (Betreiber 12.12.2026, zwei Klick-Umfragen; Anlass Michael Dörner Black Storm → Leider Geil):
 EIN Fenster je Saison (Spielbedingungen 4.3, FAQ `mannschaft-wechseln`). Steht der Spieler (genau ein Namenstreffer) schon im Kader 2026/27
