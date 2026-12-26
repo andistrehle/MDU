@@ -51,6 +51,13 @@ export interface Namenskorrektur {
 
 export const NAMEN: Namenskorrektur[] = [
   {
+    "passNr": 23,
+    "lastName": "RUHLAND",
+    "firstName": "PAT",
+    "alteId": "patrick-ruhland",
+    "note": "Von einem Lokal eingetragen (2026-12-26)"
+  },
+  {
     "passNr": 49,
     "lastName": "ROTH",
     "firstName": "MÄXX",
