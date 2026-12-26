@@ -318,6 +318,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": null
   },
   {
+    "id": "2026-12-26-harlekin-zusatz",
+    "date": "2026-12-26",
+    "venueId": "harlekin",
+    "art": "zusatz",
+    "time": "20:00",
+    "note": null
+  },
+  {
     "id": "2026-12-27-aubinger-boazn-zusatz",
     "date": "2026-12-27",
     "venueId": "aubinger-boazn",
