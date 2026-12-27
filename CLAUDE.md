@@ -176,7 +176,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   `{ offen: true, alt, am }` nach verlegungen-2027.json → `Begegnung27.terminOffen` (`termin` = null, `istTerminOffen`/`TERMIN_OFFEN_2027`). Öffentlich
   „Verlegt – neuer Termin folgt“; zählt NICHT als fehlender Bericht (Admin → Spielberichte, Spieltagsbericht „verlegt, neuer Termin folgt“), fällt aus
   Kalender-Abo, Zusagen-Fenster, „nächstes Spiel“, Lokal-Belegung; Zu-/Absagen werden zurückgesetzt. Erinnerung „Nachholtermin fehlt“ (Glocke + Push) an
-  die Captains BEIDER Teams am Tag nach dem alten Termin, dann alle 3 Tage (`erinnerungFaellig`, lib/verlegung-erinnerung.ts, getestet;
+  die Captains BEIDER Teams am Tag nach dem alten Termin, dann wöchentlich, in den letzten 10 Tagen (`ENDSPURT_TAGE`) vor dem Ende der Hin-/Rückrunde alle 3 Tage (Betreiber 27.12.2026, Klick-Umfrage; vorher durchgehend alle 3 Tage — zu oft; `erinnerungFaellig`, lib/verlegung-erinnerung.ts, getestet;
   `nachholterminErinnern` im Cron zusagen-mails), nicht solange eine Anfrage mit neuem Termin läuft. Den Nachholtermin trägt man als normale Verlegung ein (Mein Spielplan „✎ Nachholtermin eintragen“; Admin → Verlegungen: Knopf je Spiel in „Verlegt – neuer Termin fehlt“ öffnet „Termin direkt ändern“ vorgewählt). Wird der Nachholtermin übernommen (Anfrage ODER Ligaleitung direkt), bekommen alle Konten beider Teams MIT Team Manager Glocke + Push „Nachholtermin steht“ (`nachholterminMelden`, ohne den Eintragenden).
   Admin → Verlegungen zeigt oben „Verlegt – neuer Termin fehlt (n)“. NEUE Stellen, die mit `b.termin ?? b.fri` rechnen: `terminOffen` bedenken.
   **Verlegen nur innerhalb der eigenen Runde** (Betreiber 18.12.2026, Spielbedingungen 7.2; Anlass Illuminati – DC Animals, Hinrundenspiel auf den

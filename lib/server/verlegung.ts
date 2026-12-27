@@ -515,14 +515,14 @@ export async function gibVerlegungFrei(u: ServerUser, id: string, aktion: 'freig
 
 // ── Erinnerung „Nachholtermin fehlt“ (Betreiber 17.12.2026, Klick-Umfrage) ─────────
 // Täglich aus dem Cron zusagen-mails: für jedes Spiel „verlegt – Termin offen“ eine Glocke (+ Push über 0056) an die
-// Captains BEIDER Teams (Recht „verlegung“) — am Tag nach dem alten Termin, dann alle 3 Tage, bis ein Termin eingetragen ist.
+// Captains BEIDER Teams (Recht „verlegung“) — am Tag nach dem alten Termin, dann wöchentlich, in den letzten 10 Tagen vor dem Rundenende alle 3 Tage (seit 27.12.2026).
 // Läuft gerade eine Anfrage mit neuem Termin, wird nicht erinnert. Je Spiel und Tag höchstens einmal.
 
 export async function nachholterminErinnern(): Promise<{ gesendet: number; spiele: string[] }> {
   if (!supabaseAdmin) return { gesendet: 0, spiele: [] };
   const h = heute();
   const offene = alleBegegnungen27().filter(b => b.terminOffen);
-  const faellig = offene.filter(b => erinnerungFaellig(VERLEGUNGEN_2027[b.key]?.alt || b.fri, h));
+  const faellig = offene.filter(b => erinnerungFaellig(VERLEGUNGEN_2027[b.key]?.alt || b.fri, h, b.half === 'hin' ? HINRUNDE_ENDE : SAISON_ENDE));
   if (!faellig.length) return { gesendet: 0, spiele: [] };
   const { data: laufend } = await db().from('match_reschedules').select('match_key').eq('season_id', NEUE_SAISON.id)
     .in('match_key', faellig.map(b => b.key)).in('status', ['offen', 'freigabe', 'bestaetigt']);
