@@ -334,6 +334,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": null
   },
   {
+    "id": "2026-12-27-machete-1-zusatz",
+    "date": "2026-12-27",
+    "venueId": "machete-1",
+    "art": "zusatz",
+    "time": "19:00",
+    "note": null
+  },
+  {
     "id": "2026-12-31-aubinger-boazn-absage",
     "date": "2026-12-31",
     "venueId": "aubinger-boazn",
