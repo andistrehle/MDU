@@ -364,6 +364,14 @@ export const KALENDER: Terminaenderung[] = [
     "art": "zusatz",
     "time": "19:30",
     "note": null
+  },
+  {
+    "id": "2027-01-03-aubinger-boazn-zusatz",
+    "date": "2027-01-03",
+    "venueId": "aubinger-boazn",
+    "art": "zusatz",
+    "time": "17:00",
+    "note": null
   }
 ];
 
