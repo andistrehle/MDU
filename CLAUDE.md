@@ -235,6 +235,8 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   `LigaTickerLeiste` (eigene Liga ohne eigenes Spiel + Meldung oben; Formular, Live-Modus, zweites Fenster); Seite `/live`.
   Aufgeklappt zeigt `/live` auch Aufstellung H1–H8/G1–G8 und Wechsel (Betreiber 14.11.2026; seit 28.11.2026 direkt am Spieler wie im Live-Spielbericht: ↓ raus rot, ↑ für/zurück grün, dazu Kasten „Auswechslungen“ je Team; Doppel als hinterlegter Trenner mit Abstand): Wechsel = Einzel, in dem auf der
   Plan-Position (`GAME_SCHEDULE`) ein anderer Slot steht als zuletzt, Rückwechsel = wieder der Stammspieler (`wechselErmitteln`, getestet).
+  **„Spielbericht erfassen“ springt in den laufenden Bericht** (Betreiber 28.12.2026): ohne `?id`/`?begegnung` sucht das Formular den ENTWURF des eigenen
+  Teams von heute (`spieltagDatum`) bzw. der letzten 12 h (`laufenderEntwurf`, lib/supabase/match-reports.ts) und öffnet ihn; nicht im Admin-Modus, „Formular leeren“ geht über `?neu=1`.
   Formular UND Tablet legen den Entwurf schon an, sobald eine Aufstellung eingetragen ist (Betreiber 21.11.2026 — sonst sah das andere Gerät
   sie nicht); Start-Push weiter erst mit dem ersten Ergebnis. Im Ticker ist ein Spiel „live“ ab Anfangszeit, wenn der Entwurf eine Aufstellung hat
   (`anfangErreicht`, `tickerEintrag(…, begonnen)`), auch bei 0:0.

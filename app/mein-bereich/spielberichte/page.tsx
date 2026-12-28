@@ -23,7 +23,7 @@ import { zusammenfuehren, gleicherStand as gleicherMergeStand, type MergeStand }
 import { supabase } from '@/lib/supabase/client';
 import { LiveAnzeige, LIVE_HINTERGRUND } from '@/components/mdu/live-anzeige';
 import { LigaTickerLeiste, LiveTeilenKnopf } from '@/components/mdu/live-ticker';
-import { spieleVon, vorschlagSpiel } from '@/lib/live-ticker';
+import { spieleVon, vorschlagSpiel, spieltagDatum } from '@/lib/live-ticker';
 import { getOcrAvailability, ladeBerichtFotos } from '@/lib/supabase/match-report-uploads';
 import { KORREKTUR_MIN, KORREKTUR_TAGE, unterschiede, gleicherStand, datumDe, heuteBerlin, type Korrektur, type KorrekturStand } from '@/lib/spielbericht-korrektur';
 import {
@@ -31,7 +31,7 @@ import {
   createReport, updateReport, submitReport, notifyReportChange, protokolliereSpeichern, berichtZeitstempel,
   getReport, getReportPlayers, getReportGames, getReportHistory, HISTORY_ACTION_LABELS,
   submitGuestProposal, computePlayerRanking, adminBestaetigen, meldeProtest, PROTEST_MIN,
-  ladeKorrektur, frageKorrekturAn, entscheideKorrektur, findeBerichtZurBegegnung, abgeschickteBegegnungen,
+  ladeKorrektur, frageKorrekturAn, entscheideKorrektur, findeBerichtZurBegegnung, laufenderEntwurf, abgeschickteBegegnungen,
   HIGHLIGHT_TYPES, HIGHLIGHT_TYPE_LABELS, HIGHLIGHT_VALUE_CONFIG,
   type ReportPlayer, type ReportGame, type ReportHeaderDraft, type LegResult, type ReportHistoryEntry,
   type HighlightEntry, type HighlightType, highlightHinzufuegen,
@@ -130,6 +130,8 @@ function SpielberichteInner() {
   const proposeParam = searchParams.get('propose');
   // Ligaleitung: Begegnung vorbelegen (aus Admin → Spielberichte, „Bericht hinzufügen").
   const begegnungParam = searchParams.get('begegnung');
+  // „Formular leeren“ setzt ?neu=1: dann NICHT wieder in den laufenden Bericht springen.
+  const neuParam = searchParams.get('neu') === '1';
   // Aus der Admin-Konsole hierher gesprungen? Dann Rückweg anbieten (REV-036).
   const fromAdmin = searchParams.get('from') === 'admin';
   // Zwei Modi (vom Betreiber festgelegt, 13.10.2026): Unter „Mein Bereich“ ist
@@ -348,7 +350,7 @@ function SpielberichteInner() {
     setMsg(null);
     try { if (sicherungsKey) localStorage.removeItem(sicherungsKey); } catch { /* egal */ }
     setWiederhergestellt(null);
-    if (idParam) router.push('/mein-bereich/spielberichte' + (fromAdmin ? '?from=admin' : ''));
+    if (idParam) router.push('/mein-bereich/spielberichte' + (fromAdmin ? '?from=admin' : '?neu=1'));
     else setRegId(null);
   }
 
@@ -642,6 +644,15 @@ function SpielberichteInner() {
         await loadExisting(idParam);
       } else {
         if (cancelled) return;
+        // Läuft gerade ein Bericht des eigenen Teams (Entwurf von heute), direkt dort weitermachen (Betreiber 28.12.2026) —
+        // nicht im Admin-Modus, nicht nach „Formular leeren“, nicht wenn eine Begegnung vorgegeben ist.
+        if (!begegnungParam && !neuParam && !isAdminRole && user?.teamId) {
+          const lauf = await laufenderEntwurf(NEUE_SAISON.id, user.teamId, spieltagDatum(new Date()));
+          if (cancelled) return;
+          const key = lauf ? begegnungKey(lauf.home, lauf.guest) : '';
+          const darf = !!lauf && (nurVertretung ? lauf.home === user.teamId && istVertreter(user, key) : true);
+          if (lauf && darf) { router.replace(`/mein-bereich/spielberichte?id=${lauf.id}`); return; }
+        }
         setRegId(null);
         setOwnerId(null); setConfirmTeam(null);
         setLoadedStatus(null);

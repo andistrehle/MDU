@@ -269,7 +269,7 @@ Live-Stände sind vorläufig, so wie die Teams sie eintragen. In Tabelle und Ein
       {
         id: 'automatisch-gespeichert',
         frage: 'Muss ich den Spielbericht zwischendurch speichern?',
-        antwort: `Nein. Solange der Bericht noch nicht eingereicht ist, speichert das Formular ein paar Sekunden nach jedem eingetragenen Ergebnis von selbst – unter den Knöpfen steht dann „Automatisch gespeichert“. Damit geht nichts verloren, wenn der Akku leer ist, und der Live-Ticker zeigt den Stand. Einreichen musst du am Ende weiterhin selbst.`,
+        antwort: `Nein. Solange der Bericht noch nicht eingereicht ist, speichert das Formular ein paar Sekunden nach jedem eingetragenen Ergebnis von selbst – unter den Knöpfen steht dann „Automatisch gespeichert“. Damit geht nichts verloren, wenn der Akku leer ist, und der Live-Ticker zeigt den Stand. Einreichen musst du am Ende weiterhin selbst. Gehst du zwischendurch raus und später wieder auf „Spielbericht erfassen“, öffnet sich der laufende Bericht von selbst.`,
         stichworte: ['speichern', 'zwischenspeichern', 'automatisch', 'entwurf'],
       },
       {

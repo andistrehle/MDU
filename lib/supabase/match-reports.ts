@@ -315,6 +315,21 @@ export async function findeBerichtZurBegegnung(seasonId: string, home: string, g
   return (data as { id: string } | null)?.id ?? null;
 }
 
+/** Der gerade laufende Bericht eines Teams (Betreiber 28.12.2026: „Spielbericht erfassen“ springt von selbst hinein):
+ *  ein ENTWURF der Saison mit dem Team als Heim oder Gast, dessen Spieldatum der heutige Spieltag ist oder der in den
+ *  letzten 12 Stunden gespeichert wurde — der zuletzt gespeicherte zuerst. Liefert Kennung + Begegnung, sonst null. */
+export async function laufenderEntwurf(seasonId: string, teamId: string, tag: string): Promise<{ id: string; home: string; guest: string } | null> {
+  if (!supabase) return null;
+  const seit = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  const { data } = await supabase.from('match_reports').select('id, home_team_id, guest_team_id')
+    .eq('season_id', seasonId).eq('status', 'draft')
+    .or(`home_team_id.eq.${teamId},guest_team_id.eq.${teamId}`)
+    .or(`match_date.eq.${tag},updated_at.gte.${seit}`)
+    .order('updated_at', { ascending: false }).limit(1);
+  const z = (data ?? [])[0] as { id: string; home_team_id: string | null; guest_team_id: string | null } | undefined;
+  return z && z.home_team_id && z.guest_team_id ? { id: z.id, home: z.home_team_id, guest: z.guest_team_id } : null;
+}
+
 export async function getReportPlayers(reportId: string): Promise<ReportPlayer[]> {
   if (!supabase) return [];
   const { data } = await supabase.from('match_report_players').select('*').eq('report_id', reportId).order('side').order('slot');
