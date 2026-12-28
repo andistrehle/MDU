@@ -47,6 +47,19 @@ export async function POST(request: Request) {
   const r = data as { neu: string; wechsel: boolean; alter_name: string; zahlen: Record<string, number> };
 
   if (!body.pruefen) {
+    // Die geschriebenen Einzelberichte je Begegnung nennen den Spieler im Fließtext — dort den alten Namen
+    // mitziehen (28.12.2026, Anlass Marcus Grötsch: fünf Texte zeigten weiter den alten Vornamen).
+    const neuerName = `${vorname} ${nachname}`.trim();
+    if (r.alter_name && r.alter_name !== neuerName) {
+      try {
+        const { data: texte } = await supabaseAdmin.from('begegnung_berichte').select('match_key, titel, inhalt');
+        for (const t of (texte ?? []) as { match_key: string; titel: string | null; inhalt: string[] | null }[]) {
+          if (!JSON.stringify([t.titel, t.inhalt]).includes(r.alter_name)) continue;
+          const tausch = (x: string) => x.split(r.alter_name).join(neuerName);
+          await supabaseAdmin.from('begegnung_berichte').update({ titel: t.titel ? tausch(t.titel) : t.titel, inhalt: (t.inhalt ?? []).map(tausch) }).eq('match_key', t.match_key);
+        }
+      } catch (e) { console.error('Spieler umbenennen: Berichtstexte nicht angepasst', e); }
+    }
     // Name/Adresse stehen auf vielen gebauten Seiten (Profil, Team, Liga, Spielberichte) — alles als veraltet markieren.
     revalidatePath('/', 'layout');
   }

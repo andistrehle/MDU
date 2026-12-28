@@ -502,7 +502,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Neue Kennung = Name als Slug + Passnummer-Endung der alten (`lib/spieler-kennung.ts`, getestet). Alte Adresse → `player_id_aliases`,
   `app/spieler/[playerId]/page.tsx` leitet dauerhaft weiter. `match_tasks` wird VOR `profiles` umgestellt (sonst Glocke „Aufgabe für
   dich“). Spieler aus dem festen Stamm 2025/26 (`findPlayer`) behalten ihre Adresse (steht im Code), der Name geht. Nie mehr von Hand
-  einzelne Tabellen umbenennen. Die Funktion ist gegen ein Testschema mit allen Tabellen durchgespielt (18.11.2026).
+  einzelne Tabellen umbenennen. Die Route zieht danach den alten Namen auch im Fließtext der Einzelberichte (`begegnung_berichte`) nach (28.12.2026). Die Funktion ist gegen ein Testschema mit allen Tabellen durchgespielt (18.11.2026).
   **Postfach kontakt@mdudarts.de in der Plattform** (Migration 0070, Betreiber 18.11.2026, „Weg B“): `lib/server/postfach.ts` holt
   stündlich per IMAP (imapflow, `POSTFACH_IMAP_USER`/`POSTFACH_IMAP_PASSWORD` nur in Vercel, vom Betreiber selbst eingetragen; PEEK —
   bei Strato bleibt alles ungelesen/unverschoben) neue Mails ab: `postfach_mails` (nur Text, HTML-Mails über `htmlZuText`, nie HTML
