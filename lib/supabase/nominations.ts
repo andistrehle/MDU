@@ -355,7 +355,7 @@ export async function countPendingNominations(): Promise<number> {
 // ── Hinweis je Nachmeldung: ligaübergreifende Prüfung (Migration 0091, nur Ligaleitung) ─────────
 export interface NachmeldungHinweis {
   nomination_id: string; eigene: string[]; text: string | null; quellen: { titel: string; url: string }[];
-  widerspruch: boolean; web: 'offen' | 'ok' | 'ohne' | 'fehler'; arbeit_at: string | null; geprueft_at: string | null;
+  widerspruch: boolean; web: string; arbeit_at: string | null; geprueft_at: string | null;
 }
 async function pruefungToken(): Promise<string | null> {
   if (!supabase) return null;

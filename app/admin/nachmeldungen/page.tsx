@@ -188,6 +188,7 @@ export default function AdminNachmeldungenPage() {
                           : <div style={{ marginTop: 6 }}>MDU-Kader (2025/26, 2026/27) und MDC-Register: kein Treffer.</div>}
                         {h.text && <div style={{ marginTop: 8, whiteSpace: 'pre-line' }}><strong>Websuche:</strong>{' '}{h.text}</div>}
                         {h.web === 'fehler' && <div style={{ marginTop: 8, color: 'var(--th-text-muted)' }}>Die Websuche nach anderen Ligen hat nicht geklappt – wird automatisch noch einmal versucht.</div>}
+                        {h.web.startsWith('teilweise') && <div style={{ marginTop: 8, color: 'var(--th-loss)' }}>Websuche unvollständig – ein Teil der Suchen wurde abgelehnt ({h.web.slice(10)}). „Neu prüfen“ versucht es noch einmal.</div>}
                         {h.web === 'ohne' && <div style={{ marginTop: 8, color: 'var(--th-text-muted)' }}>Websuche nicht eingerichtet – nur die eigenen Daten geprüft.</div>}
                         {h.quellen.length > 0 && (
                           <div style={{ marginTop: 6 }}>Quellen:{' '}
