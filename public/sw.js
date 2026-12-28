@@ -28,6 +28,12 @@ self.addEventListener('push', (event) => {
   })]));
 });
 
+const ZIEL_CACHE = 'mdu-push-ziel', ZIEL_PFAD = '/__mdu-push-ziel';
+function zielMerken(url) {
+  return self.caches.open(ZIEL_CACHE).then(c => c.put(ZIEL_PFAD, new Response(JSON.stringify({ url, at: Date.now() })))).catch(() => {});
+}
+function zielVergessen() { return self.caches.delete(ZIEL_CACHE).catch(() => {}); }
+
 function seiteOeffnet(f, url) {
   return new Promise((fertig) => {
     const kanal = new MessageChannel();
@@ -41,6 +47,9 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const ziel = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
   event.waitUntil((async () => {
+    // Ziel zusätzlich hinterlegen (29.12.2026): Öffnet das Gerät die Web-App nur auf ihrer Startseite statt auf dem
+    // Ziel (iPhone, App war geschlossen), holt die Glocke es sich beim Start von hier und springt selbst hin.
+    await zielMerken(ziel);
     const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const f of fenster) {
       if (new URL(f.url).origin === self.location.origin && 'focus' in f) {
@@ -48,7 +57,7 @@ self.addEventListener('notificationclick', (event) => {
         // Zuerst die offene Seite selbst navigieren lassen (die Glocke hört zu und
         // öffnet auch /news#<id> auf derselben Seite). WindowClient.navigate kann das
         // nicht zuverlässig (iPhone), deshalb nur als Rückfall ohne Antwort.
-        if (await seiteOeffnet(f, ziel)) return;
+        if (await seiteOeffnet(f, ziel)) { await zielVergessen(); return; }
         if ('navigate' in f) { const ok = await f.navigate(ziel).then(() => true, () => false); if (ok) return; }
         break;
       }

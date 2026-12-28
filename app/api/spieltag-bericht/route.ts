@@ -73,7 +73,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, gesendet: r.gesendet, geraete: r.geraete });
   }
 
-  // Nachtrag-Push (Betreiber, 01.12.2026): nach einem nachgereichten Bericht nur Push an alle Geräte, KEINE Glocke.
+  // Nachtrag (Betreiber, 01.12.2026; seit 29.12.2026 Glocke + Push zusammen, vorher nur Push): nach einem nachgereichten Bericht.
   if (body.aktion === 'nachtrag') {
     const { titel, text } = body as { titel?: string; text?: string };
     if (!body.id || !titel?.trim() || !text?.trim()) return NextResponse.json({ error: 'Titel und Text fehlen.' }, { status: 400 });
@@ -86,10 +86,22 @@ export async function POST(request: Request) {
     if (letzter && Date.now() - Date.parse(letzter) < 5 * 60_000) return NextResponse.json({ error: 'Ein Nachtrag wurde gerade erst gesendet.' }, { status: 409 });
     revalidatePath('/news');
     revalidatePath('/');
-    const r = await pushAlle({ titel: titel.trim().slice(0, 80), text: text.trim().slice(0, 200), url: `/news#${n.id}`, tag: `${n.id}-nachtrag` });
-    if (r.status === 'nicht_eingerichtet') return NextResponse.json({ error: 'Push ist auf dem Server nicht eingerichtet.' }, { status: 500 });
-    await db.from('spieltag_berichte').update({ social: { ...s, nachtragGesendet: [...(s.nachtragGesendet ?? []), { at: new Date().toISOString(), titel: titel.trim(), geraete: r.gesendet }] } }).eq('news_id', n.id);
-    return NextResponse.json({ ok: true, gesendet: r.gesendet, geraete: r.geraete });
+    // Jedem Konto eine Glocke; den Push je Zeile macht der Auslöser aus Migration 0056 (wie /api/news/push).
+    const ids: string[] = [];
+    for (let von = 0; ; von += 1000) {
+      const { data } = await db.from('profiles').select('id').range(von, von + 999);
+      ids.push(...((data ?? []) as { id: string }[]).map(p => p.id));
+      if (!data || data.length < 1000) break;
+    }
+    const t = titel.trim().slice(0, 80), x = text.trim().slice(0, 200);
+    for (let i = 0; i < ids.length; i += 500) {
+      const { error } = await db.from('notifications').insert(ids.slice(i, i + 500).map(uid => ({
+        recipient_user_id: uid, type: 'news', title: t, message: x, short_text: x, related_entity_type: 'news', action_url: `/news#${n.id}`,
+      })));
+      if (error) return NextResponse.json({ error: `Nur teilweise gesendet (${i} von ${ids.length}): ${error.message}` }, { status: 500 });
+    }
+    await db.from('spieltag_berichte').update({ social: { ...s, nachtragGesendet: [...(s.nachtragGesendet ?? []), { at: new Date().toISOString(), titel: t, geraete: 0, konten: ids.length }] } }).eq('news_id', n.id);
+    return NextResponse.json({ ok: true, konten: ids.length });
   }
 
   return NextResponse.json({ error: 'Unbekannte Aktion.' }, { status: 400 });

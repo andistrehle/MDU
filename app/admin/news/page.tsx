@@ -96,13 +96,13 @@ export default function AdminNewsPage() {
     setNachtrag({ id: n.id, titel: v?.titel ?? `Nachtrag: ${n.title}`.slice(0, 80), text: v?.text ?? 'Der Spieltagsbericht ist ergänzt.' });
   };
   const nachtragSenden = async () => {
-    if (!nachtrag || !window.confirm(`Push an ALLE Geräte schicken (ohne Glocke)?\n\n„${nachtrag.titel}“\n${nachtrag.text}`)) return;
+    if (!nachtrag || !window.confirm(`Glocke + Push an ALLE Konten schicken?\n\n„${nachtrag.titel}“\n${nachtrag.text}`)) return;
     const id = nachtrag.id;
     melde(id, 'Nachtrag wird gesendet …', true);
     const { data, error } = await pusheNachtrag(id, nachtrag.titel, nachtrag.text);
     if (error) { melde(id, `Nicht gesendet: ${error}`, false); return; }
     setNachtrag(null);
-    melde(id, `Nachtrag an ${data?.gesendet ?? 0} von ${data?.geraete ?? 0} Geräten gesendet.`, true);
+    melde(id, `Nachtrag an ${(data as { konten?: number } | undefined)?.konten ?? 0} Konten gesendet (Glocke + Push).`, true);
   };
 
   const pushen = async (id: string) => {
@@ -364,8 +364,8 @@ export default function AdminNewsPage() {
             </div>
             {nachtrag?.id === n.id && (
               <div style={{ marginTop: 12, padding: 12, border: '1px solid var(--th-line-8)', borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8, fontFamily: 'var(--font-manrope)', fontSize: 13 }}>
-                <b>Nachtrag-Push an alle Geräte</b>
-                <span style={{ color: 'var(--th-text-muted)', fontSize: 12 }}>Nur Push, keine Glocke. Antippen öffnet diesen Spieltagsbericht – vorher ergänzen.</span>
+                <b>Nachtrag an alle: Glocke + Push</b>
+                <span style={{ color: 'var(--th-text-muted)', fontSize: 12 }}>Jedes Konto bekommt eine Glocke und den Push dazu. Antippen öffnet diesen Spieltagsbericht – vorher ergänzen.</span>
                 <input value={nachtrag.titel} maxLength={80} onChange={e => setNachtrag({ ...nachtrag, titel: e.target.value })} style={{ font: 'inherit', padding: 8, borderRadius: 8, border: '1px solid var(--th-line-10)', background: 'var(--th-bg-page)', color: 'var(--th-text-strong)' }} />
                 <textarea value={nachtrag.text} maxLength={200} rows={3} onChange={e => setNachtrag({ ...nachtrag, text: e.target.value })} style={{ font: 'inherit', padding: 8, borderRadius: 8, border: '1px solid var(--th-line-10)', background: 'var(--th-bg-page)', color: 'var(--th-text-strong)' }} />
                 <div style={{ display: 'flex', gap: 8 }}>

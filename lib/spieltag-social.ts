@@ -28,7 +28,7 @@ export interface SocialDaten {
   /** Vorschlag für den Nachtrag-Push (Admin → News „📲 Nachtrag pushen“) */
   nachtrag?: { titel: string; text: string };
   /** gesendete Nachtrag-Pushes */
-  nachtragGesendet?: { at: string; titel: string; geraete: number }[];
+  nachtragGesendet?: { at: string; titel: string; geraete: number; konten?: number }[];
 }
 
 export const SITE_MDU = 'https://www.mdudarts.de';

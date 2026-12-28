@@ -412,6 +412,8 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   Geheimnis NICHT von Hand kopieren (ging am 26.10. zweimal schief → nur 401): neu setzen über
   `push_geheimnis_setzen(neu)` (Migration 0059, nur service_role) + denselben Wert per Vercel-API, dann Redeploy.
   Prüfen: `push_subscriptions.last_ok_at` bzw. `net._http_response` (SQL-Editor).
+  Tipp auf einen Push landet am Ziel (29.12.2026, Betreiber: Nachtrag-Push öffnete den Bericht nicht; am iPhone NICHT nachgestellt): `sw.js` hinterlegt das Ziel
+  zusätzlich im Cache `mdu-push-ziel`, `NotificationBell` holt es beim Start/Zurückkommen (≤ 60 s alt) und springt über `oeffneZiel` selbst hin.
   Zahl am App-Symbol (Badging API, 27.10.2026): Push trägt `anzahl` = ungelesene Glocken-Zeilen des Empfängers
   (`PushNachricht.anzahl`, Zusagen-Push + offene Termine), `sw.js` setzt sie; offen hält `NotificationBell` sie
   gleich der Glocke (inkl. offener Zusagen), Abmelden löscht sie. Spieltagsbericht-Push lässt sie unverändert.
@@ -468,7 +470,7 @@ Resend (E-Mail) · Anthropic Claude Vision (OCR, `lib/ocr/`).
   sich `social.offen` die FEHLENDEN Berichte (nicht verlegt, nicht „spielt noch“); kommt einer herein, schickt `nachzueglerPruefen()`
   (lib/server/spieltag-nachzuegler.ts, per `after` in `ergebnisSeitenMarkieren`) EINE Glocke „Spielbericht nachgereicht“ an die Ligaleitung
   (Entwurf → neu erzeugen, veröffentlicht → ergänzen) und legt einen Vorschlag `social.nachtrag` ab. Admin → News: beim Veröffentlichen
-  Rückfrage, wenn noch Berichte fehlen/nachgereicht sind; „📲 Nachtrag pushen“ (`aktion: 'nachtrag'`) = Push an alle Geräte OHNE Glocke,
+  Rückfrage, wenn noch Berichte fehlen/nachgereicht sind; „📲 Nachtrag pushen“ (`aktion: 'nachtrag'`) = Glocke an jedes Konto + Push dazu über den 0056-Auslöser (Betreiber 29.12.2026; vorher nur Push ohne Glocke),
   Bremse 5 Min, Verlauf `social.nachtragGesendet`. Den Bericht selbst ergänzt bisher Claude von Hand (kein automatisches Umschreiben).
   **News an alle per Glocke + Push** (Betreiber, 12.11.2026): Admin → News, Knopf „🔔 Glocke + Push an alle“ bei jedem
   veröffentlichten Beitrag außer Spieltagsberichten (die haben `pushAlle`). `/api/news/push` (nur Ligaleitung) schreibt jedem Konto

@@ -74,7 +74,29 @@ export function NotificationBell() {
       oeffneZiel(d.url, router);
     };
     navigator.serviceWorker.addEventListener('message', h);
-    return () => navigator.serviceWorker.removeEventListener('message', h);
+    // Rückfall (29.12.2026): Der Service Worker hinterlegt das Ziel eines angetippten Pushs (sw.js `zielMerken`).
+    // Hat das Gerät die App nur auf der Startseite geöffnet, springen wir beim Start/Zurückkommen selbst hin.
+    const nachholen = async () => {
+      if (document.visibilityState !== 'visible' || !('caches' in window)) return;
+      try {
+        const c = await caches.open('mdu-push-ziel');
+        const r = await c.match('/__mdu-push-ziel');
+        if (!r) return;
+        const z = await r.json() as { url?: string; at?: number };
+        await caches.delete('mdu-push-ziel');
+        if (!z.url || !z.at || Date.now() - z.at > 60_000) return;
+        const ziel = new URL(z.url, window.location.href);
+        if (ziel.pathname + ziel.search + ziel.hash !== window.location.pathname + window.location.search + window.location.hash) oeffneZiel(z.url, router);
+      } catch { /* egal */ }
+    };
+    void nachholen();
+    document.addEventListener('visibilitychange', nachholen);
+    window.addEventListener('pageshow', nachholen);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', h);
+      document.removeEventListener('visibilitychange', nachholen);
+      window.removeEventListener('pageshow', nachholen);
+    };
   }, [router]);
 
   async function onItemClick(n: AppNotification) {
