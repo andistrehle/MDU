@@ -184,7 +184,7 @@ export const PLAYERS: Player[] = [
   { id: 'bernhard-brunner', firstName: 'Bernhard', lastName: 'Brunner', licenseNumber: 'MDU 26 2810', status: 'active', photoUrl: '/player-photos/bernhard-brunner.jpg' },
   { id: 'manuel-buchholz', firstName: 'Manuel', lastName: 'Buchholz', licenseNumber: 'MDU 26 2801', status: 'active', photoUrl: '/player-photos/manuel-buchholz.jpg' },    // TC
   { id: 'julia-freudensprung', firstName: 'Julia', lastName: 'Freudensprung', licenseNumber: 'MDU 26 2803', status: 'active' },
-  { id: 'markus-groetsch', firstName: 'Markus', lastName: 'Grötsch', licenseNumber: 'MDU 26 2804', status: 'active', photoUrl: '/player-photos/markus-groetsch.jpg' },
+  { id: 'markus-groetsch', firstName: 'Marcus', lastName: 'Grötsch', licenseNumber: 'MDU 26 2804', status: 'active', photoUrl: '/player-photos/markus-groetsch.jpg' },
   { id: 'maximilian-halemba', firstName: 'Maximilian', lastName: 'Halemba', licenseNumber: 'MDU 26 2811', status: 'active' },
   { id: 'markus-haratsch', firstName: 'Markus', lastName: 'Haratsch', licenseNumber: 'MDU 26 2806', status: 'active' },
   { id: 'thomas-kueblboeck', firstName: 'Thomas', lastName: 'Küblböck', licenseNumber: 'MDU 26 2802', status: 'active', photoUrl: '/player-photos/thomas-kueblboeck.jpg' },
