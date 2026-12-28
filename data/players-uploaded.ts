@@ -96,6 +96,7 @@ export const PLAYERS_UPLOADED_MEN_RAW: string[] = [
   '0|610|SIMIC|FRANO|0|0||',
   '0|611|KARAMATIC|MARIO|0|0||',
   '0|612|GLAVOCEVIC|VEDRAN|0|0||',
+  '0|608|DÖRNER|MICHI|0|0||',
 ];
 
 /** Neue Spielerinnen der Damenwertung, aus hochgeladenen Ergebniszetteln. */
