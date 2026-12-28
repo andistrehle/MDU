@@ -253,7 +253,7 @@ export async function HomeContent({ hero = 'classic' }: { hero?: 'classic' | 'fu
           </div>
           {naechstes && (
             <p style={{ fontFamily: 'var(--font-manrope)', fontSize: 12.5, color: 'var(--th-text-muted)', margin: '0 0 14px' }}>
-              Wochenende {wochenendeText(naechstes.fri, naechstes.sun)}
+              {naechstes.nurUnterDerWoche ? 'Diese Woche' : <>Wochenende {wochenendeText(naechstes.fri, naechstes.sun)}</>}
             </p>
           )}
           <div className="mdu-home-match-preview">

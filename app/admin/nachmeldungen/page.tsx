@@ -12,7 +12,8 @@ import { team27 } from '@/lib/data/saison-2027';
 import { BESTAETIGEN_AB, BESTAETIGEN_BIS, RUECKRUNDE_AB, WECHSEL_ZU, bestaetigenErlaubt, datumDe, heuteBerlin, wechselPhase, wechselVon } from '@/lib/mannschaftswechsel';
 import {
   listAllNominations, reviewNomination, bekannteSpieler, updateNominationLicense, reprocessNominationSeason, NOMINATION_STATUS_LABELS, LAST_LEAGUE_LABELS,
-  type PlayerNomination, type NominationStatus, type BekannterSpieler,
+  ladeNachmeldungHinweise, nachmeldungNeuPruefen,
+  type PlayerNomination, type NominationStatus, type BekannterSpieler, type NachmeldungHinweis,
 } from '@/lib/supabase/nominations';
 
 const STATUSES: NominationStatus[] = ['pending', 'approved', 'rejected'];
@@ -41,6 +42,21 @@ export default function AdminNachmeldungenPage() {
   // Schon bekannte Spieler (Passnummer aus früherer Saison, schon im Kader) — nur für offene Nachmeldungen.
   const [bekannt, setBekannt] = useState<Map<string, BekannterSpieler>>(new Map());
   useEffect(() => { if (rows) void bekannteSpieler(rows.filter(r => r.status === 'pending')).then(setBekannt); }, [rows]);
+  // Ligaübergreifende Prüfung (Migration 0091, Betreiber 28.12.2026): Hinweis je offener Nachmeldung.
+  const [hinweise, setHinweise] = useState<Map<string, NachmeldungHinweis>>(new Map());
+  const [hinweisFehlt, setHinweisFehlt] = useState(false);
+  const [pruefeId, setPruefeId] = useState<string | null>(null);
+  useEffect(() => {
+    const ids = (rows ?? []).filter(r => r.status === 'pending').map(r => r.id);
+    if (ids.length) void ladeNachmeldungHinweise(ids).then(h => { setHinweise(new Map(h.hinweise.map(x => [x.nomination_id, x]))); setHinweisFehlt(h.fehlt); });
+  }, [rows]);
+  async function neuPruefen(id: string) {
+    setPruefeId(id); setMsg(null);
+    const r = await nachmeldungNeuPruefen(id);
+    setPruefeId(null);
+    if (r.error) { setMsg(r.error); return; }
+    if (r.hinweis) setHinweise(m => new Map(m).set(id, r.hinweis!));
+  }
   const teamName = (id: string) => team27(id)?.name ?? id;
 
   const filtered = useMemo(() => (rows ?? []).filter(r => !statusFilter || r.status === statusFilter), [rows, statusFilter]);
@@ -151,6 +167,40 @@ export default function AdminNachmeldungenPage() {
                     {k.playerId && <> <a href={`/spieler/${k.playerId}`} style={{ color: 'var(--th-accent)', fontWeight: 700 }}>Profil</a></>}
                     {k.kader.includes(r.team_id) && <><br /><strong style={{ color: 'var(--th-loss)' }}>Steht schon im Kader 2026/27 von {teamName(r.team_id)}.</strong> Die Nachmeldung ist damit doppelt – Ablehnen genügt.</>}
                   </>);
+                })()}
+
+                {r.status === 'pending' && !hinweisFehlt && (() => {
+                  const h = hinweise.get(r.id);
+                  const fertig = !!h?.geprueft_at;
+                  const laeuft = pruefeId === r.id || (!!h?.arbeit_at && !fertig);
+                  return (
+                    <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 8, border: `1px solid ${h?.widerspruch ? 'var(--th-loss)' : 'var(--th-line-10)'}`, background: h?.widerspruch ? 'rgba(212,0,0,0.06)' : 'transparent', fontFamily: 'var(--font-manrope)', fontSize: 12.5, lineHeight: 1.55, color: 'var(--th-text-body)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.08em', color: h?.widerspruch ? 'var(--th-loss)' : 'var(--th-text-muted)' }}>
+                          {h?.widerspruch ? '⚠ Andere Ligen – Widerspruch zur Angabe' : '🔎 Andere Ligen'}
+                        </strong>
+                        <button onClick={() => neuPruefen(r.id)} disabled={pruefeId !== null} style={{ ...ghost, padding: '4px 10px', fontSize: 11 }}>{pruefeId === r.id ? 'Prüfe … (bis 1 Min.)' : fertig ? 'Neu prüfen' : 'Jetzt prüfen'}</button>
+                      </div>
+                      {!fertig && <div style={{ marginTop: 6, color: 'var(--th-text-muted)' }}>{laeuft ? 'Wird gerade geprüft …' : 'Noch nicht geprüft – läuft automatisch innerhalb der nächsten Stunde.'}</div>}
+                      {fertig && h && (<>
+                        {h.eigene.length > 0
+                          ? <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{h.eigene.map((z, i) => <li key={i}>{z}</li>)}</ul>
+                          : <div style={{ marginTop: 6 }}>MDU-Kader (2025/26, 2026/27) und MDC-Register: kein Treffer.</div>}
+                        {h.text && <div style={{ marginTop: 8, whiteSpace: 'pre-line' }}><strong>Websuche:</strong>{' '}{h.text}</div>}
+                        {h.web === 'fehler' && <div style={{ marginTop: 8, color: 'var(--th-text-muted)' }}>Die Websuche nach anderen Ligen hat nicht geklappt – wird automatisch noch einmal versucht.</div>}
+                        {h.web === 'ohne' && <div style={{ marginTop: 8, color: 'var(--th-text-muted)' }}>Websuche nicht eingerichtet – nur die eigenen Daten geprüft.</div>}
+                        {h.quellen.length > 0 && (
+                          <div style={{ marginTop: 6 }}>Quellen:{' '}
+                            {h.quellen.map((q, i) => <span key={q.url}>{i > 0 && ' · '}<a href={q.url} target="_blank" rel="noopener noreferrer nofollow" style={{ color: 'var(--th-accent)' }}>{q.titel}</a></span>)}
+                          </div>
+                        )}
+                        <div style={{ marginTop: 6, fontSize: 11, color: 'var(--th-text-muted)' }}>
+                          Automatisch gesucht, bitte prüfen – Namensgleiche sind möglich, und „nichts gefunden“ heißt nicht, dass er nirgends spielt.
+                          {h.geprueft_at ? ` Stand ${new Date(h.geprueft_at).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' })}.` : ''}
+                        </div>
+                      </>)}
+                    </div>
+                  );
                 })()}
 
                 {r.status === 'pending' && (

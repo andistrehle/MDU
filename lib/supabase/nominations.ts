@@ -125,6 +125,9 @@ export async function createNomination(teamId: string, teamName: string, firstNa
   const { error } = await supabase.from('player_nominations').insert({
     team_id: teamId, team_name: teamName, first_name: firstName.trim(), last_name: lastName.trim(), last_league: lastLeague, status: 'pending',
   });
+  // Ligaübergreifende Prüfung anstoßen (Betreiber 28.12.2026) — der Server sucht sich die Nachmeldung selbst,
+  // das Ergebnis sieht nur die Ligaleitung. Scheitert der Anstoß, holt ihn der stündliche Lauf nach.
+  if (!error) void pruefungAnstossen();
   return { error: dbFehler(error?.message), wechsel };
 }
 
@@ -347,4 +350,41 @@ export async function countPendingNominations(): Promise<number> {
   if (!supabase) return 0;
   const { count } = await supabase.from('player_nominations').select('id', { count: 'exact', head: true }).eq('status', 'pending');
   return count ?? 0;
+}
+
+// ── Hinweis je Nachmeldung: ligaübergreifende Prüfung (Migration 0091, nur Ligaleitung) ─────────
+export interface NachmeldungHinweis {
+  nomination_id: string; eigene: string[]; text: string | null; quellen: { titel: string; url: string }[];
+  widerspruch: boolean; web: 'offen' | 'ok' | 'ohne' | 'fehler'; arbeit_at: string | null; geprueft_at: string | null;
+}
+async function pruefungToken(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? null;
+}
+async function pruefungAnstossen(): Promise<void> {
+  try {
+    const t = await pruefungToken();
+    if (!t) return;
+    await fetch('/api/admin/nachmeldung-pruefung', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: '{}', keepalive: true });
+  } catch { /* der stündliche Lauf holt es nach */ }
+}
+export async function ladeNachmeldungHinweise(ids: string[]): Promise<{ hinweise: NachmeldungHinweis[]; fehlt: boolean }> {
+  try {
+    const t = await pruefungToken();
+    if (!t || !ids.length) return { hinweise: [], fehlt: false };
+    const r = await fetch(`/api/admin/nachmeldung-pruefung?ids=${ids.slice(0, 100).join(',')}`, { headers: { Authorization: `Bearer ${t}` }, cache: 'no-store' });
+    if (!r.ok) return { hinweise: [], fehlt: false };
+    return await r.json();
+  } catch { return { hinweise: [], fehlt: false }; }
+}
+export async function nachmeldungNeuPruefen(id: string): Promise<{ hinweis?: NachmeldungHinweis; error?: string }> {
+  try {
+    const t = await pruefungToken();
+    if (!t) return { error: 'Nicht angemeldet.' };
+    const r = await fetch('/api/admin/nachmeldung-pruefung', { method: 'POST', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, neu: true }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: j.error ?? 'Die Prüfung hat nicht geklappt.' };
+    return { hinweis: (j.hinweise ?? [])[0] };
+  } catch { return { error: 'Die Prüfung hat nicht geklappt.' }; }
 }

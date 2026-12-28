@@ -670,6 +670,17 @@ NUR Mo 25.01.–Do 28.01.2027 (`bestaetigenErlaubt`: nach der Hinrunde, vor der 
 nach dem Bestätigen den Spieler im alten Kader von Hand austragen. Daten fest in `lib/mannschaftswechsel.ts`, der Test prüft sie gegen den Plan —
 für 2027/28 neu setzen.
 
+**Nachmeldung: ligaübergreifende Prüfung** (Migration 0091 `nachmeldung_hinweise`, Betreiber 28.12.2026, Klick-Umfrage; Anlass Mike Groth):
+jede neue Nachmeldung bekommt automatisch einen Hinweis NUR für die Ligaleitung (Admin → Nachmeldungen, Kasten „🔎 Andere Ligen“, rot bei
+Widerspruch, Knopf „Neu prüfen“). 1. eigene Daten: MDU-Spieler/Kader 2026/27, Team 2025/26, MDC-Register + Turniere; 2. Websuche über Claude
+(`web_search`, Schwerpunkt Raum München: BEDV, DSAB, SDM …) — an die Suche gehen Vor- und Nachname (vom Betreiber so gewählt). Schwerpunkte:
+spielt/spielte woanders · Widerspruch zur Angabe „letzte Liga“ · Spielstärke (höherklassig als das neue Team, Spielbedingungen 4). Rechnung rein
+in `lib/nachmeldung-pruefung.ts` (getestet), Server `lib/server/nachmeldung-pruefung.ts` (Sperre `arbeit_at`, Quellen nur aus den Zitaten der
+Suche), Route `/api/admin/nachmeldung-pruefung`. Ausgelöst: `createNomination` stößt an (der Server sucht die Nachmeldung selbst, der Einreichende
+erfährt das Ergebnis nie — deshalb eigene Tabelle OHNE Policy statt Spalte an `player_nominations`), stündlich holt der Postfach-Cron nach (2 je Lauf,
+auch gescheiterte Websuchen). „Nichts gefunden“ heißt nie „spielt nirgends“ — steht so am Hinweis. Entscheiden tut weiter die Ligaleitung; die Prüfung
+sperrt nichts. Datenschutz-Absatz dazu: nur auf Anweisung.
+
 **FAQ** (`/faq`, seit 16.10.2026): Inhalt in `lib/data/faq.ts`, wird laufend erweitert. Bei neuen
 oder geänderten Funktionen die passende Antwort mitpflegen; nichts beschreiben, was die Plattform
 nicht kann, und nie von den Spielbedingungen abweichen. Die `id` ist der Direktlink (`/faq#id`) —

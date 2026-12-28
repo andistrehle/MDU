@@ -228,16 +228,19 @@ export const terminVerlegt = (t: Termin27 | null, fri: string, sun: string) => !
 
 /** Nächstes Spielwochenende (ab heute) mit allen Spielen aller Ligen — für die
  *  Startseite. Maßgeblich ist der feste Termin, sonst das Plan-Wochenende; ein
- *  verlegtes Spiel steht also an seinem echten Wochenende. null nach Saisonende. */
-export function naechstesWochenende27(heute = heuteMuenchen()): { fri: string; sun: string; spiele: { liga: Liga27; spiel: Spiel27; termin: Termin27 | null }[] } | null {
+ *  verlegtes Spiel steht also an seinem echten Wochenende. Ein spielfreies Wochenende wird
+ *  übersprungen (es zählt das früheste offene Datum). null nach Saisonende. */
+export function naechstesWochenende27(heute = heuteMuenchen()): { fri: string; sun: string; nurUnterDerWoche?: boolean; spiele: { liga: Liga27; spiel: Spiel27; termin: Termin27 | null }[] } | null {
   const alle = alleBegegnungen27().filter(b => !b.terminOffen).map(b => ({ b, datum: b.termin?.datum ?? b.fri })).filter(x => x.datum >= heute);
   if (!alle.length) return null;
   const erstes = alle.reduce((m, x) => (x.datum < m ? x.datum : m), alle[0].datum);
-  // Freitag–Sonntag um das früheste Datum
-  const x = d(erstes), back = (x.getUTCDay() + 2) % 7;
+  // Freitag–Sonntag um das früheste Datum. Liegt es unter der Woche (Mo–Do, verlegtes Spiel), gilt das
+  // KOMMENDE Wochenende und das Spiel unter der Woche steht mit dabei — vorher rechnete ein Montagsspiel
+  // auf das vergangene Wochenende zurück und die Karte blieb leer (Betreiber 28.12.2026).
+  const x = d(erstes), tag = x.getUTCDay(), back = tag === 5 ? 0 : tag === 6 ? 1 : tag === 0 ? 2 : tag - 5;
   const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
   const fri = iso(x.getTime() - back * 864e5), sun = iso(x.getTime() + (2 - back) * 864e5);
-  const imFenster = alle.filter(y => y.datum >= fri && y.datum <= sun)
+  const imFenster = alle.filter(y => y.datum <= sun)
     .sort((a, b) => a.datum.localeCompare(b.datum) || (a.b.termin?.uhrzeit ?? '').localeCompare(b.b.termin?.uhrzeit ?? ''));
   // Reihum über die Ligen (La, A, B1, B2, C, La, …), damit schon die ersten
   // Karten der Startseite (am Handy nur drei) mehrere Ligen zeigen.
@@ -245,7 +248,8 @@ export function naechstesWochenende27(heute = heuteMuenchen()): { fri: string; s
     .map(y => ({ liga, spiel: { home: y.b.home, away: y.b.away, derby: y.b.derby }, termin: y.b.termin })));
   const spiele: { liga: Liga27; spiel: Spiel27; termin: Termin27 | null }[] = [];
   for (let i = 0; jeLiga.some(l => i < l.length); i++) for (const l of jeLiga) if (l[i]) spiele.push(l[i]);
-  return { fri, sun, spiele };
+  // Steht am Wochenende selbst nichts an (nur das Spiel unter der Woche), sagt die Überschrift „Diese Woche“.
+  return { fri, sun, spiele, nurUnterDerWoche: !imFenster.some(y => y.datum >= fri) };
 }
 
 /** Erstes/letztes Spielwochenende der Saison (alle Ligen gleich). */

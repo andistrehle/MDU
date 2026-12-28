@@ -12,6 +12,7 @@ import { anfragenErinnern } from '@/lib/server/verlegung';
 import { nachziehen } from '@/lib/server/begegnung-bericht';
 import { entwuerfeSchreiben } from '@/lib/server/postfach-entwurf';
 import { wmAbgleich, wmZeitraum } from '@/lib/server/wm-sport1';
+import { nachmeldungenPruefen } from '@/lib/server/nachmeldung-pruefung';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,6 +40,9 @@ export async function POST(request: Request) {
   });
   // Offene Verlegungsanfragen: Gegner erinnern, Ligaleitung 48 h vor Anwurf warnen (Betreiber 19.12.2026).
   after(async () => { try { await anfragenErinnern(); } catch (e) { console.error('Verlegungs-Erinnerung fehlgeschlagen', e); } });
+  // Offene Nachmeldungen ohne Hinweis ligaübergreifend prüfen (Betreiber 28.12.2026) — holt nach, was der
+  // Anstoß beim Nachmelden nicht geschafft hat, höchstens 2 je Stunde.
+  after(async () => { try { await nachmeldungenPruefen(2); } catch (e) { console.error('Nachmeldungen prüfen fehlgeschlagen', e); } });
   const r = await abholen();
   // Antwort-Entwurf + Notiz für neue Mails (Betreiber 14.12.2026) — nach der Antwort, holt auch Gescheitertes nach.
   after(async () => { try { await entwuerfeSchreiben(); } catch (e) { console.error('Postfach-Entwürfe fehlgeschlagen', e); } });
