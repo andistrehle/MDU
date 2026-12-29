@@ -44,7 +44,8 @@ export function nameAusSport1(roh: string | null | undefined): string {
 
 type Roh = {
   id?: string; scheduledStartTime?: string | null; roundType?: string | null; period?: string | null; isLive?: boolean | null;
-  homeScore?: number | null; awayScore?: number | null; homeTeam?: { name?: string } | null; awayTeam?: { name?: string } | null;
+  homeScore?: number | null; awayScore?: number | null; homeTeam?: { id?: string; name?: string } | null; awayTeam?: { id?: string; name?: string } | null;
+  matchInfo?: { winnerTeamId?: string | null } | null;
 };
 
 /** Antwort von Sport1 → Spiele. Wirft, wenn die Form nicht mehr stimmt (dann lieber nichts tun). */
@@ -57,7 +58,13 @@ export function sport1Lesen(antwort: unknown): Sport1Spiel[] {
   for (const m of roh) {
     const runde = RUNDE[m.roundType ?? ''];
     if (!runde || !m.id) continue;
-    const fertig = m.period === 'FULL_TIME' && m.homeScore != null && m.awayScore != null && m.homeScore !== m.awayScore;
+    const stand = m.homeScore != null && m.awayScore != null && m.homeScore !== m.awayScore;
+    // Sport1 setzt FULL_TIME oft erst lange nach dem Ende (29.12.2026, Hopp – Chisnall: 2:4 stand da, period blieb leer). Dann gilt das
+    // Spiel als beendet, sobald Sport1 selbst den Sieger nennt, er zum Stand passt und das Spiel nicht mehr als laufend geführt wird.
+    const sieger = m.matchInfo?.winnerTeamId;
+    const fuehrt = stand ? (m.homeScore! > m.awayScore! ? m.homeTeam?.id : m.awayTeam?.id) : null;
+    const siegerSteht = stand && !!sieger && sieger === fuehrt && m.isLive !== true && m.period == null;
+    const fertig = stand && (m.period === 'FULL_TIME' || siegerSteht);
     const laeuft = !fertig && (m.isLive === true || (!!m.period && !['PRE_MATCH', 'NOT_STARTED', 'FULL_TIME'].includes(m.period)));
     const zahl = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 9;
     out.push({

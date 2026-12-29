@@ -32,6 +32,16 @@ describe('sport1Lesen', () => {
     expect(s[0]).toMatchObject({ runde: 'r1', a: 'Joe Cullen', b: 'Tommy Morris', setsA: 3, setsB: 1, fertig: true });
     expect(s[1]).toMatchObject({ runde: 'f', a: '', b: '', fertig: false });
   });
+  it('beendet ohne FULL_TIME: Sieger genannt, passt zum Stand, läuft nicht mehr', () => {
+    const basis = { ...roh('9', 'ROUND_OF_32', '2026-12-29T14:10:00.000Z', 'Hopp, Max', 'Chisnall, Dave'), period: null, isLive: false, homeScore: 2, awayScore: 4,
+      homeTeam: { id: 'h', name: 'Hopp, Max' }, awayTeam: { id: 'g', name: 'Chisnall, Dave' } };
+    const lies = (x: object) => sport1Lesen(antwort([{ ...basis, ...x }]))[0];
+    expect(lies({ matchInfo: { winnerTeamId: 'g' } })).toMatchObject({ fertig: true, setsA: 2, setsB: 4 });
+    expect(lies({ matchInfo: { winnerTeamId: null } }).fertig).toBe(false);          // kein Sieger genannt
+    expect(lies({ matchInfo: { winnerTeamId: 'h' } }).fertig).toBe(false);           // Sieger passt nicht zum Stand
+    expect(lies({ matchInfo: { winnerTeamId: 'g' }, isLive: true }).fertig).toBe(false); // läuft noch
+    expect(lies({ matchInfo: { winnerTeamId: 'g' }, period: 'FIRST_PERIOD' }).fertig).toBe(false);
+  });
   it('wirft bei fremder Form', () => {
     expect(() => sport1Lesen({ body: {} })).toThrow();
   });
