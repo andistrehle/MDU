@@ -522,7 +522,7 @@ async function main() {
         if (s.status === 'beendet') {
           const rest = (s.highlights || []).filter(h => !hlGemeldet.has(h.id));
           rest.forEach(h => hlGemeldet.add(h.id));
-          await senden(`🏁 Endstand: ${s.homeName} ${s.standHeim}:${s.standGast} ${s.awayName}${rest.length ? `\n${hlZeilen(rest)}` : ''}\n${link}`);
+          await senden(`🏁 Endstand: ${s.homeName} ${s.standHeim}:${s.standGast} ${s.awayName}${rest.length ? `\n${hlZeilen(rest)}` : ''}\n${SITE}/spielbericht/${live.s.key.replace('|', '--')}`);
           if (modus === 'live') merker.liveFertig = [...(merker.liveFertig || []), live.merkerKey].slice(-60);
           sag('Endstand gemeldet ✓');
           break;
