@@ -342,6 +342,14 @@ export const KALENDER: Terminaenderung[] = [
     "note": null
   },
   {
+    "id": "2026-12-29-fuenf-sterne-boazn-absage",
+    "date": "2026-12-29",
+    "venueId": "fuenf-sterne-boazn",
+    "art": "absage",
+    "time": null,
+    "note": "LOKAL GESCHLOSSEN"
+  },
+  {
     "id": "2026-12-31-aubinger-boazn-absage",
     "date": "2026-12-31",
     "venueId": "aubinger-boazn",

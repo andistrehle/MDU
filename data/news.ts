@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2026-12-29-fuenf-sterne-boazn-absage",
+    "date": "2026-12-29",
+    "title": "Kein Ranking am 29.12.2026 im 5 Sterne Boazn",
+    "teaser": "Das Ranking am Dienstag, 29.12.2026 im 5 Sterne Boazn fällt aus: LOKAL GESCHLOSSEN.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Dienstag, 29.12.2026** gibt es im **5 Sterne Boazn** kein Ranking. Grund: LOKAL GESCHLOSSEN. Der Termin steht durchgestrichen im Wochenplan. Danach läuft wieder alles wie gewohnt."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2027-01-03-aubinger-boazn-zusatz",
     "date": "2026-12-28",
     "title": "Zusätzliches Ranking am 03.01.2027 im Aubinger Boazn",
