@@ -113,4 +113,5 @@ export const PLAYERS_UPLOADED_WOMEN_RAW: string[] = [
   '0|578|HARLEKIN|LOTTI|0|0||',
   '0|582|SATTLER|FRITZI|0|0||',
   '0|615|70ER|DIANA|0|0||',
+  '0|616|PATIR|AYSE|0|0||',
 ];
