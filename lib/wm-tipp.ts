@@ -43,7 +43,26 @@ export interface WmSpiel {
   ziel: number;
   sets_a: number | null; sets_b: number | null;
 }
-export interface WmTipp { user_id: string; spiel_id: string; sets_a: number; sets_b: number }
+export interface WmTipp { user_id: string; spiel_id: string; sets_a: number; sets_b: number;
+  /** Nur Team (Migration 0092, Betreiber 01.01.2027): von der Ligaleitung nachgetragen — zählt nur in der Team-Wertung, nur fürs eigene Team sichtbar. */
+  nur_team?: boolean }
+
+/** Kompakt vom Server: [spiel_id, user_id, sets_a, sets_b] — ein fünftes Feld 1 heißt „nur Team". */
+export type WmSichtbar = [string, string, number, number] | [string, string, number, number, 1];
+
+/** Tipps für eine Wertung: „nur Team"-Tipps zählen allein in der Team-Wertung. */
+export const tippsFuerWertung = (tipps: WmTipp[], team: boolean): WmTipp[] => (team ? tipps : tipps.filter(t => !t.nur_team));
+
+/** Welche Tipps der Betrachter sehen darf und in welcher Form: „nur Team"-Tipps nur im eigenen Team (mit Kennzeichen). */
+export function sichtbareTipps(tipps: WmTipp[], begonnen: Set<string>, darfSehen: Set<string>, teamVon: (userId: string) => string | null, ichTeamId: string | null): WmSichtbar[] {
+  const out: WmSichtbar[] = [];
+  for (const t of tipps) {
+    if (!begonnen.has(t.spiel_id) || !darfSehen.has(t.user_id)) continue;
+    if (!t.nur_team) { out.push([t.spiel_id, t.user_id, t.sets_a, t.sets_b]); continue; }
+    if (ichTeamId && teamVon(t.user_id) === ichTeamId) out.push([t.spiel_id, t.user_id, t.sets_a, t.sets_b, 1]);
+  }
+  return out;
+}
 export interface WmVorab {
   user_id: string;
   vf: string[]; hf: string[]; finale: string[]; weltmeister: string | null;

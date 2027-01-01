@@ -16,9 +16,10 @@ import {
   WM_TIPP_LIVE, WM_DEUTSCHE, PUNKTE, RUNDEN, rundenName, moeglicheErgebnisse, punkteSpiel, fertig, tippOffen, vorabOffen, vorabSchluss, vorabVerlaengert, VORAB_BIS_SPIELER, deutscherOffen, deutscherSchluss, deutscherSchlussSpieler, ausschnitt, punkteVorab,
   spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, bonusStatus, bonusZaehlung, kuerzelFuer, tagesStand, nachtragOffen, nachtragSchluss, nachtragFrei,
   type WmBonusZeile, type BonusStatus, type WmSpiel, type WmVorab, type WmZeile, type WmAuswertung, type WmSpieltag, type WmTipp,
+  tippsFuerWertung, type WmSichtbar,
 } from '@/lib/wm-tipp';
 
-type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: [string, string, number, number][]; bonus?: WmBonusZeile[]; bonusGesperrt?: boolean; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; live?: [string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
+type Stand = { spiele: WmSpiel[]; zeilen: WmZeile[]; zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[]; auswertung: WmAuswertung; teilnehmer: number; sichtbar: WmSichtbar[]; bonus?: WmBonusZeile[]; bonusGesperrt?: boolean; teilnahmeAn: boolean; tippnameAn?: boolean; echt?: Record<string, string>; live?: [string, number, number][]; ich: { id: string; teamId: string | null; liga: string | null } };
 type Reiter = 'tippen' | 'vorab' | 'uebersicht' | 'rangliste' | 'regeln';
 type Sicht = 'gesamt' | 'liga' | 'team';
 
@@ -324,7 +325,8 @@ const filtern = (zeilen: WmZeile[], sicht: Sicht, ich: Stand['ich']) => sicht ==
   : ausschnitt(zeilen, z => !!ich.teamId && z.teamId === ich.teamId);
 /** Grundliste je Sicht: im Team auch, wer „nur im Team“ mitspielt; Gesamt/Liga ohne sie. */
 const basis = (st: Stand, sicht: Sicht) => sicht === 'team' ? st.zeilenTeam : st.zeilen;
-const tippsAus = (st: Stand): WmTipp[] => st.sichtbar.map(([spiel_id, user_id, sets_a, sets_b]) => ({ spiel_id, user_id, sets_a, sets_b }));
+/** Tipps der gewählten Wertung: „nur Team“-Tipps (0092) zählen und erscheinen allein in der Team-Ansicht. */
+const tippsAus = (st: Stand, sicht: Sicht): WmTipp[] => tippsFuerWertung(st.sichtbar.map(([spiel_id, user_id, sets_a, sets_b, nt]) => ({ spiel_id, user_id, sets_a, sets_b, nur_team: nt === 1 })), sicht === 'team');
 
 /** Tippübersicht: Umschalter „Spiele“ · „Bonus-Tipps“ (Betreiber 12.12.2026, Klick-Umfrage). */
 function Uebersicht({ stand, tag, jetzt, leiste }: { stand: Stand; tag: WmSpieltag | null; jetzt: Date; leiste: ReactNode }) {
@@ -435,7 +437,7 @@ function BonusUebersicht({ stand, jetzt, sicht, setSicht, leiste }: { leiste: Re
 const BREITE = { pos: 30, diff: 28, p: 26, g: 40, spiel: 46, rest: 30 + 28 + 26 + 40 + 24 };
 function SpieleUebersicht({ stand, tag, jetzt, sicht, setSicht, ganz = false, leiste }: { leiste: ReactNode; stand: Stand; tag: WmSpieltag | null; jetzt: Date; sicht: Sicht; setSicht: (s: Sicht) => void; ganz?: boolean }) {
   const { ich } = stand;
-  const alle = useMemo(() => tippsAus(stand), [stand]);
+  const alle = useMemo(() => tippsAus(stand, sicht), [stand, sicht]);
   const [proSeite, setProSeite] = useState(3);
   const [seite, setSeite] = useState(0);
   // So viele Spiele, wie neben Pos/+/-/P/G und mindestens 80 px Name in die Karte passen — aber IMMER mindestens 3 wie bei
@@ -666,7 +668,7 @@ function Rangliste({ stand, tag, teilnahme, leiste }: { leiste: ReactNode; stand
   const { ich } = stand;
   const [sicht, setSicht] = useState<Sicht>(ich.teamId ? 'team' : 'gesamt');
   const [art, setArt] = useState<'gesamt' | 'tag'>('gesamt');
-  const alle = useMemo(() => tippsAus(stand), [stand]);
+  const alle = useMemo(() => tippsAus(stand, sicht), [stand, sicht]);
   // Gesamtwertung: Liga/Team kommen fertig vom Server (180er-Frage dort je Gruppe neu vergeben); Spieltag: nur Spielpunkte, Ausschnitt reicht.
   const liste = art === 'tag' && tag ? filtern(spieltagZeilen(basis(stand, sicht), tag.spiele, alle), sicht, ich)
     : sicht === 'liga' ? stand.zeilenLiga : sicht === 'team' ? stand.zeilenTeam : stand.zeilen;

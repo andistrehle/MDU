@@ -4,12 +4,12 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { team27 } from '@/lib/data/saison-2027';
 import { alleZeilen } from '@/lib/supabase/alle-zeilen';
-import { rangliste, gruppenRangliste, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, vorabOffen, nachtragOffen, vorabVollstaendig, WM_TIPP_LIVE, type WmBonusZeile, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
+import { rangliste, gruppenRangliste, tippsFuerWertung, sichtbareTipps, type WmSichtbar, tippOffen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, vorabOffen, nachtragOffen, vorabVollstaendig, WM_TIPP_LIVE, type WmBonusZeile, type WmSpiel, type WmTipp, type WmVorab, type WmAuswertung, type WmZeile } from '@/lib/wm-tipp';
 
 /** `sichtbar` = Tipps aller zu Spielen, die schon begonnen haben (Tippübersicht wie Kicktipp, Betreiber 09.12.2026) —
  *  als [spiel_id, user_id, sets_a, sets_b], damit es klein bleibt. Tipps noch offener Spiele verlassen den Server nie. */
 export interface WmStand {
-  spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: [string, string, number, number][];
+  spiele: WmSpiel[]; auswertung: WmAuswertung; zeilen: WmZeile[]; teilnehmer: number; sichtbar: WmSichtbar[];
   /** Ranglisten nur innerhalb der eigenen Liga bzw. des eigenen Teams — die 180er-Frage wird dort neu vergeben (gruppenRangliste). */
   zeilenLiga: WmZeile[]; zeilenTeam: WmZeile[];
   /** Bonus-Tipps aller, die ich sehen darf — erst wenn die Vorab-Tipps zu sind, vorher leer (Betreiber 12.12.2026). */
@@ -29,7 +29,7 @@ export async function ladeWmStand(ich: { id?: string; teamId: string | null; lig
   if (!db) return null;
   const [sp, ti, vo, au, tn] = await Promise.all([
     db.from('wm_spiele').select('id, runde, nr, beginn, spieler_a, spieler_b, ziel, sets_a, sets_b').order('beginn', { ascending: true, nullsFirst: false }).order('nr'),
-    alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis)),
+    ladeTipps(),
     alleZeilen<WmVorab>((von, bis) => db.from('wm_vorab').select('user_id, vf, hf, finale, weltmeister, n180, neun_darter, bester_deutscher').order('user_id').range(von, bis)),
     db.from('wm_auswertung').select('n180, neun_darter, bester_deutscher').eq('id', 1).maybeSingle(),
     ladeTeilnahme(),
@@ -65,17 +65,27 @@ export async function ladeWmStand(ich: { id?: string; teamId: string | null; lig
   const nurTeam = new Set(tn.zeilen.filter(x => x.nur_team).map(x => x.user_id));
   const { offen, sichtbar: darfSehen } = teilnahmeGruppen(teilnehmer, nurTeam, ich.teamId);
   const offenIds = new Set(offen.map(t => t.user_id));
-  const tippsOffen = tipps.filter(t => offenIds.has(t.user_id));
+  // „Nur Team“ je Tipp (0092): zählt nicht in Gesamt/Liga.
+  const tippsOffen = tippsFuerWertung(tipps, false).filter(t => offenIds.has(t.user_id));
   const vorabOffen_ = vorab.filter(v => offenIds.has(v.user_id));
   const jetzt = new Date();
   const begonnen = new Set(spiele.filter(s => !tippOffen(s, jetzt)).map(s => s.id));
-  const sichtbar = tipps.filter(t => begonnen.has(t.spiel_id) && darfSehen.has(t.user_id)).map(t => [t.spiel_id, t.user_id, t.sets_a, t.sets_b] as [string, string, number, number]);
+  const teamVon = new Map(teilnehmer.map(t => [t.user_id, t.teamId]));
+  const sichtbar = sichtbareTipps(tipps, begonnen, darfSehen, id => teamVon.get(id) ?? null, ich.teamId);
   const bonusGesperrt = !!ich.id && nachtragOffen(jetzt, spiele) && !vorabVollstaendig(vorab.find(v => v.user_id === ich.id) ?? null);
   const bonus: WmBonusZeile[] = vorabOffen(jetzt, spiele) || bonusGesperrt ? [] : vorab.filter(v => darfSehen.has(v.user_id))
     .map(v => [v.user_id, v.hf ?? [], v.finale ?? [], v.weltmeister, v.n180, v.neun_darter, v.bester_deutscher]);
   const zeilenLiga = ich.liga ? gruppenRangliste(offen, t => t.liga === ich.liga, spiele, tippsOffen, vorabOffen_, auswertung) : [];
   const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
   return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, bonus, ...(bonusGesperrt ? { bonusGesperrt } : {}), zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
+}
+
+/** Alle Tipps; fehlt die Spalte nur_team (0092) noch, ohne sie. */
+async function ladeTipps() {
+  const db = supabaseAdmin!;
+  const voll = await alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b, nur_team').order('user_id').order('spiel_id').range(von, bis));
+  if (!voll.error) return voll;
+  return alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis));
 }
 
 /** Teilnahme + Tippname aller (0080/0081). Fehlt die Spalte tippname noch, ohne sie; fehlt die Tabelle, leer. */

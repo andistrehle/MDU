@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, kuerzel, kuerzelFuer, tagesStand, nachtragSchluss, nachtragOffen, nachtragFrei, NACHTRAG_BIS, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
+import { tippsFuerWertung, sichtbareTipps, punkteSpiel, tippGueltig, moeglicheErgebnisse, punkteVorab, punkteBonus, rangliste, ausschnitt, spielplanLesen, vorabSchluss, vorabOffen, vorabVerlaengert, tippOffen, deutscherSchluss, deutscherOffen, deutscherSchlussSpieler, WM_START, gruppenRangliste, besteDeutsche, spieltage, aktuellerSpieltag, vorabVollstaendig, spieltagZeilen, erinnerungFaellig, fehlendeTipps, teilnahmeGruppen, kurzName, ausgeschieden, bonusStatus, bonusZaehlung, kuerzel, kuerzelFuer, tagesStand, nachtragSchluss, nachtragOffen, nachtragFrei, NACHTRAG_BIS, type Runde, type WmBonusZeile, type WmSpiel, type WmVorab, type WmZeile } from './wm-tipp';
 
 const spiel = (id: string, runde: WmSpiel['runde'], a: string, b: string, sa: number | null, sb: number | null, ziel = 3): WmSpiel =>
   ({ id, runde, nr: 1, beginn: null, spieler_a: a, spieler_b: b, ziel, sets_a: sa, sets_b: sb });
@@ -424,5 +424,24 @@ describe('Nachtrag der Vorab-Tipps für Nachzügler', () => {
     expect(f.finale).toEqual([true, true]);
     expect(f).toMatchObject({ weltmeister: true, n180: false, neun_darter: true, bester_deutscher: true });
     expect(nachtragFrei(null).hf).toEqual([true, true, true, true]);
+  });
+});
+
+describe('Tipp „nur Team“ (0092)', () => {
+  const tipps = [
+    { user_id: 'a', spiel_id: 's1', sets_a: 5, sets_b: 3, nur_team: true },
+    { user_id: 'a', spiel_id: 's2', sets_a: 5, sets_b: 1 },
+    { user_id: 'b', spiel_id: 's1', sets_a: 2, sets_b: 5 },
+  ];
+  const teamVon = (id: string) => (id === 'a' ? 'bazis' : 'andere');
+  it('zählt nur in der Team-Wertung', () => {
+    expect(tippsFuerWertung(tipps, true)).toHaveLength(3);
+    expect(tippsFuerWertung(tipps, false).map(t => t.user_id + t.spiel_id)).toEqual(['as2', 'bs1']);
+  });
+  it('ist nur fürs eigene Team sichtbar, mit Kennzeichen', () => {
+    const begonnen = new Set(['s1']), alle = new Set(['a', 'b']);
+    expect(sichtbareTipps(tipps, begonnen, alle, teamVon, 'bazis')).toEqual([['s1', 'a', 5, 3, 1], ['s1', 'b', 2, 5]]);
+    expect(sichtbareTipps(tipps, begonnen, alle, teamVon, 'andere')).toEqual([['s1', 'b', 2, 5]]);
+    expect(sichtbareTipps(tipps, begonnen, alle, teamVon, null)).toEqual([['s1', 'b', 2, 5]]);
   });
 });
