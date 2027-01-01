@@ -76,19 +76,22 @@ export async function ladeWmStand(ich: { id?: string; teamId: string | null; lig
   const bonus: WmBonusZeile[] = vorabOffen(jetzt, spiele) || bonusGesperrt ? [] : vorab.filter(v => darfSehen.has(v.user_id))
     .map(v => [v.user_id, v.hf ?? [], v.finale ?? [], v.weltmeister, v.n180, v.neun_darter, v.bester_deutscher]);
   const zeilenLiga = ich.liga ? gruppenRangliste(offen, t => t.liga === ich.liga, spiele, tippsOffen, vorabOffen_, auswertung) : [];
-  const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tipps, vorab, auswertung) : [];
+  const zeilenTeam = ich.teamId ? gruppenRangliste(teilnehmer, t => t.teamId === ich.teamId, spiele, tippsFuerWertung(tipps, true), vorab, auswertung) : [];
   return { spiele, auswertung, zeilen: rangliste(offen, spiele, tippsOffen, vorabOffen_, auswertung), teilnehmer: offen.length, sichtbar, bonus, ...(bonusGesperrt ? { bonusGesperrt } : {}), zeilenLiga, zeilenTeam, teilnahmeAn: tn.an, tippnameAn: tn.tippname, ...(ich.admin ? { echt } : {}) };
 }
 
-/** Alle Tipps; fehlt die Spalte nur_team (0092) noch, ohne sie. */
+/** Alle Tipps; fehlt die Spalte nur_team (0092) noch, ohne sie. Dazu die Team-Tipps (0093, eigene Tabelle): ein ZWEITER Tipp
+ *  zum selben Spiel, der nur im eigenen Team gilt — der normale bleibt für Gesamt/Liga. Ohne die Tabelle wie bisher. */
 async function ladeTipps() {
   const db = supabaseAdmin!;
-  const voll = await alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b, nur_team').order('user_id').order('spiel_id').range(von, bis));
-  if (!voll.error) return voll;
-  return alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis));
+  let haupt = await alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b, nur_team').order('user_id').order('spiel_id').range(von, bis));
+  if (haupt.error) haupt = await alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis));
+  if (haupt.error) return haupt;
+  const team = await alleZeilen<WmTipp>((von, bis) => db.from('wm_tipps_team').select('user_id, spiel_id, sets_a, sets_b').order('user_id').order('spiel_id').range(von, bis));
+  if (team.error || !team.data?.length) return haupt;
+  return { ...haupt, data: [...(haupt.data ?? []), ...team.data.map(t => ({ ...t, nur_team: true }))] };
 }
 
-/** Teilnahme + Tippname aller (0080/0081). Fehlt die Spalte tippname noch, ohne sie; fehlt die Tabelle, leer. */
 async function ladeTeilnahme(): Promise<{ an: boolean; tippname: boolean; zeilen: { user_id: string; nur_team: boolean; tippname?: string | null }[] }> {
   const db = supabaseAdmin!;
   type Z = { user_id: string; nur_team: boolean; tippname?: string | null };

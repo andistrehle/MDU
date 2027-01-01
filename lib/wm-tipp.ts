@@ -51,7 +51,12 @@ export interface WmTipp { user_id: string; spiel_id: string; sets_a: number; set
 export type WmSichtbar = [string, string, number, number] | [string, string, number, number, 1];
 
 /** Tipps für eine Wertung: „nur Team"-Tipps zählen allein in der Team-Wertung. */
-export const tippsFuerWertung = (tipps: WmTipp[], team: boolean): WmTipp[] => (team ? tipps : tipps.filter(t => !t.nur_team));
+export function tippsFuerWertung(tipps: WmTipp[], team: boolean): WmTipp[] {
+  if (!team) return tipps.filter(t => !t.nur_team);
+  // Team-Wertung: gibt es zum selben Spiel einen Team-Tipp (0093), ersetzt er dort den normalen.
+  const ersetzt = new Set(tipps.filter(t => t.nur_team).map(t => `${t.user_id}|${t.spiel_id}`));
+  return tipps.filter(t => t.nur_team || !ersetzt.has(`${t.user_id}|${t.spiel_id}`));
+}
 
 /** Welche Tipps der Betrachter sehen darf und in welcher Form: „nur Team"-Tipps nur im eigenen Team (mit Kennzeichen). */
 export function sichtbareTipps(tipps: WmTipp[], begonnen: Set<string>, darfSehen: Set<string>, teamVon: (userId: string) => string | null, ichTeamId: string | null): WmSichtbar[] {

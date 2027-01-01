@@ -444,4 +444,16 @@ describe('Tipp „nur Team“ (0092)', () => {
     expect(sichtbareTipps(tipps, begonnen, alle, teamVon, 'andere')).toEqual([['s1', 'b', 2, 5]]);
     expect(sichtbareTipps(tipps, begonnen, alle, teamVon, null)).toEqual([['s1', 'b', 2, 5]]);
   });
+  it('zweiter Tipp zum selben Spiel (0093): im Team gilt der Team-Tipp, sonst der normale', () => {
+    const zwei = [
+      { user_id: 'a', spiel_id: 's1', sets_a: 5, sets_b: 2 },
+      { user_id: 'a', spiel_id: 's1', sets_a: 2, sets_b: 5, nur_team: true },
+      { user_id: 'b', spiel_id: 's1', sets_a: 5, sets_b: 3 },
+    ];
+    expect(tippsFuerWertung(zwei, true).map(t => `${t.user_id}${t.sets_a}:${t.sets_b}`)).toEqual(['a2:5', 'b5:3']);
+    expect(tippsFuerWertung(zwei, false).map(t => `${t.user_id}${t.sets_a}:${t.sets_b}`)).toEqual(['a5:2', 'b5:3']);
+    const begonnen = new Set(['s1']), alle = new Set(['a', 'b']);
+    expect(sichtbareTipps(zwei, begonnen, alle, teamVon, 'andere')).toEqual([['s1', 'a', 5, 2], ['s1', 'b', 5, 3]]);
+    expect(sichtbareTipps(zwei, begonnen, alle, teamVon, 'bazis')).toEqual([['s1', 'a', 5, 2], ['s1', 'a', 2, 5, 1], ['s1', 'b', 5, 3]]);
+  });
 });
