@@ -52,6 +52,17 @@ export interface NewsPost {
 
 export const NEWS: NewsPost[] = [
   {
+    "id": "termin-2027-01-04-bistro-118-absage",
+    "date": "2027-01-01",
+    "title": "Kein Ranking am 04.01.2027 im Bistro 118",
+    "teaser": "Das Ranking am Montag, 04.01.2027 im Bistro 118 fällt aus: krankheitsbedingt.",
+    "category": "Termine",
+    "paragraphs": [
+      "Am **Montag, 04.01.2027** gibt es im **Bistro 118** kein Ranking. Grund: krankheitsbedingt. Der Termin steht durchgestrichen im Wochenplan. Danach läuft wieder alles wie gewohnt."
+    ],
+    "published": true
+  },
+  {
     "id": "termin-2026-12-29-fuenf-sterne-boazn-absage",
     "date": "2026-12-29",
     "title": "Kein Ranking am 29.12.2026 im 5 Sterne Boazn",

@@ -380,6 +380,14 @@ export const KALENDER: Terminaenderung[] = [
     "art": "zusatz",
     "time": "17:00",
     "note": null
+  },
+  {
+    "id": "2027-01-04-bistro-118-absage",
+    "date": "2027-01-04",
+    "venueId": "bistro-118",
+    "art": "absage",
+    "time": null,
+    "note": "krankheitsbedingt"
   }
 ];
 
